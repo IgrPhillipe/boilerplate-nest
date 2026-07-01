@@ -1,10 +1,5 @@
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
-import {
-	ApiOperation,
-	ApiParam,
-	ApiResponse,
-	ApiTags,
-} from "@nestjs/swagger";
+import { ApiOperation, ApiParam, ApiResponse, ApiTags } from "@nestjs/swagger";
 
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import type { CreateUserDto } from "./schemas";

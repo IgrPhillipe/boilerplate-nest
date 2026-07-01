@@ -10,7 +10,9 @@ export class UsersService {
 
 	async create(dto: CreateUserDto) {
 		const hashedPassword = await hash(dto.password);
-		return this.prisma.user.create({ data: { ...dto, password: hashedPassword } });
+		return this.prisma.user.create({
+			data: { ...dto, password: hashedPassword },
+		});
 	}
 
 	findAll() {

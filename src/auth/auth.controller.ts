@@ -13,10 +13,11 @@ import {
 	ApiResponse,
 	ApiTags,
 } from "@nestjs/swagger";
+
 import { AuthService } from "./auth.service";
+import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
 import { LocalAuthGuard } from "./guards/local-auth.guard";
-import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import type { LoginDto } from "./schemas/auth.schema";
 
 @ApiTags("auth")
@@ -38,7 +39,10 @@ export class AuthController {
 			required: ["email", "password"],
 		},
 	})
-	@ApiResponse({ status: 200, description: "Returns access and refresh tokens" })
+	@ApiResponse({
+		status: 200,
+		description: "Returns access and refresh tokens",
+	})
 	@ApiResponse({ status: 401, description: "Invalid credentials" })
 	login(@Request() req: { user: { id: string; email: string } }) {
 		return this.authService.login(req.user);
@@ -55,7 +59,10 @@ export class AuthController {
 		@Request()
 		req: { user: { userId: string; email: string; refreshToken: string } },
 	) {
-		return this.authService.refreshTokens(req.user.userId, req.user.refreshToken);
+		return this.authService.refreshTokens(
+			req.user.userId,
+			req.user.refreshToken,
+		);
 	}
 
 	@UseGuards(JwtAuthGuard)
