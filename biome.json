@@ -11,7 +11,10 @@
 		"rules": { "preset": "none" },
 		"includes": ["**", "!dist"]
 	},
-	"javascript": { "formatter": { "quoteStyle": "double" } },
+	"javascript": {
+		"formatter": { "quoteStyle": "double" },
+		"parser": { "unsafeParameterDecoratorsEnabled": true }
+	},
 	"plugins": [
 		{
 			"path": "./biome/plugins/prefer-const-arrow.grit",
