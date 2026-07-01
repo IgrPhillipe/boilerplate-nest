@@ -15,6 +15,12 @@
 		"outDir": "./dist",
 		"baseUrl": "./",
 		"incremental": true,
+		"paths": {
+			"@config": ["./src/config"],
+			"@common/*": ["./src/common/*"],
+			"@prisma-service/*": ["./src/prisma/*"],
+			"@users/*": ["./src/users/*"]
+		},
 		"skipLibCheck": true,
 		"strictNullChecks": true,
 		"forceConsistentCasingInFileNames": true,
