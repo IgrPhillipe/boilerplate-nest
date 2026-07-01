@@ -18,7 +18,6 @@ import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
 import { LocalAuthGuard } from "./guards/local-auth.guard";
-import type { LoginDto } from "./schemas/auth.schema";
 
 @ApiTags("auth")
 @Controller("auth")
