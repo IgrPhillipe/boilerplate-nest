@@ -21,6 +21,7 @@
 			"@prisma-service/*": ["./src/prisma/*"],
 			"@users/*": ["./src/users/*"]
 		},
+		"types": ["vitest/globals"],
 		"skipLibCheck": true,
 		"strictNullChecks": true,
 		"forceConsistentCasingInFileNames": true,
