@@ -1,25 +1,38 @@
+import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 
 import { AppModule } from "./app.module";
-import "./telemetry";
+import { ApiConfig } from "./config";
 
 const bootstrap = async () => {
 	const app = await NestFactory.create(AppModule, { bufferLogs: true });
 	app.useLogger(app.get(Logger));
 
+	app.useGlobalPipes(
+		new ValidationPipe({
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			transform: true,
+			transformOptions: { enableImplicitConversion: true },
+		}),
+	);
+
 	const swaggerConfig = new DocumentBuilder()
-		.setTitle("NestJS API")
-		.setVersion("1.0")
+		.setTitle(ApiConfig.API_TITLE)
+		.setVersion(ApiConfig.API_VERSION)
+		.setDescription(ApiConfig.API_DESCRIPTION)
+		.addServer(ApiConfig.API_SERVER_URL, ApiConfig.API_SERVER_TITLE)
 		.addBearerAuth()
 		.build();
+
 	SwaggerModule.setup(
 		"/docs",
 		app,
 		SwaggerModule.createDocument(app, swaggerConfig),
 	);
 
-	await app.listen(process.env.PORT ?? 3000);
+	await app.listen(ApiConfig.PORT);
 };
 void bootstrap();
