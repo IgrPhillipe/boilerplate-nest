@@ -66,6 +66,7 @@ export class UsersService {
 	}
 
 	async update(id: string, dto: UpdateUserDto): Promise<User> {
+		await this.findOne(id);
 		const record = await this.usersRepository.update({ id, data: dto });
 		const { password, refreshToken, ...user } = record;
 		return user;

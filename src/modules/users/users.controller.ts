@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
 import {
+	ApiBadRequestResponse,
 	ApiCreatedResponse,
+	ApiNotFoundResponse,
 	ApiOkResponse,
 	ApiOperation,
 	ApiParam,
-	ApiResponse,
 	ApiTags,
 } from "@nestjs/swagger";
 
@@ -25,6 +26,7 @@ export class UsersController {
 	@Post()
 	@ApiOperation({ summary: "Create a user" })
 	@ApiCreatedResponse({ type: UserDto })
+	@ApiBadRequestResponse({ description: "Validation error" })
 	async create(@Body() dto: CreateUserDto): Promise<UserDto> {
 		return await this.usersService.create(dto);
 	}
@@ -32,6 +34,7 @@ export class UsersController {
 	@Get()
 	@ApiOperation({ summary: "List all users" })
 	@ApiOkResponse({ type: UserDto, isArray: true })
+	@ApiBadRequestResponse({ description: "Invalid query parameters" })
 	async findAll(
 		@Query() query: ListUsersQueryDto,
 	): Promise<{ data: UserDto[]; total: number }> {
@@ -46,7 +49,8 @@ export class UsersController {
 	@ApiOperation({ summary: "Get user by ID" })
 	@ApiParam({ name: "id", description: "User ID" })
 	@ApiOkResponse({ type: UserDto })
-	@ApiResponse({ status: 404, description: "User not found" })
+	@ApiBadRequestResponse({ description: "Invalid UUID" })
+	@ApiNotFoundResponse({ description: "User not found" })
 	async findOne(@Param() params: UserIdParamDto): Promise<UserDto> {
 		return await this.usersService.findOne(params.id);
 	}
@@ -55,7 +59,8 @@ export class UsersController {
 	@ApiOperation({ summary: "Update user by ID" })
 	@ApiParam({ name: "id", description: "User ID" })
 	@ApiOkResponse({ type: UserDto })
-	@ApiResponse({ status: 404, description: "User not found" })
+	@ApiBadRequestResponse({ description: "Validation error" })
+	@ApiNotFoundResponse({ description: "User not found" })
 	async update(
 		@Param() params: UserIdParamDto,
 		@Body() dto: UpdateUserDto,

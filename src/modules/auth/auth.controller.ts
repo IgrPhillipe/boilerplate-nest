@@ -9,10 +9,12 @@ import {
 	UseGuards,
 } from "@nestjs/common";
 import {
+	ApiBadRequestResponse,
 	ApiBearerAuth,
 	ApiOperation,
 	ApiResponse,
 	ApiTags,
+	ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 
 import { AuthService } from "./auth.service";
@@ -33,7 +35,8 @@ export class AuthController {
 		description: "Returns access and refresh tokens",
 		type: TokenResponseDto,
 	})
-	@ApiResponse({ status: 401, description: "Invalid credentials" })
+	@ApiBadRequestResponse({ description: "Validation error" })
+	@ApiUnauthorizedResponse({ description: "Invalid credentials" })
 	async login(@Body() dto: LoginDto) {
 		const user = await this.authService.validateUser(dto.email, dto.password);
 		if (!user) throw new UnauthorizedException();
@@ -50,7 +53,8 @@ export class AuthController {
 		description: "New token pair",
 		type: TokenResponseDto,
 	})
-	@ApiResponse({ status: 401, description: "Invalid or expired refresh token" })
+	@ApiBadRequestResponse({ description: "Validation error" })
+	@ApiUnauthorizedResponse({ description: "Invalid or expired refresh token" })
 	refresh(
 		@Request()
 		req: { user: { userId: string; email: string; refreshToken: string } },
@@ -67,6 +71,7 @@ export class AuthController {
 	@ApiBearerAuth()
 	@ApiOperation({ summary: "Logout and invalidate refresh token" })
 	@ApiResponse({ status: 204, description: "Logged out" })
+	@ApiUnauthorizedResponse({ description: "Unauthorized" })
 	logout(@Request() req: { user: { userId: string } }) {
 		return this.authService.logout(req.user.userId);
 	}
