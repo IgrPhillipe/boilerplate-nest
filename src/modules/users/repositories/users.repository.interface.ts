@@ -1,20 +1,25 @@
 import type {
-	CreateUserRepositoryInput,
-	FindAllRepositoryInput,
-	FindAllRepositoryOutput,
-	UpdateUserRepositoryInput,
-	UserEntity,
-	UserPublicEntity,
+	UserByEmailInput,
+	UserByEmailOutput,
+	UserCreateInput,
+	UserCreateOutput,
+	UserDetailInput,
+	UserDetailOutput,
+	UserListInput,
+	UserListOutput,
+	UserUpdateInput,
+	UserUpdateOutput,
+	UserUpdateRefreshTokenInput,
+	UserUpdateRefreshTokenOutput,
 } from "./dtos";
 
-export interface IUsersRepository {
-	create(input: CreateUserRepositoryInput): Promise<UserEntity>;
-	findAll(input: FindAllRepositoryInput): Promise<FindAllRepositoryOutput>;
-	findById(id: string): Promise<UserEntity | null>;
-	findByEmail(email: string): Promise<UserEntity | null>;
-	update(
-		id: string,
-		input: UpdateUserRepositoryInput,
-	): Promise<UserPublicEntity>;
-	updateRefreshToken(id: string, refreshToken: string | null): Promise<void>;
+export interface UsersRepository {
+	create(input: UserCreateInput): Promise<UserCreateOutput>;
+	list(input: UserListInput): Promise<UserListOutput>;
+	detail(input: UserDetailInput): Promise<UserDetailOutput | null>;
+	byEmail(input: UserByEmailInput): Promise<UserByEmailOutput | null>;
+	update(input: UserUpdateInput): Promise<UserUpdateOutput>;
+	updateRefreshToken(
+		input: UserUpdateRefreshTokenInput,
+	): Promise<UserUpdateRefreshTokenOutput>;
 }
