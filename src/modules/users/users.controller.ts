@@ -1,18 +1,20 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
-import { ApiOperation, ApiParam, ApiResponse, ApiTags } from "@nestjs/swagger";
+import {
+	ApiCreatedResponse,
+	ApiOkResponse,
+	ApiOperation,
+	ApiParam,
+	ApiResponse,
+	ApiTags,
+} from "@nestjs/swagger";
 
 import {
 	CreateUserDto,
 	ListUsersQueryDto,
 	UpdateUserDto,
+	UserDto,
 	UserIdParamDto,
 } from "./dto";
-import {
-	UserCreateOutput,
-	UserDetailOutput,
-	UserListOutput,
-	UserUpdateOutput,
-} from "./repositories";
 import { UsersService } from "./users.service";
 
 @ApiTags("users")
@@ -22,15 +24,17 @@ export class UsersController {
 
 	@Post()
 	@ApiOperation({ summary: "Create a user" })
-	@ApiResponse({ status: 201, description: "User created" })
-	async create(@Body() dto: CreateUserDto): Promise<UserCreateOutput> {
+	@ApiCreatedResponse({ type: UserDto })
+	async create(@Body() dto: CreateUserDto): Promise<UserDto> {
 		return await this.usersService.create(dto);
 	}
 
 	@Get()
 	@ApiOperation({ summary: "List all users" })
-	@ApiResponse({ status: 200, description: "Array of users" })
-	async findAll(@Query() query: ListUsersQueryDto): Promise<UserListOutput> {
+	@ApiOkResponse({ type: UserDto, isArray: true })
+	async findAll(
+		@Query() query: ListUsersQueryDto,
+	): Promise<{ data: UserDto[]; total: number }> {
 		return await this.usersService.findAll(
 			query.page,
 			query.limit,
@@ -41,21 +45,21 @@ export class UsersController {
 	@Get(":id")
 	@ApiOperation({ summary: "Get user by ID" })
 	@ApiParam({ name: "id", description: "User ID" })
-	@ApiResponse({ status: 200, description: "User found" })
+	@ApiOkResponse({ type: UserDto })
 	@ApiResponse({ status: 404, description: "User not found" })
-	async findOne(@Param() params: UserIdParamDto): Promise<UserDetailOutput> {
+	async findOne(@Param() params: UserIdParamDto): Promise<UserDto> {
 		return await this.usersService.findOne(params.id);
 	}
 
 	@Put(":id")
 	@ApiOperation({ summary: "Update user by ID" })
 	@ApiParam({ name: "id", description: "User ID" })
-	@ApiResponse({ status: 200, description: "User updated" })
+	@ApiOkResponse({ type: UserDto })
 	@ApiResponse({ status: 404, description: "User not found" })
 	async update(
 		@Param() params: UserIdParamDto,
 		@Body() dto: UpdateUserDto,
-	): Promise<UserUpdateOutput> {
+	): Promise<UserDto> {
 		return await this.usersService.update(params.id, dto);
 	}
 }
