@@ -10,22 +10,22 @@ import { AppService } from "./app.service";
 import { ApiConfig } from "./config";
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      validate: (config) => ApiConfig.bootstrap(config),
-    }),
-    LoggerModule.forRoot({
-      pinoHttp: {
-        level: process.env.NODE_ENV !== "production" ? "debug" : "info",
-        transport: { target: "pino-pretty" },
-      },
-    }),
-    PrismaModule,
-    UsersModule,
-    AuthModule,
-  ],
-  controllers: [AppController],
-  providers: [AppService],
+	imports: [
+		ConfigModule.forRoot({
+			isGlobal: true,
+			validate: (config) => ApiConfig.bootstrap(config),
+		}),
+		LoggerModule.forRoot({
+			pinoHttp: {
+				level: process.env.NODE_ENV !== "production" ? "debug" : "info",
+				transport: { target: "pino-pretty" },
+			},
+		}),
+		PrismaModule,
+		UsersModule,
+		AuthModule,
+	],
+	controllers: [AppController],
+	providers: [AppService],
 })
 export class AppModule {}
