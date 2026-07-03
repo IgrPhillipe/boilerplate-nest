@@ -1,25 +1,18 @@
 import type {
-	UserByEmailInput,
-	UserByEmailOutput,
-	UserCreateInput,
-	UserCreateOutput,
-	UserDetailInput,
-	UserDetailOutput,
-	UserListInput,
-	UserListOutput,
-	UserUpdateInput,
-	UserUpdateOutput,
-	UserUpdateRefreshTokenInput,
-	UserUpdateRefreshTokenOutput,
-} from "./dtos";
+	CreateUserData,
+	FindByEmailParams,
+	ListUsersParams,
+	UpdateRefreshTokenData,
+	UpdateUserData,
+	User,
+	UserRecord,
+} from "./types";
 
 export interface UsersRepository {
-	create(input: UserCreateInput): Promise<UserCreateOutput>;
-	list(input: UserListInput): Promise<UserListOutput>;
-	detail(input: UserDetailInput): Promise<UserDetailOutput | null>;
-	byEmail(input: UserByEmailInput): Promise<UserByEmailOutput | null>;
-	update(input: UserUpdateInput): Promise<UserUpdateOutput>;
-	updateRefreshToken(
-		input: UserUpdateRefreshTokenInput,
-	): Promise<UserUpdateRefreshTokenOutput>;
+	create(data: CreateUserData): Promise<UserRecord>;
+	list(params: ListUsersParams): Promise<{ data: User[]; total: number }>;
+	detail(id: string): Promise<UserRecord | null>;
+	byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
+	update(data: UpdateUserData): Promise<UserRecord>;
+	updateRefreshToken(data: UpdateRefreshTokenData): Promise<UserRecord>;
 }
