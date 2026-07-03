@@ -1,19 +1,21 @@
 services:
   api:
+    container_name: api
     build: .
     ports:
-      - "3000:3000"
+      - "3001:3001"
     env_file: .env
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/nestjs_dev?schema=public
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
-      LOKI_HOST: http://loki:3100
     depends_on:
       db:
         condition: service_healthy
 
   db:
+    container_name: db
     image: postgres:17-alpine
+    ports:
+      - "5432:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -25,27 +27,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
-  jaeger:
-    image: jaegertracing/all-in-one:latest
-    ports:
-      - "16686:16686"
-      - "4318:4318"
-
-  loki:
-    image: grafana/loki:latest
-    ports:
-      - "3100:3100"
-
-  grafana:
-    image: grafana/grafana:latest
-    ports:
-      - "3001:3000"
-    environment:
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
-    depends_on:
-      - loki
 
 volumes:
   postgres_data:
