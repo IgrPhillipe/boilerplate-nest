@@ -4,11 +4,11 @@ import { LoggerModule } from "nestjs-pino";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
-import { AuthModule } from "./auth/auth.module";
 import { config } from "./config";
+import { PrismaModule } from "./infra/prisma/prisma.module";
 import { getPinoTransport } from "./logging.config";
-import { PrismaModule } from "./prisma/prisma.module";
-import { UsersModule } from "./users/users.module";
+import { AuthModule } from "./modules/auth/auth.module";
+import { UsersModule } from "./modules/users/users.module";
 
 @Module({
 	imports: [
