@@ -19,8 +19,7 @@
 			"@config": ["./src/config"],
 			"@common/*": ["./src/common/*"],
 			"@infra/*": ["./src/infra/*"],
-			"@modules/*": ["./src/modules/*"],
-			"@generated/*": ["./generated/*"]
+			"@modules/*": ["./src/modules/*"]
 		},
 		"types": ["vitest/globals"],
 		"skipLibCheck": true,
