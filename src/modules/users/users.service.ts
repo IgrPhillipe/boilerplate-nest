@@ -1,5 +1,7 @@
 import {
 	USERS_REPOSITORY,
+	type User,
+	type UserRecord,
 	type UsersRepository,
 } from "@modules/users/repositories";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
@@ -14,16 +16,22 @@ export class UsersService {
 		private readonly usersRepository: UsersRepository,
 	) {}
 
-	async create(dto: CreateUserDto) {
+	async create(dto: CreateUserDto): Promise<User> {
 		const hashedPassword = await hash(dto.password);
-		return this.usersRepository.create({
+		const record = await this.usersRepository.create({
 			email: dto.email,
 			name: dto.name,
 			password: hashedPassword,
 		});
+		const { password, refreshToken, ...user } = record;
+		return user;
 	}
 
-	findAll(page: number, limit: number, search: string) {
+	findAll(
+		page: number,
+		limit: number,
+		search: string,
+	): Promise<{ data: User[]; total: number }> {
 		return this.usersRepository.list({
 			page,
 			limit,
@@ -31,25 +39,35 @@ export class UsersService {
 		});
 	}
 
-	async findOne(id: string) {
-		const user = await this.usersRepository.detail({ id });
+	async findOne(id: string): Promise<User> {
+		const record = await this.usersRepository.detail(id);
 
-		if (!user) {
+		if (!record) {
 			throw new NotFoundException("User not found");
 		}
 
+		const { password, refreshToken, ...user } = record;
 		return user;
 	}
 
-	findByEmail(email: string) {
+	findByIdForAuth(id: string): Promise<UserRecord | null> {
+		return this.usersRepository.detail(id);
+	}
+
+	findByEmail(email: string): Promise<UserRecord | null> {
 		return this.usersRepository.byEmail({ email });
 	}
 
-	updateRefreshToken(id: string, refreshToken: string | null) {
+	updateRefreshToken(
+		id: string,
+		refreshToken: string | null,
+	): Promise<UserRecord> {
 		return this.usersRepository.updateRefreshToken({ id, refreshToken });
 	}
 
-	update(id: string, dto: UpdateUserDto) {
-		return this.usersRepository.update({ id, data: dto });
+	async update(id: string, dto: UpdateUserDto): Promise<User> {
+		const record = await this.usersRepository.update({ id, data: dto });
+		const { password, refreshToken, ...user } = record;
+		return user;
 	}
 }
