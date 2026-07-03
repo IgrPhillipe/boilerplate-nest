@@ -32,7 +32,7 @@ export class AuthService {
 		userId: string,
 		rawRefreshToken: string,
 	): Promise<TokenResponseDto> {
-		const user = await this.usersService.findOne(userId);
+		const user = await this.usersService.findByIdForAuth(userId);
 		if (!user?.refreshToken) throw new UnauthorizedException();
 		const valid = await verify(user.refreshToken, rawRefreshToken);
 		if (!valid) throw new UnauthorizedException();
