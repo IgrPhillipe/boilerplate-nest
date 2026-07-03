@@ -1,50 +1,43 @@
 import {
+	Body,
 	Controller,
 	HttpCode,
 	HttpStatus,
 	Post,
 	Request,
+	UnauthorizedException,
 	UseGuards,
 } from "@nestjs/common";
 import {
 	ApiBearerAuth,
-	ApiBody,
 	ApiOperation,
 	ApiResponse,
 	ApiTags,
 } from "@nestjs/swagger";
 
 import { AuthService } from "./auth.service";
+import { LoginDto, TokenResponseDto } from "./dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
-import { LocalAuthGuard } from "./guards/local-auth.guard";
 
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
 	constructor(private authService: AuthService) {}
 
-	@UseGuards(LocalAuthGuard)
 	@Post("login")
 	@HttpCode(HttpStatus.OK)
 	@ApiOperation({ summary: "Login with email and password" })
-	@ApiBody({
-		schema: {
-			type: "object",
-			properties: {
-				email: { type: "string", format: "email" },
-				password: { type: "string" },
-			},
-			required: ["email", "password"],
-		},
-	})
 	@ApiResponse({
 		status: 200,
 		description: "Returns access and refresh tokens",
+		type: TokenResponseDto,
 	})
 	@ApiResponse({ status: 401, description: "Invalid credentials" })
-	login(@Request() req: { user: { id: string; email: string } }) {
-		return this.authService.login(req.user);
+	async login(@Body() dto: LoginDto) {
+		const user = await this.authService.validateUser(dto.email, dto.password);
+		if (!user) throw new UnauthorizedException();
+		return this.authService.login(user);
 	}
 
 	@UseGuards(JwtRefreshGuard)
@@ -52,7 +45,11 @@ export class AuthController {
 	@HttpCode(HttpStatus.OK)
 	@ApiBearerAuth()
 	@ApiOperation({ summary: "Rotate refresh token and get new token pair" })
-	@ApiResponse({ status: 200, description: "New token pair" })
+	@ApiResponse({
+		status: 200,
+		description: "New token pair",
+		type: TokenResponseDto,
+	})
 	@ApiResponse({ status: 401, description: "Invalid or expired refresh token" })
 	refresh(
 		@Request()

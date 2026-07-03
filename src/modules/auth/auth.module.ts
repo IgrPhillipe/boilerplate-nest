@@ -1,6 +1,6 @@
+import { ApiConfig } from "@config";
 import { UsersModule } from "@modules/users/users.module";
 import { Module } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 
@@ -13,15 +13,11 @@ import { LocalStrategy } from "./strategies/local.strategy";
 @Module({
 	imports: [
 		PassportModule,
-		JwtModule.registerAsync({
-			inject: [ConfigService],
-			useFactory: (config: ConfigService) => ({
-				secret: config.get<string>("jwt.accessSecret"),
-				signOptions: {
-					// eslint-disable-next-line @typescript-eslint/no-explicit-any
-					expiresIn: config.get("jwt.accessExpiresIn") as any,
-				},
-			}),
+		JwtModule.register({
+			secret: ApiConfig.JWT_ACCESS_SECRET,
+			signOptions: {
+				expiresIn: ApiConfig.JWT_ACCESS_EXPIRES_IN as never,
+			},
 		}),
 		UsersModule,
 	],
