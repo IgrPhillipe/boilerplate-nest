@@ -1,23 +1,18 @@
-import { ZodValidationPipe } from "@common/pipes/zod-validation.pipe";
 import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
-import {
-	ApiOperation,
-	ApiParam,
-	ApiQuery,
-	ApiResponse,
-	ApiTags,
-} from "@nestjs/swagger";
+import { ApiOperation, ApiParam, ApiResponse, ApiTags } from "@nestjs/swagger";
 
-import type {
+import {
 	CreateUserDto,
 	ListUsersQueryDto,
 	UpdateUserDto,
-} from "./schemas";
+	UserIdParamDto,
+} from "./dto";
 import {
-	createUserSchema,
-	listUsersQuerySchema,
-	updateUserSchema,
-} from "./schemas";
+	UserCreateOutput,
+	UserDetailOutput,
+	UserListOutput,
+	UserUpdateOutput,
+} from "./repositories";
 import { UsersService } from "./users.service";
 
 @ApiTags("users")
@@ -28,41 +23,39 @@ export class UsersController {
 	@Post()
 	@ApiOperation({ summary: "Create a user" })
 	@ApiResponse({ status: 201, description: "User created" })
-	create(@Body(new ZodValidationPipe(createUserSchema)) dto: CreateUserDto) {
-		return this.usersService.create(dto);
+	async create(@Body() dto: CreateUserDto): Promise<UserCreateOutput> {
+		return await this.usersService.create(dto);
 	}
 
 	@Get()
-	@ApiOperation({ summary: "List users with pagination" })
-	@ApiQuery({ name: "page", required: false, type: Number })
-	@ApiQuery({ name: "limit", required: false, type: Number })
-	@ApiQuery({ name: "search", required: false, type: String })
-	@ApiResponse({ status: 200, description: "Paginated list of users" })
-	findAll(
-		@Query(new ZodValidationPipe(listUsersQuerySchema))
-		query: ListUsersQueryDto,
-	) {
-		return this.usersService.findAll(query);
+	@ApiOperation({ summary: "List all users" })
+	@ApiResponse({ status: 200, description: "Array of users" })
+	async findAll(@Query() query: ListUsersQueryDto): Promise<UserListOutput> {
+		return await this.usersService.findAll(
+			query.page,
+			query.limit,
+			query.search ?? "",
+		);
 	}
 
 	@Get(":id")
 	@ApiOperation({ summary: "Get user by ID" })
-	@ApiParam({ name: "id", description: "User CUID" })
+	@ApiParam({ name: "id", description: "User ID" })
 	@ApiResponse({ status: 200, description: "User found" })
 	@ApiResponse({ status: 404, description: "User not found" })
-	findOne(@Param("id") id: string) {
-		return this.usersService.findOne(id);
+	async findOne(@Param() params: UserIdParamDto): Promise<UserDetailOutput> {
+		return await this.usersService.findOne(params.id);
 	}
 
 	@Put(":id")
-	@ApiOperation({ summary: "Update user" })
-	@ApiParam({ name: "id", description: "User CUID" })
+	@ApiOperation({ summary: "Update user by ID" })
+	@ApiParam({ name: "id", description: "User ID" })
 	@ApiResponse({ status: 200, description: "User updated" })
 	@ApiResponse({ status: 404, description: "User not found" })
-	update(
-		@Param("id") id: string,
-		@Body(new ZodValidationPipe(updateUserSchema)) dto: UpdateUserDto,
-	) {
-		return this.usersService.update(id, dto);
+	async update(
+		@Param() params: UserIdParamDto,
+		@Body() dto: UpdateUserDto,
+	): Promise<UserUpdateOutput> {
+		return await this.usersService.update(params.id, dto);
 	}
 }

@@ -1,2 +1,2 @@
-export * from "./schemas";
+export * from "./dto";
 export * from "./users.module";
