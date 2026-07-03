@@ -18,8 +18,8 @@
 		"paths": {
 			"@config": ["./src/config"],
 			"@common/*": ["./src/common/*"],
-			"@prisma-service/*": ["./src/prisma/*"],
-			"@users/*": ["./src/users/*"]
+			"@infra/*": ["./src/infra/*"],
+			"@modules/*": ["./src/modules/*"]
 		},
 		"types": ["vitest/globals"],
 		"skipLibCheck": true,
