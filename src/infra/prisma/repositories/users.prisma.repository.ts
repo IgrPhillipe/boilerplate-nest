@@ -1,18 +1,13 @@
 import { PrismaService } from "@infra/prisma/prisma.service";
 import type {
-	UserByEmailInput,
-	UserByEmailOutput,
-	UserCreateInput,
-	UserCreateOutput,
-	UserDetailInput,
-	UserDetailOutput,
-	UserListInput,
-	UserListOutput,
+	CreateUserData,
+	FindByEmailParams,
+	ListUsersParams,
+	UpdateRefreshTokenData,
+	UpdateUserData,
+	User,
+	UserRecord,
 	UsersRepository,
-	UserUpdateInput,
-	UserUpdateOutput,
-	UserUpdateRefreshTokenInput,
-	UserUpdateRefreshTokenOutput,
 } from "@modules/users/repositories";
 import { Injectable } from "@nestjs/common";
 
@@ -20,45 +15,57 @@ import { Injectable } from "@nestjs/common";
 export class UsersPrismaRepository implements UsersRepository {
 	constructor(private readonly prisma: PrismaService) {}
 
-	create(input: UserCreateInput): Promise<UserCreateOutput> {
-		return this.prisma.user.create({ data: input });
+	create(data: CreateUserData): Promise<UserRecord> {
+		return this.prisma.user.create({ data });
 	}
 
-	list({ page, limit, search }: UserListInput): Promise<UserListOutput> {
-		return this.prisma.user.findMany({
-			skip: (page - 1) * limit,
-			take: limit,
-			orderBy: { createdAt: "desc" },
-			where: search
-				? {
-						OR: [
-							{ email: { contains: search, mode: "insensitive" } },
-							{ name: { contains: search, mode: "insensitive" } },
-						],
-					}
-				: undefined,
-		});
+	async list({
+		page,
+		limit,
+		search,
+	}: ListUsersParams): Promise<{ data: User[]; total: number }> {
+		const where = search
+			? {
+					OR: [
+						{ email: { contains: search, mode: "insensitive" as const } },
+						{ name: { contains: search, mode: "insensitive" as const } },
+					],
+				}
+			: undefined;
+
+		const [data, total] = await this.prisma.$transaction([
+			this.prisma.user.findMany({
+				skip: (page - 1) * limit,
+				take: limit,
+				orderBy: { createdAt: "desc" },
+				where,
+				omit: { password: true, refreshToken: true },
+			}),
+			this.prisma.user.count({ where }),
+		]);
+
+		return { data, total };
 	}
 
-	detail({ id }: UserDetailInput): Promise<UserDetailOutput | null> {
+	detail(id: string): Promise<UserRecord | null> {
 		return this.prisma.user.findUnique({ where: { id } });
 	}
 
-	byEmail({ email }: UserByEmailInput): Promise<UserByEmailOutput | null> {
+	byEmail({ email }: FindByEmailParams): Promise<UserRecord | null> {
 		return this.prisma.user.findUnique({ where: { email } });
 	}
 
 	updateRefreshToken({
 		id,
 		refreshToken,
-	}: UserUpdateRefreshTokenInput): Promise<UserUpdateRefreshTokenOutput> {
+	}: UpdateRefreshTokenData): Promise<UserRecord> {
 		return this.prisma.user.update({
 			where: { id },
 			data: { refreshToken },
 		});
 	}
 
-	update({ id, data }: UserUpdateInput): Promise<UserUpdateOutput> {
+	update({ id, data }: UpdateUserData): Promise<UserRecord> {
 		return this.prisma.user.update({ where: { id }, data });
 	}
 }
