@@ -25,13 +25,7 @@
 		"rules": {
 			"preset": "none"
 		},
-		"includes": [
-			"**",
-			"!dist",
-			"!.claude/**",
-			"!.cursor/**",
-			"!.agents/**"
-		]
+		"includes": ["**", "!dist", "!.claude/**", "!.cursor/**", "!.agents/**"]
 	},
 	"javascript": {
 		"formatter": {
@@ -44,17 +38,12 @@
 	"plugins": [
 		{
 			"path": "./biome/plugins/prefer-const-arrow.grit",
-			"includes": [
-				"src/**/*.ts",
-				"test/**/*.ts"
-			]
+			"includes": ["src/**/*.ts", "test/**/*.ts"]
 		}
 	],
 	"overrides": [
 		{
-			"includes": [
-				"**/*.ts"
-			],
+			"includes": ["**/*.ts"],
 			"linter": {
 				"rules": {
 					"complexity": {
@@ -126,19 +115,13 @@
 			}
 		},
 		{
-			"includes": [
-				"**/*.ts"
-			],
+			"includes": ["**/*.ts"],
 			"javascript": {
 				"globals": []
 			}
 		},
 		{
-			"includes": [
-				"**/*.ts",
-				"**/*.mts",
-				"**/*.cts"
-			],
+			"includes": ["**/*.ts", "**/*.mts", "**/*.cts"],
 			"linter": {
 				"rules": {
 					"complexity": {
@@ -175,9 +158,7 @@
 			}
 		},
 		{
-			"includes": [
-				"**/*.ts"
-			],
+			"includes": ["**/*.ts"],
 			"linter": {
 				"rules": {
 					"complexity": {
@@ -206,9 +187,7 @@
 			}
 		},
 		{
-			"includes": [
-				"**/*.ts"
-			],
+			"includes": ["**/*.ts"],
 			"linter": {
 				"rules": {
 					"correctness": {
@@ -225,9 +204,7 @@
 			}
 		},
 		{
-			"includes": [
-				"**/*.ts"
-			],
+			"includes": ["**/*.ts"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -245,10 +222,7 @@
 					"level": "on",
 					"options": {
 						"groups": [
-							[
-								":BUN:",
-								":NODE:"
-							],
+							[":BUN:", ":NODE:"],
 							":BLANK_LINE:",
 							":PACKAGE:",
 							":BLANK_LINE:",
