@@ -1,98 +1,96 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# boilerplate-nest
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS 11 backend boilerplate. Opinionated stack, conventions documented, ready to extend.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+**Stack:** NestJS 11 · Prisma 7 · PostgreSQL · Passport JWT · Swagger · Zod · Vitest · Biome · Docker
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+## Getting started
 
 ```bash
-$ pnpm install
+cp .env.example .env
+# Fill in DATABASE_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, and remaining vars
+
+pnpm install
+pnpm db:up        # start dockerized Postgres (detached)
+pnpm db:migrate   # apply Prisma migrations
+pnpm db:generate  # generate Prisma client
+pnpm dev          # http://localhost:<PORT>
+pnpm build
+pnpm lint         # biome + eslint
+pnpm validate     # format + lint:fix + type-check
 ```
 
-## Compile and run the project
+Copy `.env.example` to `.env` and set:
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `PORT` | Yes | HTTP server port |
+| `JWT_ACCESS_SECRET` | Yes | Access token signing secret |
+| `JWT_REFRESH_SECRET` | Yes | Refresh token signing secret |
+| `JWT_ACCESS_EXPIRES_IN` | Yes | Access token TTL (e.g. `15m`) |
+| `JWT_REFRESH_EXPIRES_IN` | Yes | Refresh token TTL (e.g. `7d`) |
+| `API_TITLE` | Yes | Swagger UI title |
+| `API_VERSION` | Yes | Swagger UI version |
+| `API_DESCRIPTION` | Yes | Swagger UI description |
+| `API_SERVER_URL` | Yes | Swagger server URL |
+| `API_SERVER_TITLE` | Yes | Swagger server title |
+| `NODE_ENV` | No (default: `development`) | Runtime environment |
+
+Env vars are validated at startup via `src/config/config.ts` — see [architecture.md](docs/architecture.md).
+
+---
+
+## Database
+
+A local PostgreSQL instance is provided via Docker Compose ([`docker-compose.yml`](docker-compose.yml)), preconfigured to match the default `DATABASE_URL`.
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+pnpm db:up        # start dockerized Postgres (detached)
+pnpm db:migrate   # apply Prisma migrations
+pnpm db:generate  # regenerate Prisma client after schema changes
+pnpm db:studio    # open Prisma Studio
+pnpm docker:up    # build and start the full app (api + db)
+pnpm docker:down  # stop all containers
 ```
 
-## Run tests
+Data persists across restarts in the `postgres-data` named volume.
 
-```bash
-# unit tests
-$ pnpm run test
+---
 
-# e2e tests
-$ pnpm run test:e2e
+## Docs
 
-# test coverage
-$ pnpm run test:cov
+| File | Contents |
+|------|----------|
+| [`docs/architecture.md`](docs/architecture.md) | Layer diagram, module structure, infra, auth, repository pattern |
+| [`docs/conventions.md`](docs/conventions.md) | Naming, file structure, module scaffold, DTO patterns |
+
+**Layout:** `src/modules/` (domain modules) · `src/infra/` (Prisma, repositories) · `src/common/` (decorators, filters, interceptors) · `src/config/` (validated env vars)
+
+---
+
+## Project structure
+
+```
+src/
+  modules/          Domain modules (controller + service + module + dto + guards + strategies)
+  infra/
+    prisma/         PrismaService, schema, migrations, repository implementations
+  common/           Shared cross-cutting: decorators, filters, interceptors, middlewares
+  config/           Validated env vars (ApiConfig + Zod schema)
+  main.ts           Bootstrap, Swagger setup, global pipes
+test/               e2e tests (Vitest)
 ```
 
-## Deployment
+---
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Tech notes
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- **Repository pattern** — module defines the interface + injection token; `infra/prisma/repositories/` provides the implementation. Swap the implementation without touching business logic.
+- **Zod config** — `ApiConfig.bootstrap(process.env)` validates all env vars at startup and assigns them as static properties. Import `ApiConfig` anywhere; never read `process.env` directly.
+- **Swagger** — fully annotated via `@nestjs/swagger` decorators. Available at `/api/docs` in development.
+- **Argon2** — password hashing via `@node-rs/argon2` (native bindings, faster than `bcrypt`).
+- **Biome** handles formatting + fast linting; ESLint adds NestJS-specific rules on top.
+- **Vitest** replaces Jest — same API, faster execution.
