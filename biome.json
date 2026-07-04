@@ -1,29 +1,60 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.5.1/schema.json",
-	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!dist/**", "!node_modules/**"]
+		"includes": [
+			"**",
+			"!dist/**",
+			"!node_modules/**",
+			"!.claude/**",
+			"!.cursor/**",
+			"!.agents/**"
+		]
 	},
-	"formatter": { "enabled": true, "indentStyle": "tab" },
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
 	"linter": {
 		"enabled": true,
-		"rules": { "preset": "none" },
-		"includes": ["**", "!dist"]
+		"rules": {
+			"preset": "none"
+		},
+		"includes": [
+			"**",
+			"!dist",
+			"!.claude/**",
+			"!.cursor/**",
+			"!.agents/**"
+		]
 	},
 	"javascript": {
-		"formatter": { "quoteStyle": "double" },
-		"parser": { "unsafeParameterDecoratorsEnabled": true }
+		"formatter": {
+			"quoteStyle": "double"
+		},
+		"parser": {
+			"unsafeParameterDecoratorsEnabled": true
+		}
 	},
 	"plugins": [
 		{
 			"path": "./biome/plugins/prefer-const-arrow.grit",
-			"includes": ["src/**/*.ts", "test/**/*.ts"]
+			"includes": [
+				"src/**/*.ts",
+				"test/**/*.ts"
+			]
 		}
 	],
 	"overrides": [
 		{
-			"includes": ["**/*.ts"],
+			"includes": [
+				"**/*.ts"
+			],
 			"linter": {
 				"rules": {
 					"complexity": {
@@ -58,7 +89,9 @@
 						"useValidTypeof": "error",
 						"useYield": "error"
 					},
-					"style": { "useErrorCause": "error" },
+					"style": {
+						"useErrorCause": "error"
+					},
 					"suspicious": {
 						"noAsyncPromiseExecutor": "error",
 						"noCatchAssign": "error",
@@ -92,12 +125,25 @@
 				}
 			}
 		},
-		{ "includes": ["**/*.ts"], "javascript": { "globals": [] } },
 		{
-			"includes": ["**/*.ts", "**/*.mts", "**/*.cts"],
+			"includes": [
+				"**/*.ts"
+			],
+			"javascript": {
+				"globals": []
+			}
+		},
+		{
+			"includes": [
+				"**/*.ts",
+				"**/*.mts",
+				"**/*.cts"
+			],
 			"linter": {
 				"rules": {
-					"complexity": { "noArguments": "error" },
+					"complexity": {
+						"noArguments": "error"
+					},
 					"correctness": {
 						"noConstAssign": "off",
 						"noGlobalObjectCalls": "off",
@@ -108,7 +154,10 @@
 						"noUnreachable": "off",
 						"noUnreachableSuper": "off"
 					},
-					"style": { "useConst": "error", "useSpreadOverApply": "error" },
+					"style": {
+						"useConst": "error",
+						"useSpreadOverApply": "error"
+					},
 					"suspicious": {
 						"noClassAssign": "off",
 						"noDuplicateClassMembers": "off",
@@ -126,11 +175,17 @@
 			}
 		},
 		{
-			"includes": ["**/*.ts"],
+			"includes": [
+				"**/*.ts"
+			],
 			"linter": {
 				"rules": {
-					"complexity": { "noUselessTypeConstraint": "error" },
-					"correctness": { "noUnusedVariables": "error" },
+					"complexity": {
+						"noUselessTypeConstraint": "error"
+					},
+					"correctness": {
+						"noUnusedVariables": "error"
+					},
 					"style": {
 						"noCommonJs": "off",
 						"noNamespace": "error",
@@ -151,21 +206,35 @@
 			}
 		},
 		{
-			"includes": ["**/*.ts"],
+			"includes": [
+				"**/*.ts"
+			],
 			"linter": {
 				"rules": {
 					"correctness": {
 						"noUnusedImports": "error",
 						"noUnusedVariables": "warn"
 					},
-					"complexity": { "useArrowFunction": "error" },
-					"style": { "useConsistentArrowReturn": "error" }
+					"complexity": {
+						"useArrowFunction": "error"
+					},
+					"style": {
+						"useConsistentArrowReturn": "error"
+					}
 				}
 			}
 		},
 		{
-			"includes": ["**/*.ts"],
-			"linter": { "rules": { "style": { "useBlockStatements": "off" } } }
+			"includes": [
+				"**/*.ts"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"useBlockStatements": "off"
+					}
+				}
+			}
 		}
 	],
 	"assist": {
@@ -176,7 +245,10 @@
 					"level": "on",
 					"options": {
 						"groups": [
-							[":BUN:", ":NODE:"],
+							[
+								":BUN:",
+								":NODE:"
+							],
 							":BLANK_LINE:",
 							":PACKAGE:",
 							":BLANK_LINE:",
