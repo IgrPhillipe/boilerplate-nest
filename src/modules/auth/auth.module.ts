@@ -16,7 +16,8 @@ import { LocalStrategy } from "./strategies/local.strategy";
 		JwtModule.register({
 			secret: ApiConfig.JWT_ACCESS_SECRET,
 			signOptions: {
-				expiresIn: ApiConfig.JWT_ACCESS_EXPIRES_IN as never,
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+				expiresIn: ApiConfig.JWT_ACCESS_EXPIRES_IN as any,
 			},
 		}),
 		UsersModule,

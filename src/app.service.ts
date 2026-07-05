@@ -1,8 +1,12 @@
 import { Injectable } from "@nestjs/common";
 
+export type HealthResponse = {
+	status: "ok";
+};
+
 @Injectable()
 export class AppService {
-	getHello(): string {
-		return "Hello World!";
+	getHealth(): HealthResponse {
+		return { status: "ok" };
 	}
 }

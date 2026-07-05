@@ -54,11 +54,13 @@ export class AuthService {
 		const [accessToken, refreshToken] = await Promise.all([
 			this.jwtService.signAsync(payload, {
 				secret: ApiConfig.JWT_ACCESS_SECRET,
-				expiresIn: ApiConfig.JWT_ACCESS_EXPIRES_IN as never,
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+				expiresIn: ApiConfig.JWT_ACCESS_EXPIRES_IN as any,
 			}),
 			this.jwtService.signAsync(payload, {
 				secret: ApiConfig.JWT_REFRESH_SECRET,
-				expiresIn: ApiConfig.JWT_REFRESH_EXPIRES_IN as never,
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+				expiresIn: ApiConfig.JWT_REFRESH_EXPIRES_IN as any,
 			}),
 		]);
 		return { accessToken, refreshToken };
