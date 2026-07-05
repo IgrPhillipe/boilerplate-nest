@@ -1,6 +1,7 @@
 // @ts-check
 import eslint from "@eslint/js";
 import globals from "globals";
+import unusedImports from "eslint-plugin-unused-imports";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -23,7 +24,9 @@ export default tseslint.config(
 		},
 	},
 	{
+		plugins: { "unused-imports": unusedImports },
 		rules: {
+			"unused-imports/no-unused-imports": "error",
 			"@typescript-eslint/no-explicit-any": "off",
 			"@typescript-eslint/no-floating-promises": "warn",
 			"@typescript-eslint/no-unsafe-argument": "warn",

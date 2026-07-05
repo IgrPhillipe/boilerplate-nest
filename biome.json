@@ -218,10 +218,7 @@
 		"enabled": true,
 		"actions": {
 			"source": {
-				"removeUnusedImports": {
-				"level": "on"
-			},
-			"organizeImports": {
+				"organizeImports": {
 					"level": "on",
 					"options": {
 						"groups": [
