@@ -202,6 +202,12 @@
 			"sourceType": "github",
 			"skillPath": "skills/nestjs-best-practices/SKILL.md",
 			"computedHash": "b699d2245ddc6b6cdd08d86db0a89903556dc33138acb2d34645b5c2fb319219"
+		},
+		"prd-generator": {
+			"source": "local",
+			"sourceType": "local",
+			"skillPath": "skills/prd-generator/SKILL.md",
+			"computedHash": "c1624b0997fcc8f72b3ee543a6a5a6e37c9d2645593110945643fa0aeb99c7f3"
 		}
 	}
 }
