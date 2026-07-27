@@ -15,4 +15,5 @@ export interface UsersRepository {
 	byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
 	update(data: UpdateUserData): Promise<UserRecord>;
 	updateRefreshToken(data: UpdateRefreshTokenData): Promise<UserRecord>;
+	delete(id: string): Promise<void>;
 }

@@ -1,6 +1,6 @@
 import type { UserRecord } from "./user.record";
 
-export type User = Omit<UserRecord, "password" | "refreshToken">;
+export type User = Omit<UserRecord, "password" | "refreshToken" | "deletedAt">;
 
 export type CreateUserData = {
 	email: string;

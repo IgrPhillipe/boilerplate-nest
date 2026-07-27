@@ -17,13 +17,15 @@ src/
 │       ├── prisma.module.ts
 │       ├── prisma.service.ts
 │       ├── schema.prisma
+│       ├── seed.ts
 │       ├── migrations/
 │       └── repositories/       # Prisma implementations of module repository interfaces
 ├── common/
 │   ├── decorators/             # @CurrentUser, @Public, etc.
 │   ├── filters/                # exception filters
 │   ├── interceptors/           # response interceptors
-│   └── middlewares/            # NestJS middlewares
+│   ├── middlewares/            # NestJS middlewares
+│   └── utils/                  # shared pure utilities (pagination, etc.)
 ├── config/
 │   └── config.ts               # ApiConfig + Zod schema
 └── main.ts
@@ -38,14 +40,94 @@ Project docs live in `docs/` at the repository root.
 
 | Context | Pattern | Example |
 |---------|---------|---------|
-| Classes (controllers, services, modules) | PascalCase + suffix | `UsersController`, `AuthService`, `UsersModule` |
-| DTOs | PascalCase + `Dto` suffix | `CreateUserDto`, `UserIdParamDto` |
-| Interfaces | PascalCase + `Interface` suffix | `UsersRepositoryInterface` |
-| Files | kebab-case + `.` + type | `create-user.dto.ts`, `users.service.ts` |
+| DB table | plural + `snake_case` | `users` |
+| DB column | `snake_case` | `created_at` |
+| Prisma model | PascalCase singular | `User` |
+| Entity type / class | PascalCase singular | `User`, `UsersService` |
 | Variables / properties | camelCase | `accessToken`, `userId` |
-| Constants | UPPER_SNAKE_CASE | `USERS_REPOSITORY_TOKEN` |
-| Injection tokens | UPPER_SNAKE_CASE constant | `USERS_REPOSITORY` |
+| DTOs | PascalCase + `Dto` suffix | `CreateUserDto`, `UserIdParamDto` |
+| Repository interface | PascalCase + `Repository` (no `Interface` suffix) | `UsersRepository` |
+| Files | kebab-case + `.` + type | `create-user.dto.ts`, `users.service.ts` |
+| Constants | UPPER_SNAKE_CASE | `USERS_REPOSITORY` |
+| Injection tokens | UPPER_SNAKE_CASE constant (`Symbol`) | `USERS_REPOSITORY` |
 | Prisma repository files | kebab-case + `.prisma.repository.ts` | `users.prisma.repository.ts` |
+| HTTP collection route | plural | `/users` |
+| Module folder | singular preferred | `modules/user/` (legacy exception: `modules/users/`) |
+
+---
+
+## Types / DTOs / Records
+
+Three shapes — never mix responsibilities:
+
+| Layer | Artifact | Form | Role |
+|-------|----------|------|------|
+| HTTP | `dto/*` | `class` + class-validator + `@ApiProperty` | Request/response wire format |
+| App / port contracts | `repositories/types/*.types.ts` | `type` | Domain view + `*Data` / `*Params` for the repository |
+| Persistence shape | `repositories/types/*.record.ts` | `type` | Raw DB row in camelCase (no Prisma imports in modules) |
+
+Rules:
+- `*Record` — full persisted shape (includes secrets and `deletedAt` when present)
+- Domain type (e.g. `User`) — `Omit` of fields that must not leave the app/API
+- `*Data` / `*Params` — write/read contracts for the repository port
+- DTO — HTTP boundary only; mapping happens in mappers (not inline in the service)
+- No entity classes; Prisma models stay in `schema.prisma`
+- Modules never import `@prisma/client`; services never import Prisma
+
+---
+
+## Mappers
+
+Pure object (no Nest DI) that translates between DTO, `*Data`, and domain:
+
+```
+modules/<module>/
+└── mappers/
+    ├── index.ts
+    └── <entity>.mapper.ts
+```
+
+```typescript
+export const UserMapper = {
+  toDomain(record: UserRecord): User { /* ... */ },
+  toCreateData(dto: CreateUserDto, passwordHash: string): CreateUserData { /* ... */ },
+  toUpdateData(dto: UpdateUserDto): UpdateUserData["data"] { /* ... */ },
+};
+```
+
+Rules:
+- File: `<entity>.mapper.ts`; export const `<Entity>Mapper`
+- Methods: `toDomain` (Record → domain), `toCreateData` / `toUpdateData` (DTO → repo contracts)
+- No `@Injectable()` — plain functions on an object; services import and call
+- Business side effects stay in the service (e.g. password hash before `toCreateData`)
+- Add `toResponse` only when the HTTP response shape diverges from the domain type
+- Services must not assemble Record/domain objects field-by-field
+
+---
+
+## Repository contract
+
+Repository interfaces live in the module; Prisma adapters live in `infra/`. Stable verbs:
+
+```typescript
+export interface UsersRepository {
+  create(data: CreateUserData): Promise<UserRecord>;
+  list(params: ListUsersParams): Promise<{ data: User[]; total: number }>;
+  detail(id: string): Promise<UserRecord | null>;
+  update(data: UpdateUserData): Promise<UserRecord>;
+  byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
+  delete(id: string): Promise<void>;
+}
+```
+
+Rules:
+- Verbs: `create` | `list` | `detail` | `update` | `byX` (natural unique lookup) | `delete`
+- Mutations / `detail` / `byX` return `*Record`
+- `list` returns the public domain type (no secrets / no `deletedAt`)
+- Soft-delete: adapters filter `deletedAt: null` on `list`, `detail`, and `byX`
+- Adapters contain no business logic
+- Inject via token (`USERS_REPOSITORY`); do not inject the Prisma class into services
+- No service interfaces; no generic `IUseCase` — extract a use-case class only when a method grows fat
 
 ---
 
@@ -55,12 +137,15 @@ Every module **must** follow this structure:
 
 ```
 modules/<module>/
-├── <module>.controller.ts
+├── <module>.controller.ts       # @Controller("<plural>") e.g. users
 ├── <module>.service.ts
 ├── <module>.module.ts
 ├── dto/
 │   ├── index.ts                         # re-exports all DTOs
 │   └── <action>-<entity>.dto.ts        # e.g. create-user.dto.ts
+├── mappers/
+│   ├── index.ts
+│   └── <entity>.mapper.ts              # DTO ↔ *Data ↔ domain
 ├── guards/                              # optional — module-specific guards
 │   └── <name>.guard.ts
 ├── strategies/                          # optional — Passport strategies
@@ -100,7 +185,7 @@ Always use aliases — never relative paths between distinct modules.
 - Repositories (infra) must not contain business logic
 - DTOs must use `class-validator` decorators + be validated by `ValidationPipe`
 - Types inferred from Zod schemas where applicable: `z.infer<typeof schema>`
-- Injection tokens are string constants defined in `<entity>.repository.token.ts`
+- Injection tokens are `Symbol` constants defined in `<entity>.repository.token.ts`
 - `@Public()` must be explicit — all routes are JWT-protected by default
 - `ApiConfig` properties are read-only after `bootstrap` — never reassign
 - Never read `process.env` directly outside of `config.ts`
@@ -129,7 +214,7 @@ export class CreateUserDto {
 
 Rules:
 - Always export DTOs via the folder's `index.ts` barrel
-- Response DTOs (e.g. `UserDto`) never expose sensitive fields like `passwordHash`
+- Response DTOs (e.g. `UserDto`) never expose sensitive fields like `password` / `refreshToken`
 - Use `@ApiProperty` on every property — Swagger docs are first-class
 - Use `@ApiTags`, `@ApiOperation`, `@ApiOkResponse`, `@ApiBadRequestResponse` on every controller method
 
@@ -184,4 +269,5 @@ ApiConfig.JWT_ACCESS_SECRET
 - **Global pipes:** `ValidationPipe({ whitelist: true })` strips unknown properties
 - **Swagger:** configured in `main.ts`; annotate all controllers and DTOs
 - **Prisma:** `PrismaModule` is global — never import it more than once
+- **CORS:** configured in `main.ts`; dev allows localhost:3000/3001, prod requires explicit origin list
 - **Biome + ESLint:** Biome for formatting/fast checks; ESLint for NestJS/TypeScript-specific rules

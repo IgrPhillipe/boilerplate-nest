@@ -8,6 +8,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { hash } from "@node-rs/argon2";
 
 import { CreateUserDto, UpdateUserDto } from "./dto";
+import { UserMapper } from "./mappers";
 
 @Injectable()
 export class UsersService {
@@ -17,14 +18,11 @@ export class UsersService {
 	) {}
 
 	async create(dto: CreateUserDto): Promise<User> {
-		const hashedPassword = await hash(dto.password);
-		const record = await this.usersRepository.create({
-			email: dto.email,
-			name: dto.name,
-			password: hashedPassword,
-		});
-		const { password, refreshToken, ...user } = record;
-		return user;
+		const passwordHash = await hash(dto.password);
+		const record = await this.usersRepository.create(
+			UserMapper.toCreateData(dto, passwordHash),
+		);
+		return UserMapper.toDomain(record);
 	}
 
 	findAll(
@@ -46,8 +44,7 @@ export class UsersService {
 			throw new NotFoundException("User not found");
 		}
 
-		const { password, refreshToken, ...user } = record;
-		return user;
+		return UserMapper.toDomain(record);
 	}
 
 	findByIdForAuth(id: string): Promise<UserRecord | null> {
@@ -67,8 +64,16 @@ export class UsersService {
 
 	async update(id: string, dto: UpdateUserDto): Promise<User> {
 		await this.findOne(id);
-		const record = await this.usersRepository.update({ id, data: dto });
-		const { password, refreshToken, ...user } = record;
-		return user;
+		const data = UserMapper.toUpdateData(dto);
+		if (dto.password) {
+			data.password = await hash(dto.password);
+		}
+		const record = await this.usersRepository.update({ id, data });
+		return UserMapper.toDomain(record);
+	}
+
+	async delete(id: string): Promise<void> {
+		await this.findOne(id);
+		await this.usersRepository.delete(id);
 	}
 }

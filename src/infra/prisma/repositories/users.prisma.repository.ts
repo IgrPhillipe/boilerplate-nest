@@ -16,7 +16,7 @@ export class UsersPrismaRepository implements UsersRepository {
 	constructor(private readonly prisma: PrismaService) {}
 
 	create(data: CreateUserData): Promise<UserRecord> {
-		return this.prisma.user.create({ data });
+		return this.prisma.user.create({ data }) as Promise<UserRecord>;
 	}
 
 	async list({
@@ -24,14 +24,15 @@ export class UsersPrismaRepository implements UsersRepository {
 		limit,
 		search,
 	}: ListUsersParams): Promise<{ data: User[]; total: number }> {
-		const where = search
-			? {
-					OR: [
-						{ email: { contains: search, mode: "insensitive" as const } },
-						{ name: { contains: search, mode: "insensitive" as const } },
-					],
-				}
-			: undefined;
+		const where = {
+			deletedAt: null,
+			...(search && {
+				OR: [
+					{ email: { contains: search, mode: "insensitive" as const } },
+					{ name: { contains: search, mode: "insensitive" as const } },
+				],
+			}),
+		};
 
 		const [data, total] = await this.prisma.$transaction([
 			this.prisma.user.findMany({
@@ -39,20 +40,24 @@ export class UsersPrismaRepository implements UsersRepository {
 				take: limit,
 				orderBy: { createdAt: "desc" },
 				where,
-				omit: { password: true, refreshToken: true },
+				omit: { password: true, refreshToken: true, deletedAt: true },
 			}),
 			this.prisma.user.count({ where }),
 		]);
 
-		return { data, total };
+		return { data: data as User[], total };
 	}
 
 	detail(id: string): Promise<UserRecord | null> {
-		return this.prisma.user.findUnique({ where: { id } });
+		return this.prisma.user.findFirst({
+			where: { id, deletedAt: null },
+		}) as Promise<UserRecord | null>;
 	}
 
 	byEmail({ email }: FindByEmailParams): Promise<UserRecord | null> {
-		return this.prisma.user.findUnique({ where: { email } });
+		return this.prisma.user.findFirst({
+			where: { email, deletedAt: null },
+		}) as Promise<UserRecord | null>;
 	}
 
 	updateRefreshToken({
@@ -62,10 +67,20 @@ export class UsersPrismaRepository implements UsersRepository {
 		return this.prisma.user.update({
 			where: { id },
 			data: { refreshToken },
-		});
+		}) as Promise<UserRecord>;
 	}
 
 	update({ id, data }: UpdateUserData): Promise<UserRecord> {
-		return this.prisma.user.update({ where: { id }, data });
+		return this.prisma.user.update({
+			where: { id },
+			data,
+		}) as Promise<UserRecord>;
+	}
+
+	async delete(id: string): Promise<void> {
+		await this.prisma.user.update({
+			where: { id },
+			data: { deletedAt: new Date() },
+		});
 	}
 }

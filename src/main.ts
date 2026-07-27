@@ -6,8 +6,20 @@ import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
 import { ApiConfig } from "./config";
 
+const ALLOWED_ORIGINS: string[] = [];
+
 const bootstrap = async () => {
-	const app = await NestFactory.create(AppModule, { bufferLogs: true });
+	const app = await NestFactory.create(AppModule, {
+		bufferLogs: true,
+		cors: {
+			origin:
+				process.env.NODE_ENV === "development"
+					? ["http://localhost:3000", "http://localhost:3001"]
+					: ALLOWED_ORIGINS,
+			methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+			allowedHeaders: ["Content-Type", "Authorization"],
+		},
+	});
 	app.useLogger(app.get(Logger));
 
 	app.useGlobalPipes(
