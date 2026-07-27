@@ -1,7 +1,19 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
+import {
+	Body,
+	Controller,
+	Delete,
+	Get,
+	HttpCode,
+	HttpStatus,
+	Param,
+	Post,
+	Put,
+	Query,
+} from "@nestjs/common";
 import {
 	ApiBadRequestResponse,
 	ApiCreatedResponse,
+	ApiNoContentResponse,
 	ApiNotFoundResponse,
 	ApiOkResponse,
 	ApiOperation,
@@ -66,5 +78,15 @@ export class UsersController {
 		@Body() dto: UpdateUserDto,
 	): Promise<UserDto> {
 		return await this.usersService.update(params.id, dto);
+	}
+
+	@Delete(":id")
+	@HttpCode(HttpStatus.NO_CONTENT)
+	@ApiOperation({ summary: "Delete user by ID" })
+	@ApiParam({ name: "id", description: "User ID" })
+	@ApiNoContentResponse({ description: "User deleted" })
+	@ApiNotFoundResponse({ description: "User not found" })
+	async remove(@Param() params: UserIdParamDto): Promise<void> {
+		await this.usersService.delete(params.id);
 	}
 }
