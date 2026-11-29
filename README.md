@@ -13,18 +13,18 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 
 ## Tech Stack
 
-- **Backend:** NestJS 11, TypeScript, Passport (local and JWT), class-validator, Zod, pino
+- **Backend:** NestJS 12, TypeScript 6, Passport (local and JWT), class-validator, Zod, pino
 - **Database:** PostgreSQL 17, Prisma 7 with the `pg` driver adapter
 - **Testing:** Vitest, Supertest
-- **Tooling:** Biome, ESLint, Husky, EditorConfig, Docker, pnpm
+- **Tooling:** Biome, ESLint, Husky, EditorConfig, Docker, pnpm, GitHub Actions CI, Dependabot
 - **AI tooling:** agent skills in `.agents/skills/` (linked into `.claude/skills/` for Claude Code), pinned in `skills-lock.json`. Some skills include Python helper scripts, which is why GitHub lists Python as a language.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 22 (the Docker image uses `node:22-alpine`)
-- pnpm 11 (pinned in `packageManager`; Corepack picks it up)
+- Node.js 24 (see `.nvmrc`; the Docker image uses `node:24-alpine`)
+- pnpm 12 (pinned in `package.json`; `corepack enable` picks it up)
 - Docker, for the local PostgreSQL database
 
 ### Installation
@@ -47,7 +47,7 @@ pnpm install
 cp .env.example .env
 ```
 
-`.env` holds the port, the database connection (`DB_*`), the JWT secrets and lifetimes, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
+`.env` holds the port, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
 
 ### Running
 
@@ -62,7 +62,7 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 
 - `pnpm build` / `pnpm start:prod`: build and run the compiled app
 - `pnpm db:seed`: create the admin user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`
-- `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker
+- `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker (the API applies pending migrations on start)
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
 - `pnpm test` / `pnpm test:e2e`: run Vitest unit (`src/**/*.spec.ts`) and e2e (`test/**/*.e2e-spec.ts`) specs; the template ships a `UsersService` unit spec
 - `pnpm lint`: run Biome and ESLint
