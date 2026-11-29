@@ -66,7 +66,8 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
 - `pnpm test` / `pnpm test:e2e`: run Vitest unit (`src/**/*.spec.ts`) and e2e (`test/**/*.e2e-spec.ts`) specs; the template ships a `UsersService` unit spec
 - `pnpm lint`: run Biome and ESLint
-- `pnpm validate`: format, fix lint issues and type-check (also runs on `git push` through Husky)
+- `pnpm check`: lint, type-check and test without changing files (runs on `git push` through Husky)
+- `pnpm validate`: format, fix lint issues and type-check
 
 ## Project Structure
 
