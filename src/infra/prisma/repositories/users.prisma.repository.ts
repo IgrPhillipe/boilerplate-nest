@@ -16,7 +16,7 @@ export class UsersPrismaRepository implements UsersRepository {
 	constructor(private readonly prisma: PrismaService) {}
 
 	create(data: CreateUserData): Promise<UserRecord> {
-		return this.prisma.user.create({ data }) as Promise<UserRecord>;
+		return this.prisma.user.create({ data });
 	}
 
 	async list({
@@ -45,19 +45,19 @@ export class UsersPrismaRepository implements UsersRepository {
 			this.prisma.user.count({ where }),
 		]);
 
-		return { data: data as User[], total };
+		return { data, total };
 	}
 
 	detail(id: string): Promise<UserRecord | null> {
 		return this.prisma.user.findFirst({
 			where: { id, deletedAt: null },
-		}) as Promise<UserRecord | null>;
+		});
 	}
 
 	byEmail({ email }: FindByEmailParams): Promise<UserRecord | null> {
 		return this.prisma.user.findFirst({
 			where: { email, deletedAt: null },
-		}) as Promise<UserRecord | null>;
+		});
 	}
 
 	updateRefreshToken({
@@ -67,14 +67,14 @@ export class UsersPrismaRepository implements UsersRepository {
 		return this.prisma.user.update({
 			where: { id },
 			data: { refreshToken },
-		}) as Promise<UserRecord>;
+		});
 	}
 
 	update({ id, data }: UpdateUserData): Promise<UserRecord> {
 		return this.prisma.user.update({
 			where: { id },
 			data,
-		}) as Promise<UserRecord>;
+		});
 	}
 
 	async delete(id: string): Promise<void> {
