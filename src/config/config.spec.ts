@@ -24,9 +24,22 @@ describe("validateEnv", () => {
 		const env = validateEnv(valid);
 
 		expect(env.PORT).toBe(3001);
+		expect(env.CORS_ORIGINS).toEqual([]);
 		expect(env.DATABASE_URL).toBe(
 			"postgresql://postgres:p%40ss%20word@localhost:5432/app?schema=public",
 		);
+	});
+
+	it("splits CORS_ORIGINS on commas", () => {
+		const env = validateEnv({
+			...valid,
+			CORS_ORIGINS: "https://a.example.com, https://b.example.com",
+		});
+
+		expect(env.CORS_ORIGINS).toEqual([
+			"https://a.example.com",
+			"https://b.example.com",
+		]);
 	});
 
 	it("names a missing variable", () => {
