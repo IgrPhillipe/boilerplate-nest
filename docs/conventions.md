@@ -73,7 +73,7 @@ Rules:
 - `*Data` / `*Params` — write/read contracts for the repository port
 - DTO — HTTP boundary only; mapping happens in mappers (not inline in the service)
 - No entity classes; Prisma models stay in `schema.prisma`
-- Modules never import `@prisma/client`; services never import Prisma
+- Modules never import the generated Prisma client (`src/infra/prisma/generated/`, gitignored; `pnpm db:generate` creates it); services never import Prisma
 
 ---
 
