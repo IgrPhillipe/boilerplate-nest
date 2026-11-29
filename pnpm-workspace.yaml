@@ -4,6 +4,7 @@ allowBuilds:
   prisma: true
   protobufjs: true
   '@scarf/scarf': true
+  esbuild: true
 permissions:
   dotenv:
     skills: false
