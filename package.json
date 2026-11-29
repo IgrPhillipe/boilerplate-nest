@@ -8,6 +8,10 @@
 	},
 	"private": true,
 	"license": "UNLICENSED",
+	"engines": {
+		"node": ">=24"
+	},
+	"packageManager": "pnpm@12.23.0",
 	"scripts": {
 		"build": "nest build",
 		"format": "biome format --write .",
@@ -90,6 +94,5 @@
 		"typescript-eslint": "^8.20.0",
 		"vite-tsconfig-paths": "^6.1.1",
 		"vitest": "^4.1.9"
-	},
-	"packageManager": "pnpm@11.9.0"
+	}
 }
