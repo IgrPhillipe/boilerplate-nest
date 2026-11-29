@@ -2,7 +2,7 @@
 
 Patterns to ensure consistency across contributors.
 
-Stack: NestJS 11 + Prisma 7 + PostgreSQL + Passport JWT + Swagger + Zod + Vitest + Biome
+Stack: NestJS 12 + Prisma 7 + PostgreSQL + Passport JWT + Swagger + Zod + Vitest + Biome
 
 ---
 
