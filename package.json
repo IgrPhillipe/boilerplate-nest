@@ -32,6 +32,7 @@
 		"test:e2e": "vitest run --config vitest.config.e2e.mts",
 		"prepare": "husky",
 		"db:up": "docker compose up -d --wait db",
+		"db:down": "docker compose down",
 		"db:migrate": "prisma migrate dev",
 		"db:migrate:deploy": "prisma migrate deploy",
 		"db:seed": "tsx src/infra/prisma/seed.ts",
