@@ -25,5 +25,8 @@ const main = async () => {
 };
 
 main()
-	.catch(console.error)
+	.catch((error: unknown) => {
+		console.error(error);
+		process.exitCode = 1;
+	})
 	.finally(() => prisma.$disconnect());
