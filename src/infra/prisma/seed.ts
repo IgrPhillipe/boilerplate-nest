@@ -17,8 +17,8 @@ const main = async () => {
 
 	await prisma.user.upsert({
 		where: { email },
-		update: {},
-		create: { name: "Admin", email, password },
+		update: { role: "ADMIN" },
+		create: { name: "Admin", email, password, role: "ADMIN" },
 	});
 
 	console.log(`Seed completed: ${email} / ${rawPassword}`);

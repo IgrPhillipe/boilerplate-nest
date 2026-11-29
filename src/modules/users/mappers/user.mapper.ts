@@ -13,6 +13,7 @@ export const UserMapper = {
 			id: record.id,
 			email: record.email,
 			name: record.name,
+			role: record.role,
 			createdAt: record.createdAt,
 			updatedAt: record.updatedAt,
 		};
@@ -23,6 +24,7 @@ export const UserMapper = {
 			email: dto.email,
 			name: dto.name,
 			password: passwordHash,
+			role: dto.role,
 		};
 	},
 
@@ -30,6 +32,7 @@ export const UserMapper = {
 		return {
 			email: dto.email,
 			name: dto.name,
+			role: dto.role,
 		};
 	},
 };

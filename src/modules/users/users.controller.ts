@@ -1,3 +1,6 @@
+import { CurrentUser, Roles } from "@common/decorators";
+import type { AuthenticatedUser } from "@modules/auth/types";
+import { Role } from "@modules/users/repositories";
 import {
 	Body,
 	Controller,
@@ -14,6 +17,7 @@ import {
 	ApiBadRequestResponse,
 	ApiBearerAuth,
 	ApiCreatedResponse,
+	ApiForbiddenResponse,
 	ApiNoContentResponse,
 	ApiNotFoundResponse,
 	ApiOkResponse,
@@ -40,9 +44,11 @@ export class UsersController {
 	constructor(private readonly usersService: UsersService) {}
 
 	@Post()
-	@ApiOperation({ summary: "Create a user" })
+	@Roles(Role.ADMIN)
+	@ApiOperation({ summary: "Create a user (admins only)" })
 	@ApiCreatedResponse({ type: UserDto })
 	@ApiBadRequestResponse({ description: "Validation error" })
+	@ApiForbiddenResponse({ description: "Caller is not an admin" })
 	async create(@Body() dto: CreateUserDto): Promise<UserDto> {
 		return await this.usersService.create(dto);
 	}
@@ -72,25 +78,37 @@ export class UsersController {
 	}
 
 	@Put(":id")
-	@ApiOperation({ summary: "Update user by ID" })
+	@ApiOperation({
+		summary: "Update user by ID (admins: anyone; users: themselves)",
+	})
 	@ApiParam({ name: "id", description: "User ID" })
 	@ApiOkResponse({ type: UserDto })
 	@ApiBadRequestResponse({ description: "Validation error" })
+	@ApiForbiddenResponse({
+		description: "Not your account, or a non-admin changing a role",
+	})
 	@ApiNotFoundResponse({ description: "User not found" })
 	async update(
+		@CurrentUser() actor: AuthenticatedUser,
 		@Param() params: UserIdParamDto,
 		@Body() dto: UpdateUserDto,
 	): Promise<UserDto> {
-		return await this.usersService.update(params.id, dto);
+		return await this.usersService.update(actor, params.id, dto);
 	}
 
 	@Delete(":id")
 	@HttpCode(HttpStatus.NO_CONTENT)
-	@ApiOperation({ summary: "Delete user by ID" })
+	@ApiOperation({
+		summary: "Delete user by ID (admins: anyone; users: themselves)",
+	})
 	@ApiParam({ name: "id", description: "User ID" })
 	@ApiNoContentResponse({ description: "User deleted" })
+	@ApiForbiddenResponse({ description: "Not your account" })
 	@ApiNotFoundResponse({ description: "User not found" })
-	async remove(@Param() params: UserIdParamDto): Promise<void> {
-		await this.usersService.delete(params.id);
+	async remove(
+		@CurrentUser() actor: AuthenticatedUser,
+		@Param() params: UserIdParamDto,
+	): Promise<void> {
+		await this.usersService.delete(actor, params.id);
 	}
 }
