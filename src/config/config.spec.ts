@@ -1,4 +1,4 @@
-import { databaseUrlFrom, validateEnv } from "./config";
+import { databaseUrlFrom, validateEnv, validateSeedEnv } from "./config";
 
 const valid = {
 	PORT: "3001",
@@ -73,6 +73,14 @@ describe("validateEnv", () => {
 		expect(() =>
 			validateEnv({ ...valid, ...placeholders, NODE_ENV: "development" }),
 		).not.toThrow();
+	});
+});
+
+describe("validateSeedEnv", () => {
+	it("requires a valid admin email and password", () => {
+		expect(() =>
+			validateSeedEnv({ ...valid, ADMIN_EMAIL: "nope", ADMIN_PASSWORD: "x" }),
+		).toThrow(/ADMIN_EMAIL must be an email address[\s\S]*ADMIN_PASSWORD/);
 	});
 });
 
