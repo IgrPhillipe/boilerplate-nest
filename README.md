@@ -1,96 +1,77 @@
-# boilerplate-nest
+# Boilerplate Nest
 
-NestJS 11 backend boilerplate. Opinionated stack, conventions documented, ready to extend.
+Starter template for NestJS REST APIs. It comes with JWT authentication, a users module built on the repository pattern, Swagger docs, a Dockerized PostgreSQL database, linting and AI-agent configuration already wired up, so a new API starts from working conventions instead of an empty folder.
 
-**Stack:** NestJS 11 · Prisma 7 · PostgreSQL · Passport JWT · Swagger · Zod · Vitest · Biome · Docker
+## Features
+- Email and password login with Passport, Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed
+- Users CRUD with pagination and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
+- Swagger UI at `/docs` with bearer auth, and a `GET /health` endpoint
+- Environment variables validated with Zod at startup (`ApiConfig` in `src/config/config.ts`)
+- Global validation pipe with class-validator DTOs, structured logging with pino and a development/production CORS split
+- Prisma migrations, a seed script that creates an admin user, a multi-stage Dockerfile and a Docker Compose setup for the API and database
 
----
+## Tech Stack
+- **Backend:** NestJS 11, TypeScript, Passport (local and JWT), class-validator, Zod, pino
+- **Database:** PostgreSQL 17, Prisma 7 with the `pg` driver adapter
+- **Testing:** Vitest, Supertest
+- **Tooling:** Biome, ESLint, Husky, EditorConfig, Docker, pnpm
+- **AI tooling:** agent skills in `.agents/skills/` (linked into `.claude/skills/` for Claude Code), pinned in `skills-lock.json`. Some skills include Python helper scripts, which is why GitHub lists Python as a language.
 
-## Getting started
+## Getting Started
+
+### Prerequisites
+- Node.js 22 (the Docker image uses `node:22-alpine`)
+- pnpm 11 (pinned in `packageManager`; Corepack picks it up)
+- Docker, for the local PostgreSQL database
+
+### Installation
+Create a new repository from this template with **Use this template** on GitHub, or with the GitHub CLI:
 
 ```bash
-cp .env.example .env
-# Fill in DATABASE_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, and remaining vars
-
+gh repo create <your-api> --template IgrPhillipe/boilerplate-nest --private --clone
+cd <your-api>
 pnpm install
-pnpm db:up        # start dockerized Postgres (detached)
-pnpm db:migrate   # apply Prisma migrations
-pnpm db:generate  # generate Prisma client
-pnpm dev          # http://localhost:<PORT>
-pnpm build
-pnpm lint         # biome + eslint
-pnpm validate     # format + lint:fix + type-check
+cp .env.example .env
 ```
 
-Copy `.env.example` to `.env` and set:
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `PORT` | Yes | HTTP server port |
-| `JWT_ACCESS_SECRET` | Yes | Access token signing secret |
-| `JWT_REFRESH_SECRET` | Yes | Refresh token signing secret |
-| `JWT_ACCESS_EXPIRES_IN` | Yes | Access token TTL (e.g. `15m`) |
-| `JWT_REFRESH_EXPIRES_IN` | Yes | Refresh token TTL (e.g. `7d`) |
-| `API_TITLE` | Yes | Swagger UI title |
-| `API_VERSION` | Yes | Swagger UI version |
-| `API_DESCRIPTION` | Yes | Swagger UI description |
-| `API_SERVER_URL` | Yes | Swagger server URL |
-| `API_SERVER_TITLE` | Yes | Swagger server title |
-| `NODE_ENV` | No (default: `development`) | Runtime environment |
-
-Env vars are validated at startup via `src/config/config.ts` — see [architecture.md](docs/architecture.md).
-
----
-
-## Database
-
-A local PostgreSQL instance is provided via Docker Compose ([`docker-compose.yml`](docker-compose.yml)), preconfigured to match the default `DATABASE_URL`.
+Then rename the package in `package.json`, set new JWT secrets and Swagger metadata in `.env`, and add your own modules next to `auth` and `users`. To work on the template itself:
 
 ```bash
-pnpm db:up        # start dockerized Postgres (detached)
-pnpm db:migrate   # apply Prisma migrations
-pnpm db:generate  # regenerate Prisma client after schema changes
-pnpm db:studio    # open Prisma Studio
-pnpm docker:up    # build and start the full app (api + db)
-pnpm docker:down  # stop all containers
+git clone git@github.com:IgrPhillipe/boilerplate-nest.git
+cd boilerplate-nest
+pnpm install
+cp .env.example .env
 ```
 
-Data persists across restarts in the `postgres-data` named volume.
+`.env` holds the port, the database connection (`DB_*`), the JWT secrets and lifetimes, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
 
----
-
-## Docs
-
-| File | Contents |
-|------|----------|
-| [`docs/architecture.md`](docs/architecture.md) | Layer diagram, module structure, infra, auth, repository pattern |
-| [`docs/conventions.md`](docs/conventions.md) | Naming, file structure, module scaffold, DTO patterns |
-
-**Layout:** `src/modules/` (domain modules) · `src/infra/` (Prisma, repositories) · `src/common/` (decorators, filters, interceptors) · `src/config/` (validated env vars)
-
----
-
-## Project structure
-
+### Running
+```bash
+pnpm db:up
+pnpm db:generate
+pnpm db:migrate
+pnpm dev
 ```
+
+The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. Other scripts:
+
+- `pnpm build` / `pnpm start:prod`: build and run the compiled app
+- `pnpm db:seed`: create the admin user from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (the script connects through `DATABASE_URL`)
+- `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:prod` applies migrations in production
+- `pnpm test` / `pnpm test:e2e`: run Vitest unit (`src/**/*.spec.ts`) and e2e (`test/**/*.e2e-spec.ts`) specs; none ship with the template yet
+- `pnpm lint`: run Biome and ESLint
+- `pnpm validate`: format, fix lint issues and type-check (also runs on `git push` through Husky)
+
+## Project Structure
+```text
 src/
-  modules/          Domain modules (controller + service + module + dto + guards + strategies)
-  infra/
-    prisma/         PrismaService, schema, migrations, repository implementations
-  common/           Shared cross-cutting: decorators, filters, interceptors, middlewares
-  config/           Validated env vars (ApiConfig + Zod schema)
-  main.ts           Bootstrap, Swagger setup, global pipes
-test/               e2e tests (Vitest)
+  main.ts          Bootstrap: CORS, validation pipe, Swagger
+  modules/         Domain modules: auth, users (controller, service, DTOs, repository contract)
+  infra/prisma/    PrismaService, schema, migrations, seed, repository implementations
+  common/          Decorators and shared utilities
+  config/          Zod-validated environment variables (ApiConfig)
+docs/              Architecture and coding conventions
+.agents/skills/    AI-agent skills (linked from .claude/skills/)
 ```
 
----
-
-## Tech notes
-
-- **Repository pattern** — module defines the interface + injection token; `infra/prisma/repositories/` provides the implementation. Swap the implementation without touching business logic.
-- **Zod config** — `ApiConfig.bootstrap(process.env)` validates all env vars at startup and assigns them as static properties. Import `ApiConfig` anywhere; never read `process.env` directly.
-- **Swagger** — fully annotated via `@nestjs/swagger` decorators. Available at `/api/docs` in development.
-- **Argon2** — password hashing via `@node-rs/argon2` (native bindings, faster than `bcrypt`).
-- **Biome** handles formatting + fast linting; ESLint adds NestJS-specific rules on top.
-- **Vitest** replaces Jest — same API, faster execution.
+See [docs/architecture.md](docs/architecture.md) for layers, auth and the repository pattern, and [docs/conventions.md](docs/conventions.md) for naming and the module scaffold.
