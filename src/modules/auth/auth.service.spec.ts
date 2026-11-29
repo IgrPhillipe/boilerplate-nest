@@ -47,4 +47,16 @@ describe("AuthService", () => {
 		).resolves.toBeNull();
 		expect(argon2.verify).toHaveBeenCalledOnce();
 	});
+
+	it("issues distinct token pairs within the same second", async () => {
+		vi.useFakeTimers({ now: new Date("2026-01-01T00:00:00Z") });
+		const user = { id: "user-1", email: "ada@example.com" };
+
+		const first = await service.login(user);
+		const second = await service.login(user);
+		vi.useRealTimers();
+
+		expect(second.accessToken).not.toBe(first.accessToken);
+		expect(second.refreshToken).not.toBe(first.refreshToken);
+	});
 });

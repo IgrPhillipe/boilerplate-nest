@@ -9,6 +9,7 @@ import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { hash, verify } from "@node-rs/argon2";
 
 import type { TokenResponseDto } from "./dto/token-response.dto";
+import type { JwtPayload } from "./strategies/jwt-access.strategy";
 
 @Injectable()
 export class AuthService {
@@ -63,15 +64,20 @@ export class AuthService {
 		userId: string,
 		email: string,
 	): Promise<TokenResponseDto> {
-		const payload = { sub: userId, email };
+		// A unique jti makes every pair distinct, even when issued in the same second.
+		const payload = (): JwtPayload => ({
+			sub: userId,
+			email,
+			jti: randomUUID(),
+		});
 		const [accessToken, refreshToken] = await Promise.all([
-			this.jwtService.signAsync(payload, {
+			this.jwtService.signAsync(payload(), {
 				secret: this.config.get("JWT_ACCESS_SECRET", { infer: true }),
 				expiresIn: this.config.get("JWT_ACCESS_EXPIRES_IN", {
 					infer: true,
 				}) as JwtSignOptions["expiresIn"],
 			}),
-			this.jwtService.signAsync(payload, {
+			this.jwtService.signAsync(payload(), {
 				secret: this.config.get("JWT_REFRESH_SECRET", { infer: true }),
 				expiresIn: this.config.get("JWT_REFRESH_EXPIRES_IN", {
 					infer: true,
