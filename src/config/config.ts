@@ -48,6 +48,16 @@ const envSchema = databaseSchema
 					.map((origin) => origin.trim())
 					.filter(Boolean),
 			),
+		LOGIN_RATE_LIMIT: z.coerce
+			.number({ error: "LOGIN_RATE_LIMIT must be a number" })
+			.int()
+			.positive()
+			.default(5),
+		LOGIN_RATE_TTL_MS: z.coerce
+			.number({ error: "LOGIN_RATE_TTL_MS must be a number" })
+			.int()
+			.positive()
+			.default(60_000),
 		API_TITLE: required("API_TITLE"),
 		API_VERSION: required("API_VERSION"),
 		API_DESCRIPTION: required("API_DESCRIPTION"),

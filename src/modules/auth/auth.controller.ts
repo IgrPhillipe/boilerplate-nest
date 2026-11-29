@@ -15,8 +15,10 @@ import {
 	ApiOperation,
 	ApiResponse,
 	ApiTags,
+	ApiTooManyRequestsResponse,
 	ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
+import { ThrottlerGuard } from "@nestjs/throttler";
 
 import { AuthService } from "./auth.service";
 import { LoginDto, TokenResponseDto } from "./dto";
@@ -28,6 +30,7 @@ export class AuthController {
 	constructor(private authService: AuthService) {}
 
 	@Public()
+	@UseGuards(ThrottlerGuard)
 	@Post("login")
 	@HttpCode(HttpStatus.OK)
 	@ApiOperation({ summary: "Login with email and password" })
@@ -38,6 +41,7 @@ export class AuthController {
 	})
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiUnauthorizedResponse({ description: "Invalid credentials" })
+	@ApiTooManyRequestsResponse({ description: "Too many login attempts" })
 	async login(@Body() dto: LoginDto) {
 		const user = await this.authService.validateUser(dto.email, dto.password);
 		if (!user) throw new UnauthorizedException();
