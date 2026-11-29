@@ -1,7 +1,7 @@
 import { ApiConfig } from "@config";
 import { UsersModule } from "@modules/users/users.module";
 import { Module } from "@nestjs/common";
-import { JwtModule } from "@nestjs/jwt";
+import { JwtModule, type JwtSignOptions } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 
 import { AuthController } from "./auth.controller";
@@ -16,8 +16,8 @@ import { LocalStrategy } from "./strategies/local.strategy";
 		JwtModule.register({
 			secret: ApiConfig.JWT_ACCESS_SECRET,
 			signOptions: {
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				expiresIn: ApiConfig.JWT_ACCESS_EXPIRES_IN as any,
+				expiresIn:
+					ApiConfig.JWT_ACCESS_EXPIRES_IN as JwtSignOptions["expiresIn"],
 			},
 		}),
 		UsersModule,
