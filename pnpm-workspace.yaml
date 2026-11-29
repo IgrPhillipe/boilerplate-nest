@@ -3,3 +3,6 @@ allowBuilds:
   prisma: true
   protobufjs: true
   '@scarf/scarf': true
+permissions:
+  dotenv:
+    skills: false
