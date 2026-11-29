@@ -2,12 +2,12 @@ import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 import "dotenv/config";
 
-import { ApiConfig } from "../../config";
+import { validateEnv } from "../../config";
 import { PrismaClient } from "./generated/client";
 
-ApiConfig.bootstrap(process.env);
+const { DATABASE_URL } = validateEnv(process.env);
 
-const adapter = new PrismaPg({ connectionString: ApiConfig.DATABASE_URL });
+const adapter = new PrismaPg({ connectionString: DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
 const main = async () => {

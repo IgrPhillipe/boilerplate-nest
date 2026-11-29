@@ -1,17 +1,18 @@
-import { ApiConfig } from "@config";
-import { Injectable, OnModuleInit } from "@nestjs/common";
+import type { Env } from "@config";
+import { Injectable, type OnModuleInit } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient } from "./generated/client";
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit {
-	constructor() {
-		const adapter = new PrismaPg({
-			connectionString: ApiConfig.DATABASE_URL,
+	constructor(config: ConfigService<Env, true>) {
+		super({
+			adapter: new PrismaPg({
+				connectionString: config.get("DATABASE_URL", { infer: true }),
+			}),
 		});
-
-		super({ adapter });
 	}
 
 	async onModuleInit() {

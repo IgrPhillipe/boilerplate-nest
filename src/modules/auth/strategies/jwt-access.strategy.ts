@@ -1,5 +1,6 @@
-import { ApiConfig } from "@config";
+import type { Env } from "@config";
 import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
 
@@ -10,10 +11,10 @@ export interface JwtPayload {
 
 @Injectable()
 export class JwtAccessStrategy extends PassportStrategy(Strategy, "jwt") {
-	constructor() {
+	constructor(config: ConfigService<Env, true>) {
 		super({
 			jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-			secretOrKey: ApiConfig.JWT_ACCESS_SECRET,
+			secretOrKey: config.get("JWT_ACCESS_SECRET", { infer: true }),
 		});
 	}
 

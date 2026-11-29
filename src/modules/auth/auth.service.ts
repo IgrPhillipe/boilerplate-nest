@@ -1,6 +1,7 @@
-import { ApiConfig } from "@config";
+import type { Env } from "@config";
 import { UsersService } from "@modules/users/users.service";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { hash, verify } from "@node-rs/argon2";
 
@@ -9,8 +10,9 @@ import type { TokenResponseDto } from "./dto/token-response.dto";
 @Injectable()
 export class AuthService {
 	constructor(
-		private usersService: UsersService,
-		private jwtService: JwtService,
+		private readonly usersService: UsersService,
+		private readonly jwtService: JwtService,
+		private readonly config: ConfigService<Env, true>,
 	) {}
 
 	async validateUser(email: string, password: string) {
@@ -53,14 +55,16 @@ export class AuthService {
 		const payload = { sub: userId, email };
 		const [accessToken, refreshToken] = await Promise.all([
 			this.jwtService.signAsync(payload, {
-				secret: ApiConfig.JWT_ACCESS_SECRET,
-				expiresIn:
-					ApiConfig.JWT_ACCESS_EXPIRES_IN as JwtSignOptions["expiresIn"],
+				secret: this.config.get("JWT_ACCESS_SECRET", { infer: true }),
+				expiresIn: this.config.get("JWT_ACCESS_EXPIRES_IN", {
+					infer: true,
+				}) as JwtSignOptions["expiresIn"],
 			}),
 			this.jwtService.signAsync(payload, {
-				secret: ApiConfig.JWT_REFRESH_SECRET,
-				expiresIn:
-					ApiConfig.JWT_REFRESH_EXPIRES_IN as JwtSignOptions["expiresIn"],
+				secret: this.config.get("JWT_REFRESH_SECRET", { infer: true }),
+				expiresIn: this.config.get("JWT_REFRESH_EXPIRES_IN", {
+					infer: true,
+				}) as JwtSignOptions["expiresIn"],
 			}),
 		]);
 		return { accessToken, refreshToken };

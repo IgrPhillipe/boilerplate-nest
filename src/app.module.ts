@@ -1,28 +1,39 @@
+import { type Env, validateEnv } from "@config";
 import { PrismaModule } from "@infra/prisma/prisma.module";
 import { AuthModule } from "@modules/auth/auth.module";
 import { UsersModule } from "@modules/users/users.module";
 import { Module } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
+import { ConfigModule, ConfigService } from "@nestjs/config";
 import { LoggerModule } from "nestjs-pino";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
-import { ApiConfig } from "./config";
+
+const LOG_LEVEL: Record<Env["NODE_ENV"], string> = {
+	development: "debug",
+	production: "info",
+	test: "silent",
+};
 
 @Module({
 	imports: [
 		ConfigModule.forRoot({
 			isGlobal: true,
-			validate: (config) => ApiConfig.bootstrap(config),
+			cache: true,
+			validate: validateEnv,
 		}),
-		LoggerModule.forRoot({
-			pinoHttp: {
-				level: process.env.NODE_ENV !== "production" ? "debug" : "info",
-				// pino-pretty is a dev dependency; production logs stay as JSON.
-				transport:
-					process.env.NODE_ENV !== "production"
-						? { target: "pino-pretty" }
-						: undefined,
+		LoggerModule.forRootAsync({
+			inject: [ConfigService],
+			useFactory: (config: ConfigService<Env, true>) => {
+				const nodeEnv = config.get("NODE_ENV", { infer: true });
+				return {
+					pinoHttp: {
+						level: LOG_LEVEL[nodeEnv],
+						// pino-pretty is a dev dependency; production logs stay as JSON.
+						transport:
+							nodeEnv === "development" ? { target: "pino-pretty" } : undefined,
+					},
+				};
 			},
 		}),
 		PrismaModule,

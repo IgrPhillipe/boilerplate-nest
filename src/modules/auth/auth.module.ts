@@ -1,6 +1,7 @@
-import { ApiConfig } from "@config";
+import type { Env } from "@config";
 import { UsersModule } from "@modules/users/users.module";
 import { Module } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule, type JwtSignOptions } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
@@ -15,12 +16,16 @@ import { LocalStrategy } from "./strategies/local.strategy";
 @Module({
 	imports: [
 		PassportModule,
-		JwtModule.register({
-			secret: ApiConfig.JWT_ACCESS_SECRET,
-			signOptions: {
-				expiresIn:
-					ApiConfig.JWT_ACCESS_EXPIRES_IN as JwtSignOptions["expiresIn"],
-			},
+		JwtModule.registerAsync({
+			inject: [ConfigService],
+			useFactory: (config: ConfigService<Env, true>) => ({
+				secret: config.get("JWT_ACCESS_SECRET", { infer: true }),
+				signOptions: {
+					expiresIn: config.get("JWT_ACCESS_EXPIRES_IN", {
+						infer: true,
+					}) as JwtSignOptions["expiresIn"],
+				},
+			}),
 		}),
 		UsersModule,
 	],
