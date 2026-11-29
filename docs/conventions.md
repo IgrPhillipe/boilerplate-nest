@@ -16,20 +16,22 @@ src/
 │   └── prisma/
 │       ├── prisma.module.ts
 │       ├── prisma.service.ts
+│       ├── prisma-exception.filter.ts  # Prisma errors → 404/409
 │       ├── schema.prisma
 │       ├── seed.ts
 │       ├── migrations/
 │       └── repositories/       # Prisma implementations of module repository interfaces
 ├── common/
-│   ├── decorators/             # @CurrentUser, @Public, etc.
+│   ├── decorators/             # @CurrentUser, @Public, @Roles
 │   ├── filters/                # exception filters
 │   ├── interceptors/           # response interceptors
 │   ├── middlewares/            # NestJS middlewares
-│   └── utils/                  # shared pure utilities (pagination, etc.)
+│   └── utils/                  # shared pure utilities
 ├── config/
-│   └── config.ts               # ApiConfig + Zod schema
+│   └── config.ts               # Zod schema, validateEnv, Env type
+├── app.setup.ts                # CORS, pipes, Swagger (shared with e2e)
 └── main.ts
-test/                           # e2e tests (root level)
+test/                           # e2e tests (root level) and test/support helpers
 ```
 
 Project docs live in `docs/` at the repository root.
@@ -196,8 +198,9 @@ Always use aliases — never relative paths between distinct modules.
 - Types inferred from Zod schemas where applicable: `z.infer<typeof schema>`
 - Injection tokens are `Symbol` constants defined in `<entity>.repository.token.ts`
 - `@Public()` must be explicit — all routes are JWT-protected by default
-- `ApiConfig` properties are read-only after `bootstrap` — never reassign
+- Read config through `ConfigService<Env, true>` (inject it, or use `registerAsync`/`forRootAsync` factories), never at module load
 - Never read `process.env` directly outside of `config.ts`
+- Use `@CurrentUser()` in controllers instead of `@Request()`
 
 ---
 
@@ -237,7 +240,8 @@ src/
   modules/
     <module>/   # unit tests alongside source — <name>.spec.ts
 test/
-  app.e2e-spec.ts   # e2e with Supertest
+  <name>.e2e-spec.ts   # e2e with Supertest against the Docker Postgres
+  support/             # createTestApp, resetDatabase, login helpers
 ```
 
 | Rule             | Detail                                 |
@@ -251,33 +255,37 @@ test/
 
 ## Environment Variables
 
-Validated in `src/config/config.ts` with Zod. Import via `ApiConfig` — never `process.env` directly.
+Validated in `src/config/config.ts` with Zod. `ConfigModule.forRoot({ validate: validateEnv })` loads `.env`, validates it once at startup, and `ConfigService` serves the parsed values. Never read `process.env` or the config at module load: inject the service, or use an async factory.
 
 ```typescript
-import { ApiConfig } from "@config";
+import type { Env } from "@config";
+import { ConfigService } from "@nestjs/config";
 
-ApiConfig.PORT;
-ApiConfig.DATABASE_URL;
-ApiConfig.JWT_ACCESS_SECRET;
+constructor(private readonly config: ConfigService<Env, true>) {}
+
+this.config.get("PORT", { infer: true }); // number
+this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 ```
 
-| Property                 | Env var                  | Usage                    |
-| ------------------------ | ------------------------ | ------------------------ |
-| `PORT`                   | `PORT`                   | HTTP server port         |
-| `DATABASE_URL`           | `DATABASE_URL`           | Prisma connection string |
-| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`      | Access token secret      |
-| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`     | Refresh token secret     |
-| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`  | Access token TTL         |
-| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN` | Refresh token TTL        |
+| Key                      | Env var                  | Usage                                                   |
+| ------------------------ | ------------------------ | ------------------------------------------------------- |
+| `PORT`                   | `PORT`                   | HTTP server port                                        |
+| `DATABASE_URL`           | `DB_*`                   | Prisma connection string                                |
+| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`      | Access token secret (32+ chars, no placeholder in prod) |
+| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`     | Refresh token secret (32+ chars, differs from access)   |
+| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`  | Access token TTL                                        |
+| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN` | Refresh token TTL                                       |
+| `CORS_ORIGINS`           | `CORS_ORIGINS`           | Allowed origins, comma-separated                        |
+| `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`       | Login attempts per IP per `LOGIN_RATE_TTL_MS`           |
 
 ---
 
 ## Framework-specific (NestJS)
 
 - **Modules:** every domain is a NestJS module registered in `AppModule`
-- **Global guards:** `JwtAuthGuard` is applied globally; use `@Public()` to opt out
+- **Global guards:** `JwtAuthGuard` then `RolesGuard` are applied globally; use `@Public()` to opt out and `@Roles(Role.ADMIN)` to restrict
 - **Global pipes:** `ValidationPipe({ whitelist: true })` strips unknown properties
-- **Swagger:** configured in `main.ts`; annotate all controllers and DTOs
+- **Swagger:** configured in `app.setup.ts` at `/docs`, off in production; annotate all controllers and DTOs
 - **Prisma:** `PrismaModule` is global — never import it more than once
-- **CORS:** configured in `main.ts`; dev allows localhost:3000/3001, prod requires explicit origin list
+- **CORS:** configured in `app.setup.ts` from `CORS_ORIGINS`; when it is empty, dev allows localhost:3000 (Next.js) and :5173 (Vite) and production allows none
 - **Biome + ESLint:** Biome for formatting/fast checks; ESLint for NestJS/TypeScript-specific rules
