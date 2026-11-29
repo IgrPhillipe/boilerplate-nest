@@ -34,6 +34,7 @@ import {
 	UpdateUserDto,
 	UserDto,
 	UserIdParamDto,
+	UserPageDto,
 } from "./dto";
 import { UsersService } from "./users.service";
 
@@ -56,12 +57,10 @@ export class UsersController {
 	}
 
 	@Get()
-	@ApiOperation({ summary: "List all users" })
-	@ApiOkResponse({ type: UserDto, isArray: true })
+	@ApiOperation({ summary: "List users" })
+	@ApiOkResponse({ type: UserPageDto })
 	@ApiBadRequestResponse({ description: "Invalid query parameters" })
-	async findAll(
-		@Query() query: ListUsersQueryDto,
-	): Promise<{ data: UserDto[]; total: number }> {
+	async findAll(@Query() query: ListUsersQueryDto): Promise<UserPageDto> {
 		return await this.usersService.findAll(
 			query.page,
 			query.limit,
@@ -71,9 +70,8 @@ export class UsersController {
 
 	@Get(":id")
 	@ApiOperation({ summary: "Get user by ID" })
-	@ApiParam({ name: "id", description: "User ID" })
+	@ApiParam({ name: "id", description: "User ID (cuid)" })
 	@ApiOkResponse({ type: UserDto })
-	@ApiBadRequestResponse({ description: "Invalid UUID" })
 	@ApiNotFoundResponse({ description: "User not found" })
 	async findOne(@Param() params: UserIdParamDto): Promise<UserDto> {
 		return await this.usersService.findOne(params.id);
@@ -83,7 +81,7 @@ export class UsersController {
 	@ApiOperation({
 		summary: "Update user by ID (admins: anyone; users: themselves)",
 	})
-	@ApiParam({ name: "id", description: "User ID" })
+	@ApiParam({ name: "id", description: "User ID (cuid)" })
 	@ApiOkResponse({ type: UserDto })
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiForbiddenResponse({
@@ -104,7 +102,7 @@ export class UsersController {
 	@ApiOperation({
 		summary: "Delete user by ID (admins: anyone; users: themselves)",
 	})
-	@ApiParam({ name: "id", description: "User ID" })
+	@ApiParam({ name: "id", description: "User ID (cuid)" })
 	@ApiNoContentResponse({ description: "User deleted" })
 	@ApiForbiddenResponse({ description: "Not your account" })
 	@ApiNotFoundResponse({ description: "User not found" })
