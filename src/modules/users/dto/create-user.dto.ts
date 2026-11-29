@@ -1,6 +1,8 @@
+import { Role } from "@modules/users/repositories";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
 	IsEmail,
+	IsEnum,
 	IsNotEmpty,
 	IsOptional,
 	IsString,
@@ -23,4 +25,13 @@ export class CreateUserDto {
 	@IsString()
 	@MinLength(8)
 	password!: string;
+
+	@ApiPropertyOptional({
+		description: "User role. Only admins can set it.",
+		enum: Role,
+		default: Role.USER,
+	})
+	@IsEnum(Role)
+	@IsOptional()
+	role?: Role;
 }

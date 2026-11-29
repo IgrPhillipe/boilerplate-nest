@@ -80,7 +80,7 @@ export class UsersPrismaRepository implements UsersRepository {
 	async delete(id: string): Promise<void> {
 		await this.prisma.user.update({
 			where: { id },
-			data: { deletedAt: new Date() },
+			data: { deletedAt: new Date(), refreshToken: null },
 		});
 	}
 }

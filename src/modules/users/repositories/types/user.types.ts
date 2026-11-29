@@ -1,4 +1,4 @@
-import type { UserRecord } from "./user.record";
+import type { Role, UserRecord } from "./user.record";
 
 export type User = Omit<UserRecord, "password" | "refreshToken" | "deletedAt">;
 
@@ -6,11 +6,14 @@ export type CreateUserData = {
 	email: string;
 	name?: string;
 	password: string;
+	role?: Role;
 };
 
 export type UpdateUserData = {
 	id: string;
-	data: Partial<Pick<UserRecord, "email" | "name" | "password">>;
+	data: Partial<
+		Pick<UserRecord, "email" | "name" | "password" | "role" | "refreshToken">
+	>;
 };
 
 export type ListUsersParams = {

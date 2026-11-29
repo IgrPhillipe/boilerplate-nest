@@ -9,6 +9,7 @@ import { PassportModule } from "@nestjs/passport";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { RolesGuard } from "./guards/roles.guard";
 import { JwtAccessStrategy } from "./strategies/jwt-access.strategy";
 import { JwtRefreshStrategy } from "./strategies/jwt-refresh.strategy";
 import { LocalStrategy } from "./strategies/local.strategy";
@@ -35,7 +36,9 @@ import { LocalStrategy } from "./strategies/local.strategy";
 		LocalStrategy,
 		JwtAccessStrategy,
 		JwtRefreshStrategy,
+		// Order matters: authenticate first, then check roles.
 		{ provide: APP_GUARD, useClass: JwtAuthGuard },
+		{ provide: APP_GUARD, useClass: RolesGuard },
 	],
 	exports: [JwtModule],
 })

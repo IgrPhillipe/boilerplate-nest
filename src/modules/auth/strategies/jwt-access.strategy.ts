@@ -1,5 +1,7 @@
 import type { Env } from "@config";
-import { Injectable } from "@nestjs/common";
+import type { AuthenticatedUser } from "@modules/auth/types";
+import { UsersService } from "@modules/users/users.service";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
@@ -11,14 +13,21 @@ export interface JwtPayload {
 
 @Injectable()
 export class JwtAccessStrategy extends PassportStrategy(Strategy, "jwt") {
-	constructor(config: ConfigService<Env, true>) {
+	constructor(
+		config: ConfigService<Env, true>,
+		private readonly usersService: UsersService,
+	) {
 		super({
 			jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
 			secretOrKey: config.get("JWT_ACCESS_SECRET", { infer: true }),
 		});
 	}
 
-	validate(payload: JwtPayload) {
-		return { userId: payload.sub, email: payload.email };
+	/** Rejects tokens of users that were deleted after the token was issued. */
+	async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
+		const user = await this.usersService.findByIdForAuth(payload.sub);
+		if (!user) throw new UnauthorizedException();
+
+		return { userId: user.id, email: user.email, role: user.role };
 	}
 }

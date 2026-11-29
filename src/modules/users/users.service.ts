@@ -1,10 +1,17 @@
+import type { AuthenticatedUser } from "@modules/auth/types";
 import {
+	Role,
 	USERS_REPOSITORY,
 	type User,
 	type UserRecord,
 	type UsersRepository,
 } from "@modules/users/repositories";
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+	ForbiddenException,
+	Inject,
+	Injectable,
+	NotFoundException,
+} from "@nestjs/common";
 import { hash } from "@node-rs/argon2";
 
 import { CreateUserDto, UpdateUserDto } from "./dto";
@@ -62,18 +69,38 @@ export class UsersService {
 		return this.usersRepository.updateRefreshToken({ id, refreshToken });
 	}
 
-	async update(id: string, dto: UpdateUserDto): Promise<User> {
+	/** Admins update anyone; users update only themselves and cannot change roles. */
+	async update(
+		actor: AuthenticatedUser,
+		id: string,
+		dto: UpdateUserDto,
+	): Promise<User> {
+		this.assertCanManage(actor, id);
+		if (dto.role !== undefined && actor.role !== Role.ADMIN) {
+			throw new ForbiddenException("Only admins can change roles");
+		}
+
 		await this.findOne(id);
 		const data = UserMapper.toUpdateData(dto);
 		if (dto.password) {
 			data.password = await hash(dto.password);
+			// Sign out every session that still holds a refresh token.
+			data.refreshToken = null;
 		}
 		const record = await this.usersRepository.update({ id, data });
 		return UserMapper.toDomain(record);
 	}
 
-	async delete(id: string): Promise<void> {
+	/** Admins delete anyone; users delete only themselves. */
+	async delete(actor: AuthenticatedUser, id: string): Promise<void> {
+		this.assertCanManage(actor, id);
 		await this.findOne(id);
 		await this.usersRepository.delete(id);
+	}
+
+	private assertCanManage(actor: AuthenticatedUser, id: string) {
+		if (actor.role !== Role.ADMIN && actor.userId !== id) {
+			throw new ForbiddenException("You can only manage your own account");
+		}
 	}
 }
