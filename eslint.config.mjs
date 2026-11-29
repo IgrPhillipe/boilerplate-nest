@@ -8,6 +8,8 @@ export default tseslint.config(
 	{
 		ignores: [
 			"eslint.config.mjs",
+			"dist/**",
+			"coverage/**",
 			".claude/**",
 			".cursor/**",
 			".agents/**",
@@ -20,7 +22,7 @@ export default tseslint.config(
 		languageOptions: {
 			globals: {
 				...globals.node,
-				...globals.jest,
+				...globals.vitest,
 			},
 			sourceType: "commonjs",
 			parserOptions: {
