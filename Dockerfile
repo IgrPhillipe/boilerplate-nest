@@ -1,17 +1,26 @@
-FROM node:24-alpine AS builder
+FROM node:24-alpine AS base
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+
+FROM base AS builder
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm run db:generate
 RUN pnpm run build
 
+FROM base AS deps
+# Production dependencies only; `prepare` (husky) is a dev-only script.
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+
 FROM node:24-alpine AS runner
 WORKDIR /app
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/src/infra/prisma ./src/infra/prisma
-COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-COPY --from=builder /app/package.json ./
+ENV NODE_ENV=production
+COPY --from=deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/src/infra/prisma/schema.prisma ./src/infra/prisma/schema.prisma
+COPY --from=builder --chown=node:node /app/src/infra/prisma/migrations ./src/infra/prisma/migrations
+COPY --from=builder --chown=node:node /app/src/config/config.ts ./src/config/config.ts
+COPY --from=builder --chown=node:node /app/prisma.config.ts /app/package.json ./
+USER node
 CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/main.js"]

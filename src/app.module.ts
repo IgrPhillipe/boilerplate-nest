@@ -9,6 +9,16 @@ import { LoggerModule } from "nestjs-pino";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 
+/** pino-pretty is a dev dependency, so the production Docker image does not ship it. */
+const prettyTransport = () => {
+	try {
+		require.resolve("pino-pretty");
+		return { target: "pino-pretty" };
+	} catch {
+		return undefined;
+	}
+};
+
 const LOG_LEVEL: Record<Env["NODE_ENV"], string> = {
 	development: "debug",
 	production: "info",
@@ -29,9 +39,9 @@ const LOG_LEVEL: Record<Env["NODE_ENV"], string> = {
 				return {
 					pinoHttp: {
 						level: LOG_LEVEL[nodeEnv],
-						// pino-pretty is a dev dependency; production logs stay as JSON.
+						// Production logs stay as JSON.
 						transport:
-							nodeEnv === "development" ? { target: "pino-pretty" } : undefined,
+							nodeEnv === "development" ? prettyTransport() : undefined,
 					},
 				};
 			},
