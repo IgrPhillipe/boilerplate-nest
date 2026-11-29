@@ -30,6 +30,7 @@ Imports use path aliases — see `docs/conventions.md`.
 ## Entry Point
 
 `src/main.ts` bootstraps the NestJS application:
+
 - Calls `ApiConfig.bootstrap(process.env)` to validate env vars at startup
 - Registers global pipes (`ValidationPipe` with `whitelist: true`)
 - Sets up Swagger UI at `/api/docs`
@@ -63,6 +64,7 @@ modules/
 ```
 
 Rules:
+
 - Controllers only handle HTTP (parse input, call service, return DTO)
 - Services contain business logic — no Prisma imports
 - Repository interface lives in the module; Prisma implementation lives in `infra/`
@@ -127,11 +129,11 @@ Environment variables validated in `src/config/config.ts` with Zod.
 Exposed as static properties on `ApiConfig` via `ApiConfig.bootstrap(process.env)`.
 
 ```typescript
-import { ApiConfig } from "@config"
+import { ApiConfig } from "@config";
 
-ApiConfig.PORT            // number
-ApiConfig.DATABASE_URL    // string
-ApiConfig.JWT_ACCESS_SECRET  // string
+ApiConfig.PORT; // number
+ApiConfig.DATABASE_URL; // string
+ApiConfig.JWT_ACCESS_SECRET; // string
 ```
 
 Never read `process.env` directly outside of `config.ts`.
@@ -148,8 +150,8 @@ test/
   app.e2e-spec.ts        # e2e tests (Vitest + Supertest)
 ```
 
-| Type | Runner | Command |
-|------|--------|---------|
-| Unit | Vitest | `pnpm test` |
-| e2e | Vitest | `pnpm test:e2e` |
+| Type     | Runner | Command              |
+| -------- | ------ | -------------------- |
+| Unit     | Vitest | `pnpm test`          |
+| e2e      | Vitest | `pnpm test:e2e`      |
 | Coverage | Vitest | `pnpm test:coverage` |

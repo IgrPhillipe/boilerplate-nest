@@ -3,6 +3,7 @@
 Starter template for NestJS REST APIs. It comes with JWT authentication, a users module built on the repository pattern, Swagger docs, a Dockerized PostgreSQL database, linting and AI-agent configuration already wired up, so a new API starts from working conventions instead of an empty folder.
 
 ## Features
+
 - Email and password login with Passport, Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed
 - Users CRUD with pagination and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
 - Swagger UI at `/docs` with bearer auth, and a `GET /health` endpoint
@@ -11,6 +12,7 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 - Prisma migrations, a seed script that creates an admin user, a multi-stage Dockerfile and a Docker Compose setup for the API and database
 
 ## Tech Stack
+
 - **Backend:** NestJS 11, TypeScript, Passport (local and JWT), class-validator, Zod, pino
 - **Database:** PostgreSQL 17, Prisma 7 with the `pg` driver adapter
 - **Testing:** Vitest, Supertest
@@ -20,11 +22,13 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 ## Getting Started
 
 ### Prerequisites
+
 - Node.js 22 (the Docker image uses `node:22-alpine`)
 - pnpm 11 (pinned in `packageManager`; Corepack picks it up)
 - Docker, for the local PostgreSQL database
 
 ### Installation
+
 Create a new repository from this template with **Use this template** on GitHub, or with the GitHub CLI:
 
 ```bash
@@ -46,6 +50,7 @@ cp .env.example .env
 `.env` holds the port, the database connection (`DB_*`), the JWT secrets and lifetimes, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
 
 ### Running
+
 ```bash
 pnpm db:up
 pnpm db:generate
@@ -64,6 +69,7 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 - `pnpm validate`: format, fix lint issues and type-check (also runs on `git push` through Husky)
 
 ## Project Structure
+
 ```text
 src/
   main.ts          Bootstrap: CORS, validation pipe, Swagger
