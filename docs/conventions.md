@@ -38,21 +38,21 @@ Project docs live in `docs/` at the repository root.
 
 ## Naming
 
-| Context | Pattern | Example |
-|---------|---------|---------|
-| DB table | plural + `snake_case` | `users` |
-| DB column | `snake_case` | `created_at` |
-| Prisma model | PascalCase singular | `User` |
-| Entity type / class | PascalCase singular | `User`, `UsersService` |
-| Variables / properties | camelCase | `accessToken`, `userId` |
-| DTOs | PascalCase + `Dto` suffix | `CreateUserDto`, `UserIdParamDto` |
-| Repository interface | PascalCase + `Repository` (no `Interface` suffix) | `UsersRepository` |
-| Files | kebab-case + `.` + type | `create-user.dto.ts`, `users.service.ts` |
-| Constants | UPPER_SNAKE_CASE | `USERS_REPOSITORY` |
-| Injection tokens | UPPER_SNAKE_CASE constant (`Symbol`) | `USERS_REPOSITORY` |
-| Prisma repository files | kebab-case + `.prisma.repository.ts` | `users.prisma.repository.ts` |
-| HTTP collection route | plural | `/users` |
-| Module folder | singular preferred | `modules/user/` (legacy exception: `modules/users/`) |
+| Context                 | Pattern                                           | Example                                              |
+| ----------------------- | ------------------------------------------------- | ---------------------------------------------------- |
+| DB table                | plural + `snake_case`                             | `users`                                              |
+| DB column               | `snake_case`                                      | `created_at`                                         |
+| Prisma model            | PascalCase singular                               | `User`                                               |
+| Entity type / class     | PascalCase singular                               | `User`, `UsersService`                               |
+| Variables / properties  | camelCase                                         | `accessToken`, `userId`                              |
+| DTOs                    | PascalCase + `Dto` suffix                         | `CreateUserDto`, `UserIdParamDto`                    |
+| Repository interface    | PascalCase + `Repository` (no `Interface` suffix) | `UsersRepository`                                    |
+| Files                   | kebab-case + `.` + type                           | `create-user.dto.ts`, `users.service.ts`             |
+| Constants               | UPPER_SNAKE_CASE                                  | `USERS_REPOSITORY`                                   |
+| Injection tokens        | UPPER_SNAKE_CASE constant (`Symbol`)              | `USERS_REPOSITORY`                                   |
+| Prisma repository files | kebab-case + `.prisma.repository.ts`              | `users.prisma.repository.ts`                         |
+| HTTP collection route   | plural                                            | `/users`                                             |
+| Module folder           | singular preferred                                | `modules/user/` (legacy exception: `modules/users/`) |
 
 ---
 
@@ -60,13 +60,14 @@ Project docs live in `docs/` at the repository root.
 
 Three shapes — never mix responsibilities:
 
-| Layer | Artifact | Form | Role |
-|-------|----------|------|------|
-| HTTP | `dto/*` | `class` + class-validator + `@ApiProperty` | Request/response wire format |
-| App / port contracts | `repositories/types/*.types.ts` | `type` | Domain view + `*Data` / `*Params` for the repository |
-| Persistence shape | `repositories/types/*.record.ts` | `type` | Raw DB row in camelCase (no Prisma imports in modules) |
+| Layer                | Artifact                         | Form                                       | Role                                                   |
+| -------------------- | -------------------------------- | ------------------------------------------ | ------------------------------------------------------ |
+| HTTP                 | `dto/*`                          | `class` + class-validator + `@ApiProperty` | Request/response wire format                           |
+| App / port contracts | `repositories/types/*.types.ts`  | `type`                                     | Domain view + `*Data` / `*Params` for the repository   |
+| Persistence shape    | `repositories/types/*.record.ts` | `type`                                     | Raw DB row in camelCase (no Prisma imports in modules) |
 
 Rules:
+
 - `*Record` — full persisted shape (includes secrets and `deletedAt` when present)
 - Domain type (e.g. `User`) — `Omit` of fields that must not leave the app/API
 - `*Data` / `*Params` — write/read contracts for the repository port
@@ -89,13 +90,20 @@ modules/<module>/
 
 ```typescript
 export const UserMapper = {
-  toDomain(record: UserRecord): User { /* ... */ },
-  toCreateData(dto: CreateUserDto, passwordHash: string): CreateUserData { /* ... */ },
-  toUpdateData(dto: UpdateUserDto): UpdateUserData["data"] { /* ... */ },
+	toDomain(record: UserRecord): User {
+		/* ... */
+	},
+	toCreateData(dto: CreateUserDto, passwordHash: string): CreateUserData {
+		/* ... */
+	},
+	toUpdateData(dto: UpdateUserDto): UpdateUserData["data"] {
+		/* ... */
+	},
 };
 ```
 
 Rules:
+
 - File: `<entity>.mapper.ts`; export const `<Entity>Mapper`
 - Methods: `toDomain` (Record → domain), `toCreateData` / `toUpdateData` (DTO → repo contracts)
 - No `@Injectable()` — plain functions on an object; services import and call
@@ -111,16 +119,17 @@ Repository interfaces live in the module; Prisma adapters live in `infra/`. Stab
 
 ```typescript
 export interface UsersRepository {
-  create(data: CreateUserData): Promise<UserRecord>;
-  list(params: ListUsersParams): Promise<{ data: User[]; total: number }>;
-  detail(id: string): Promise<UserRecord | null>;
-  update(data: UpdateUserData): Promise<UserRecord>;
-  byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
-  delete(id: string): Promise<void>;
+	create(data: CreateUserData): Promise<UserRecord>;
+	list(params: ListUsersParams): Promise<{ data: User[]; total: number }>;
+	detail(id: string): Promise<UserRecord | null>;
+	update(data: UpdateUserData): Promise<UserRecord>;
+	byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
+	delete(id: string): Promise<void>;
 }
 ```
 
 Rules:
+
 - Verbs: `create` | `list` | `detail` | `update` | `byX` (natural unique lookup) | `delete`
 - Mutations / `detail` / `byX` return `*Record`
 - `list` returns the public domain type (no secrets / no `deletedAt`)
@@ -168,11 +177,11 @@ The Prisma implementation lives in `src/infra/prisma/repositories/` and is provi
 
 Always use aliases — never relative paths between distinct modules.
 
-| Alias | Resolves to |
-|-------|-------------|
-| `@config` | `src/config` |
-| `@common/*` | `src/common/*` |
-| `@infra/*` | `src/infra/*` |
+| Alias        | Resolves to     |
+| ------------ | --------------- |
+| `@config`    | `src/config`    |
+| `@common/*`  | `src/common/*`  |
+| `@infra/*`   | `src/infra/*`   |
 | `@modules/*` | `src/modules/*` |
 
 ---
@@ -197,22 +206,23 @@ Always use aliases — never relative paths between distinct modules.
 DTOs use `class-validator` + `class-transformer` for HTTP validation and `@nestjs/swagger` for documentation.
 
 ```typescript
-import { ApiProperty } from "@nestjs/swagger"
-import { IsEmail, IsString, MinLength } from "class-validator"
+import { ApiProperty } from "@nestjs/swagger";
+import { IsEmail, IsString, MinLength } from "class-validator";
 
 export class CreateUserDto {
-  @ApiProperty({ example: "user@example.com" })
-  @IsEmail()
-  email: string
+	@ApiProperty({ example: "user@example.com" })
+	@IsEmail()
+	email: string;
 
-  @ApiProperty({ minLength: 8 })
-  @IsString()
-  @MinLength(8)
-  password: string
+	@ApiProperty({ minLength: 8 })
+	@IsString()
+	@MinLength(8)
+	password: string;
 }
 ```
 
 Rules:
+
 - Always export DTOs via the folder's `index.ts` barrel
 - Response DTOs (e.g. `UserDto`) never expose sensitive fields like `password` / `refreshToken`
 - Use `@ApiProperty` on every property — Swagger docs are first-class
@@ -230,12 +240,12 @@ test/
   app.e2e-spec.ts   # e2e with Supertest
 ```
 
-| Rule | Detail |
-|------|--------|
-| Unit file naming | `<name>.spec.ts` |
-| e2e file naming | `<name>.e2e-spec.ts` |
-| Runner | Vitest (`pnpm test` / `pnpm test:e2e`) |
-| e2e config | `vitest.config.e2e.mts` |
+| Rule             | Detail                                 |
+| ---------------- | -------------------------------------- |
+| Unit file naming | `<name>.spec.ts`                       |
+| e2e file naming  | `<name>.e2e-spec.ts`                   |
+| Runner           | Vitest (`pnpm test` / `pnpm test:e2e`) |
+| e2e config       | `vitest.config.e2e.mts`                |
 
 ---
 
@@ -244,21 +254,21 @@ test/
 Validated in `src/config/config.ts` with Zod. Import via `ApiConfig` — never `process.env` directly.
 
 ```typescript
-import { ApiConfig } from "@config"
+import { ApiConfig } from "@config";
 
-ApiConfig.PORT
-ApiConfig.DATABASE_URL
-ApiConfig.JWT_ACCESS_SECRET
+ApiConfig.PORT;
+ApiConfig.DATABASE_URL;
+ApiConfig.JWT_ACCESS_SECRET;
 ```
 
-| Property | Env var | Usage |
-|----------|---------|-------|
-| `PORT` | `PORT` | HTTP server port |
-| `DATABASE_URL` | `DATABASE_URL` | Prisma connection string |
-| `JWT_ACCESS_SECRET` | `JWT_ACCESS_SECRET` | Access token secret |
-| `JWT_REFRESH_SECRET` | `JWT_REFRESH_SECRET` | Refresh token secret |
-| `JWT_ACCESS_EXPIRES_IN` | `JWT_ACCESS_EXPIRES_IN` | Access token TTL |
-| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN` | Refresh token TTL |
+| Property                 | Env var                  | Usage                    |
+| ------------------------ | ------------------------ | ------------------------ |
+| `PORT`                   | `PORT`                   | HTTP server port         |
+| `DATABASE_URL`           | `DATABASE_URL`           | Prisma connection string |
+| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`      | Access token secret      |
+| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`     | Refresh token secret     |
+| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`  | Access token TTL         |
+| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN` | Refresh token TTL        |
 
 ---
 
