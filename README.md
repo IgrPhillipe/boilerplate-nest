@@ -4,16 +4,17 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 
 ## Features
 
-- Email and password login with Passport, Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed. A global JWT guard protects every route; `@Public()` opts one out (login, refresh and health are public)
-- Users CRUD with pagination and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
-- Swagger UI at `/docs` with bearer auth, and a `GET /health` endpoint
-- Environment variables validated with Zod at startup (`ApiConfig` in `src/config/config.ts`)
-- Global validation pipe with class-validator DTOs, structured logging with pino and a development/production CORS split
-- Prisma migrations, a seed script that creates an admin user, a multi-stage Dockerfile and a Docker Compose setup for the API and database
+- Email and password login with Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed, and a per-IP login rate limit. A global JWT guard protects every route; `@Public()` opts one out (login, refresh and health are public)
+- `USER` and `ADMIN` roles: admins create and manage anyone, users can update or delete only their own account
+- Users CRUD with pagination (`{ data, total }`, up to 100 per page) and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
+- Swagger UI at `/docs` with bearer auth (outside production), and a `GET /health` endpoint
+- Environment variables validated with Zod at startup (`src/config/config.ts`) and read through `ConfigService`
+- Global validation pipe with class-validator DTOs, Prisma errors mapped to 404/409, structured logging with pino and CORS from `CORS_ORIGINS`
+- Prisma migrations, a seed script that creates an admin user, a multi-stage Dockerfile that runs as a non-root user with production dependencies only and a Docker Compose setup for the API and database
 
 ## Tech Stack
 
-- **Backend:** NestJS 12, TypeScript 6, Passport (local and JWT), class-validator, Zod, pino
+- **Backend:** NestJS 12, TypeScript 6, Passport JWT, `@nestjs/throttler`, class-validator, Zod, pino
 - **Database:** PostgreSQL 17, Prisma 7 with the `pg` driver adapter
 - **Testing:** Vitest, Supertest
 - **Tooling:** Biome, ESLint, Husky, EditorConfig, Docker, pnpm, GitHub Actions CI, Dependabot
@@ -38,7 +39,7 @@ pnpm install
 cp .env.example .env
 ```
 
-Then rename the package in `package.json`, set new JWT secrets and Swagger metadata in `.env`, and add your own modules next to `auth` and `users`. To work on the template itself:
+Then rename the package in `package.json`, set new JWT secrets (`openssl rand -base64 48`, one per secret) and Swagger metadata in `.env`, and add your own modules next to `auth` and `users`. To work on the template itself:
 
 ```bash
 git clone git@github.com:IgrPhillipe/boilerplate-nest.git
@@ -47,7 +48,9 @@ pnpm install
 cp .env.example .env
 ```
 
-`.env` holds the port, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
+`.env` holds the port, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the login rate limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
+
+The JWT secrets must be at least 32 characters and different from each other. The `.env.example` placeholders work in development, but the app refuses to start with them when `NODE_ENV=production`.
 
 ### Running
 
@@ -55,16 +58,18 @@ cp .env.example .env
 pnpm db:up
 pnpm db:generate
 pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
 
-The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. Other scripts:
+The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. `pnpm db:seed` creates the `ADMIN` user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Other scripts:
 
 - `pnpm build` / `pnpm start:prod`: build and run the compiled app
-- `pnpm db:seed`: create the admin user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`
-- `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker (the API applies pending migrations on start)
+- `pnpm db:up` / `pnpm db:down`: start or stop the Docker Postgres
+- `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
-- `pnpm test` / `pnpm test:e2e`: run Vitest unit (`src/**/*.spec.ts`) and e2e (`test/**/*.e2e-spec.ts`) specs; the template ships a `UsersService` unit spec
+- `pnpm test`: run the Vitest unit specs (`src/**/*.spec.ts`)
+- `pnpm test:e2e`: run the e2e specs (`test/**/*.e2e-spec.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run
 - `pnpm lint`: run Biome and ESLint
 - `pnpm check`: lint, type-check and test without changing files (runs on `git push` through Husky)
 - `pnpm validate`: format, fix lint issues and type-check
@@ -73,11 +78,12 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 
 ```text
 src/
-  main.ts          Bootstrap: CORS, validation pipe, Swagger
+  main.ts          Bootstrap; app.setup.ts holds CORS, validation pipe, Swagger
   modules/         Domain modules: auth, users (controller, service, DTOs, repository contract)
   infra/prisma/    PrismaService, schema, migrations, seed, repository implementations
-  common/          Decorators and shared utilities
-  config/          Zod-validated environment variables (ApiConfig)
+  common/          Decorators (@Public, @CurrentUser, @Roles)
+  config/          Zod-validated environment variables
+test/              e2e specs and helpers
 docs/              Architecture and coding conventions
 .agents/skills/    AI-agent skills (linked from .claude/skills/)
 ```

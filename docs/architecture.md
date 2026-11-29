@@ -8,7 +8,7 @@ Overview of the architectural decisions for this boilerplate.
 
 ```
 ┌─────────────────────────────────┐
-│          src/main.ts            │  Bootstrap, Swagger, global pipes/filters
+│   src/main.ts · app.setup.ts    │  Bootstrap, CORS, Swagger, global pipes
 ├─────────────────────────────────┤
 │        src/modules/             │  Domain modules: controller → service → repository interface
 ├─────────────────────────────────┤
@@ -16,7 +16,7 @@ Overview of the architectural decisions for this boilerplate.
 ├─────────────────────────────────┤
 │        src/infra/               │  Infrastructure: Prisma client, repository implementations
 ├─────────────────────────────────┤
-│        src/config/              │  Validated env vars (ApiConfig + Zod)
+│        src/config/              │  Env schema (Zod), read via ConfigService
 └─────────────────────────────────┘
 ```
 
@@ -29,12 +29,13 @@ Imports use path aliases — see `docs/conventions.md`.
 
 ## Entry Point
 
-`src/main.ts` bootstraps the NestJS application:
+`src/main.ts` creates the app and calls `configureApp` from `src/app.setup.ts`, which the e2e tests reuse:
 
-- Calls `ApiConfig.bootstrap(process.env)` to validate env vars at startup
-- Registers global pipes (`ValidationPipe` with `whitelist: true`)
-- Sets up Swagger UI at `/api/docs`
-- Starts the HTTP server on `ApiConfig.PORT`
+- `ConfigModule.forRoot({ validate: validateEnv })` in `AppModule` loads `.env` and validates it before any provider reads it
+- Enables CORS from `CORS_ORIGINS` (dev default: `http://localhost:3000` and `http://localhost:5173`)
+- Registers the global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`)
+- Sets up Swagger UI at `/docs`, except in production
+- Starts the HTTP server on `PORT`
 
 ---
 
@@ -80,7 +81,8 @@ Prisma implementation in `src/infra/prisma/`:
 infra/
 └── prisma/
     ├── prisma.module.ts         # global PrismaModule
-    ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/Destroy)
+    ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/OnModuleDestroy)
+    ├── prisma-exception.filter.ts  # global filter: P2002/P2003 → 409, P2025 → 404
     ├── schema.prisma            # Prisma schema
     ├── migrations/              # Prisma migration files
     └── repositories/
@@ -88,7 +90,9 @@ infra/
         └── <entity>.prisma.repository.ts   # implements module interface
 ```
 
-`PrismaModule` is global — import it once in `AppModule`, inject `PrismaService` anywhere.
+`PrismaModule` is global — import it once in `AppModule`, inject `PrismaService` anywhere. It also registers `PrismaExceptionFilter`, so constraint errors answer 409/404 instead of 500.
+
+Users are soft-deleted (`deletedAt`). Email uniqueness is a partial unique index (`WHERE "deletedAt" IS NULL`, Prisma's `partialIndexes` preview), so a deleted user's email can be registered again.
 
 ---
 
@@ -99,8 +103,9 @@ Cross-cutting concerns in `src/common/`:
 ```
 common/
 ├── decorators/
-│   ├── current-user.decorator.ts   # @CurrentUser() — extracts user from JWT payload
-│   └── public.decorator.ts         # @Public() — skips JWT guard
+│   ├── current-user.decorator.ts   # @CurrentUser() — the authenticated user (or one field)
+│   ├── public.decorator.ts         # @Public() — skips JWT guard
+│   └── roles.decorator.ts          # @Roles(...) — checked by RolesGuard
 ├── filters/                        # exception filters
 ├── interceptors/                   # response interceptors
 ├── middlewares/                    # NestJS middlewares
@@ -115,28 +120,31 @@ Import via `@common/*`.
 
 JWT-based auth with access + refresh token flow in `src/modules/auth/`:
 
-- **Local strategy** — validates email/password on login
-- **JWT access strategy** — protects all routes by default (global `JwtAuthGuard`)
-- **JWT refresh strategy** — used only on the refresh endpoint
+- **Login** — `AuthService.validateUser` checks email and password with Argon2. Unknown emails are verified against a dummy hash so response time does not reveal them. `POST /auth/login` is rate-limited per IP (`LOGIN_RATE_LIMIT` per `LOGIN_RATE_TTL_MS`, `@nestjs/throttler`)
+- **JWT access strategy** — protects all routes by default (global `JwtAuthGuard`). It loads the user on every request, so tokens of deleted users stop working, and puts `{ userId, email, role }` on the request
+- **JWT refresh strategy** — used only on the refresh endpoint. Refresh tokens are stored hashed and rotated on every refresh; each token carries a random `jti`
+- **Roles** — `RolesGuard` runs after the JWT guard and enforces `@Roles(Role.ADMIN)`. Creating users is admin-only. Admins can update or delete anyone; users can update or delete only themselves and cannot change roles. Changing a password clears the stored refresh token
 - `@Public()` decorator opts a route out of JWT protection
-- `@CurrentUser()` extracts the authenticated user from the JWT payload
+- `@CurrentUser()` injects the authenticated user in controllers
 
 ---
 
 ## Config
 
-Environment variables validated in `src/config/config.ts` with Zod.  
-Exposed as static properties on `ApiConfig` via `ApiConfig.bootstrap(process.env)`.
+Environment variables are validated in `src/config/config.ts` with Zod (`validateEnv`) when `ConfigModule` loads `.env`. Read them through `ConfigService<Env, true>`, injected or in `registerAsync`/`forRootAsync` factories:
 
 ```typescript
-import { ApiConfig } from "@config";
+import type { Env } from "@config";
 
-ApiConfig.PORT; // number
-ApiConfig.DATABASE_URL; // string
-ApiConfig.JWT_ACCESS_SECRET; // string
+constructor(private readonly config: ConfigService<Env, true>) {}
+
+this.config.get("PORT", { infer: true }); // number
+this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 ```
 
-Never read `process.env` directly outside of `config.ts`.
+Never read `process.env` directly outside of `config.ts`, and never read config at module load: decorators run before `.env` is loaded.
+
+JWT secrets must be at least 32 characters and differ from each other; in production, placeholders such as the `.env.example` values are refused. The seed script validates `ADMIN_EMAIL` and `ADMIN_PASSWORD` with `validateSeedEnv`.
 
 ---
 
@@ -144,11 +152,13 @@ Never read `process.env` directly outside of `config.ts`.
 
 ```
 src/
-  modules/
-    <module>/            # unit tests alongside source (optional)
+  **/*.spec.ts           # unit tests alongside source
 test/
-  app.e2e-spec.ts        # e2e tests (Vitest + Supertest)
+  *.e2e-spec.ts          # e2e tests (Vitest + Supertest) against the Docker Postgres
+  support/               # createTestApp, resetDatabase, createUser, login
 ```
+
+The e2e suite boots the real `AppModule` with `configureApp`, and uses its own database (`<DB_NAME>_e2e`), which `test/support/global-setup.ts` creates and migrates. Start Postgres with `pnpm db:up` first.
 
 | Type     | Runner | Command              |
 | -------- | ------ | -------------------- |
