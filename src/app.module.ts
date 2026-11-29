@@ -18,7 +18,11 @@ import { ApiConfig } from "./config";
 		LoggerModule.forRoot({
 			pinoHttp: {
 				level: process.env.NODE_ENV !== "production" ? "debug" : "info",
-				transport: { target: "pino-pretty" },
+				// pino-pretty is a dev dependency; production logs stay as JSON.
+				transport:
+					process.env.NODE_ENV !== "production"
+						? { target: "pino-pretty" }
+						: undefined,
 			},
 		}),
 		PrismaModule,
