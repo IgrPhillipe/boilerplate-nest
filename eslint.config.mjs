@@ -35,14 +35,20 @@ export default tseslint.config(
 		plugins: { "unused-imports": unusedImports },
 		rules: {
 			"unused-imports/no-unused-imports": "error",
-			"@typescript-eslint/no-explicit-any": "off",
-			"@typescript-eslint/no-floating-promises": "warn",
-			"@typescript-eslint/no-unsafe-argument": "warn",
-			"@typescript-eslint/no-unsafe-return": "off",
+			"@typescript-eslint/no-unused-vars": [
+				"error",
+				{ argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+			],
+			"func-style": ["error", "expression", { allowArrowFunctions: true }],
+		},
+	},
+	{
+		// Supertest response bodies are typed as any.
+		files: ["test/**/*.ts"],
+		rules: {
+			"@typescript-eslint/no-unsafe-argument": "off",
 			"@typescript-eslint/no-unsafe-assignment": "off",
 			"@typescript-eslint/no-unsafe-member-access": "off",
-			"@typescript-eslint/no-unsafe-call": "off",
-			"func-style": ["error", "expression", { allowArrowFunctions: true }],
 		},
 	},
 );
