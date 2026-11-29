@@ -1,3 +1,4 @@
+import { Public } from "@common/decorators";
 import {
 	Body,
 	Controller,
@@ -19,7 +20,6 @@ import {
 
 import { AuthService } from "./auth.service";
 import { LoginDto, TokenResponseDto } from "./dto";
-import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
 
 @ApiTags("auth")
@@ -27,6 +27,7 @@ import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
 export class AuthController {
 	constructor(private authService: AuthService) {}
 
+	@Public()
 	@Post("login")
 	@HttpCode(HttpStatus.OK)
 	@ApiOperation({ summary: "Login with email and password" })
@@ -43,6 +44,8 @@ export class AuthController {
 		return this.authService.login(user);
 	}
 
+	// The refresh token is checked by JwtRefreshGuard, not the global access guard.
+	@Public()
 	@UseGuards(JwtRefreshGuard)
 	@Post("refresh")
 	@HttpCode(HttpStatus.OK)
@@ -65,7 +68,6 @@ export class AuthController {
 		);
 	}
 
-	@UseGuards(JwtAuthGuard)
 	@Post("logout")
 	@HttpCode(HttpStatus.NO_CONTENT)
 	@ApiBearerAuth()

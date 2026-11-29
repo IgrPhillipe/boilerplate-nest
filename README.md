@@ -4,7 +4,7 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 
 ## Features
 
-- Email and password login with Passport, Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed
+- Email and password login with Passport, Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed. A global JWT guard protects every route; `@Public()` opts one out (login, refresh and health are public)
 - Users CRUD with pagination and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
 - Swagger UI at `/docs` with bearer auth, and a `GET /health` endpoint
 - Environment variables validated with Zod at startup (`ApiConfig` in `src/config/config.ts`)
