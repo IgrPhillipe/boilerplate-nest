@@ -1,5 +1,6 @@
-import { ApiConfig } from "@config";
+import type { Env } from "@config";
 import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { PassportStrategy } from "@nestjs/passport";
 import type { Request } from "express";
 import { ExtractJwt, Strategy } from "passport-jwt";
@@ -11,10 +12,10 @@ export class JwtRefreshStrategy extends PassportStrategy(
 	Strategy,
 	"jwt-refresh",
 ) {
-	constructor() {
+	constructor(config: ConfigService<Env, true>) {
 		super({
 			jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-			secretOrKey: ApiConfig.JWT_REFRESH_SECRET,
+			secretOrKey: config.get("JWT_REFRESH_SECRET", { infer: true }),
 			passReqToCallback: true,
 		});
 	}

@@ -1,12 +1,15 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+import { databaseUrlFrom } from "./src/config/config";
+
+// Undefined when DB_* are unset, which is enough for `prisma generate`.
+const url = databaseUrlFrom(process.env);
+
 export default defineConfig({
 	schema: "src/infra/prisma/schema.prisma",
 	migrations: {
 		path: "src/infra/prisma/migrations",
 	},
-	datasource: {
-		url: `postgresql://${process.env.DB_USER}:${process.env.DB_PASSWORD}@${process.env.DB_HOST}:${process.env.DB_PORT}/${process.env.DB_NAME}?schema=public`,
-	},
+	...(url && { datasource: { url } }),
 });
