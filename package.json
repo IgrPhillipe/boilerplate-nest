@@ -20,6 +20,7 @@
 		"lint:biome": "biome check .",
 		"lint:eslint": "eslint .",
 		"type-check": "tsc --noEmit",
+		"check": "pnpm lint && pnpm type-check && pnpm test",
 		"validate": "pnpm format && pnpm lint:fix && pnpm type-check",
 		"start": "nest start",
 		"dev": "nest start --watch",
