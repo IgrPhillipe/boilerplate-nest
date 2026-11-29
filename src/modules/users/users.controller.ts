@@ -16,6 +16,7 @@ import {
 import {
 	ApiBadRequestResponse,
 	ApiBearerAuth,
+	ApiConflictResponse,
 	ApiCreatedResponse,
 	ApiForbiddenResponse,
 	ApiNoContentResponse,
@@ -49,6 +50,7 @@ export class UsersController {
 	@ApiCreatedResponse({ type: UserDto })
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiForbiddenResponse({ description: "Caller is not an admin" })
+	@ApiConflictResponse({ description: "Email already in use" })
 	async create(@Body() dto: CreateUserDto): Promise<UserDto> {
 		return await this.usersService.create(dto);
 	}
@@ -88,6 +90,7 @@ export class UsersController {
 		description: "Not your account, or a non-admin changing a role",
 	})
 	@ApiNotFoundResponse({ description: "User not found" })
+	@ApiConflictResponse({ description: "Email already in use" })
 	async update(
 		@CurrentUser() actor: AuthenticatedUser,
 		@Param() params: UserIdParamDto,
