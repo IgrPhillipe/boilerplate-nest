@@ -9,3 +9,9 @@ export class UserDto {
 	@ApiProperty() createdAt!: Date;
 	@ApiProperty() updatedAt!: Date;
 }
+
+export class UserPageDto {
+	@ApiProperty({ type: [UserDto] }) data!: UserDto[];
+	@ApiProperty({ description: "Total users matching the search" })
+	total!: number;
+}
