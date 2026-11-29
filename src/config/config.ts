@@ -39,6 +39,15 @@ const envSchema = databaseSchema
 		JWT_REFRESH_SECRET: jwtSecret("JWT_REFRESH_SECRET"),
 		JWT_ACCESS_EXPIRES_IN: required("JWT_ACCESS_EXPIRES_IN"),
 		JWT_REFRESH_EXPIRES_IN: required("JWT_REFRESH_EXPIRES_IN"),
+		CORS_ORIGINS: z
+			.string()
+			.optional()
+			.transform((value) =>
+				(value ?? "")
+					.split(",")
+					.map((origin) => origin.trim())
+					.filter(Boolean),
+			),
 		API_TITLE: required("API_TITLE"),
 		API_VERSION: required("API_VERSION"),
 		API_DESCRIPTION: required("API_DESCRIPTION"),
@@ -99,3 +108,9 @@ export const databaseUrlFrom = (
 	const result = databaseSchema.safeParse(source);
 	return result.success ? toDatabaseUrl(result.data) : undefined;
 };
+
+/** Default dev origins: the boilerplate-next (3000) and boilerplate-vite (5173) dev servers. */
+export const DEV_CORS_ORIGINS = [
+	"http://localhost:3000",
+	"http://localhost:5173",
+];

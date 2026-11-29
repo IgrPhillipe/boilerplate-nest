@@ -1,4 +1,4 @@
-import type { Env } from "@config";
+import { DEV_CORS_ORIGINS, type Env } from "@config";
 import { type INestApplication, ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
@@ -8,14 +8,15 @@ import { Logger } from "nestjs-pino";
 export const configureApp = <T extends INestApplication>(app: T): T => {
 	const config = app.get<ConfigService<Env, true>>(ConfigService);
 	const nodeEnv = config.get("NODE_ENV", { infer: true });
+	const corsOrigins = config.get("CORS_ORIGINS", { infer: true });
 
 	app.useLogger(app.get(Logger));
 
 	app.enableCors({
 		origin:
-			nodeEnv === "development"
-				? ["http://localhost:3000", "http://localhost:3001"]
-				: [],
+			corsOrigins.length || nodeEnv === "production"
+				? corsOrigins
+				: DEV_CORS_ORIGINS,
 		methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
 		allowedHeaders: ["Content-Type", "Authorization"],
 	});
