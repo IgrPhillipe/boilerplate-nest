@@ -1,7 +1,8 @@
 generator client {
-  provider     = "prisma-client"
-  output       = "./generated"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "./generated"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -15,7 +16,7 @@ enum Role {
 
 model User {
   id           String    @id @default(cuid())
-  email        String    @unique
+  email        String
   name         String?
   password     String
   role         Role      @default(USER)
@@ -23,4 +24,7 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
+
+  // Soft-deleted users keep their row, so only active emails must be unique.
+  @@unique([email], map: "User_email_active_key", where: raw("\"deletedAt\" IS NULL"))
 }
