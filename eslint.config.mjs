@@ -6,7 +6,13 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
 	{
-		ignores: ["eslint.config.mjs", ".claude/**", ".cursor/**", ".agents/**"],
+		ignores: [
+			"eslint.config.mjs",
+			".claude/**",
+			".cursor/**",
+			".agents/**",
+			"src/infra/prisma/generated/**",
+		],
 	},
 	eslint.configs.recommended,
 	...tseslint.configs.recommendedTypeChecked,
