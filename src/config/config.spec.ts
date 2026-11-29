@@ -34,6 +34,32 @@ describe("validateEnv", () => {
 			/DB_HOST is required/,
 		);
 	});
+
+	it("requires JWT secrets of at least 32 characters", () => {
+		expect(() => validateEnv({ ...valid, JWT_ACCESS_SECRET: "short" })).toThrow(
+			/JWT_ACCESS_SECRET must be at least 32 characters/,
+		);
+	});
+
+	it("requires the access and refresh secrets to differ", () => {
+		expect(() =>
+			validateEnv({ ...valid, JWT_REFRESH_SECRET: valid.JWT_ACCESS_SECRET }),
+		).toThrow(/JWT_REFRESH_SECRET must differ from JWT_ACCESS_SECRET/);
+	});
+
+	it("rejects the .env.example placeholders in production only", () => {
+		const placeholders = {
+			JWT_ACCESS_SECRET: "change-me-access-secret-at-least-32-characters",
+			JWT_REFRESH_SECRET: "change-me-refresh-secret-at-least-32-characters",
+		};
+
+		expect(() => validateEnv({ ...valid, ...placeholders })).toThrow(
+			/JWT_ACCESS_SECRET is a placeholder/,
+		);
+		expect(() =>
+			validateEnv({ ...valid, ...placeholders, NODE_ENV: "development" }),
+		).not.toThrow();
+	});
 });
 
 describe("databaseUrlFrom", () => {

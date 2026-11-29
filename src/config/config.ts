@@ -12,6 +12,12 @@ const port = (name: string) =>
 		.int(`${name} must be a port number`)
 		.positive(`${name} must be a port number`);
 
+/** Secrets that look copied from `.env.example` or docs. Rejected in production. */
+const PLACEHOLDER_SECRET = /change[-_ ]?me|your[-_ ]|placeholder|example/i;
+
+const jwtSecret = (name: string) =>
+	required(name).min(32, `${name} must be at least 32 characters`);
+
 const databaseSchema = z.object({
 	DB_HOST: required("DB_HOST"),
 	DB_PORT: port("DB_PORT"),
@@ -29,8 +35,8 @@ const envSchema = databaseSchema
 		NODE_ENV: z.enum(["development", "production", "test"], {
 			error: "NODE_ENV must be development, production or test",
 		}),
-		JWT_ACCESS_SECRET: required("JWT_ACCESS_SECRET"),
-		JWT_REFRESH_SECRET: required("JWT_REFRESH_SECRET"),
+		JWT_ACCESS_SECRET: jwtSecret("JWT_ACCESS_SECRET"),
+		JWT_REFRESH_SECRET: jwtSecret("JWT_REFRESH_SECRET"),
 		JWT_ACCESS_EXPIRES_IN: required("JWT_ACCESS_EXPIRES_IN"),
 		JWT_REFRESH_EXPIRES_IN: required("JWT_REFRESH_EXPIRES_IN"),
 		API_TITLE: required("API_TITLE"),
@@ -38,6 +44,27 @@ const envSchema = databaseSchema
 		API_DESCRIPTION: required("API_DESCRIPTION"),
 		API_SERVER_URL: required("API_SERVER_URL"),
 		API_SERVER_TITLE: required("API_SERVER_TITLE"),
+	})
+	.superRefine((env, ctx) => {
+		if (env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["JWT_REFRESH_SECRET"],
+				message: "JWT_REFRESH_SECRET must differ from JWT_ACCESS_SECRET",
+			});
+		}
+
+		if (env.NODE_ENV !== "production") return;
+
+		for (const name of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"] as const) {
+			if (PLACEHOLDER_SECRET.test(env[name])) {
+				ctx.addIssue({
+					code: "custom",
+					path: [name],
+					message: `${name} is a placeholder; generate one with \`openssl rand -base64 48\``,
+				});
+			}
+		}
 	})
 	.transform((env) => ({ ...env, DATABASE_URL: toDatabaseUrl(env) }));
 
