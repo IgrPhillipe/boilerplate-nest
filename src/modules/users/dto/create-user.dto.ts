@@ -11,7 +11,7 @@ export class CreateUserDto {
 	@ApiProperty({ description: "User email" })
 	@IsEmail()
 	@IsNotEmpty()
-	email: string;
+	email!: string;
 
 	@ApiPropertyOptional({ description: "User name" })
 	@IsString()
@@ -22,5 +22,5 @@ export class CreateUserDto {
 	@ApiProperty({ description: "User password", minLength: 8 })
 	@IsString()
 	@MinLength(8)
-	password: string;
+	password!: string;
 }

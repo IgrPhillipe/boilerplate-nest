@@ -5,5 +5,5 @@ export class UserIdParamDto {
 	@ApiProperty({ description: "User ID" })
 	@IsString()
 	@IsNotEmpty()
-	id: string;
+	id!: string;
 }
