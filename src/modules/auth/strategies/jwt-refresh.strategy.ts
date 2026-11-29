@@ -7,6 +7,12 @@ import { ExtractJwt, Strategy } from "passport-jwt";
 
 import type { JwtPayload } from "./jwt-access.strategy";
 
+export type RefreshTokenUser = {
+	userId: string;
+	email: string;
+	refreshToken: string;
+};
+
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(
 	Strategy,
@@ -20,9 +26,8 @@ export class JwtRefreshStrategy extends PassportStrategy(
 		});
 	}
 
-	validate(req: Request, payload: JwtPayload) {
-		const authHeader = req.headers.authorization ?? "";
-		const refreshToken = authHeader.replace("Bearer ", "").trim();
+	validate(req: Request, payload: JwtPayload): RefreshTokenUser {
+		const refreshToken = ExtractJwt.fromAuthHeaderAsBearerToken()(req) ?? "";
 		return { userId: payload.sub, email: payload.email, refreshToken };
 	}
 }
