@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
+
 import type { Env } from "@config";
+import type { UserRecord } from "@modules/users/repositories";
 import { UsersService } from "@modules/users/users.service";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -9,18 +12,26 @@ import type { TokenResponseDto } from "./dto/token-response.dto";
 
 @Injectable()
 export class AuthService {
+	/** Verified against when the email is unknown, so both paths cost one argon2 run. */
+	private dummyHash?: Promise<string>;
+
 	constructor(
 		private readonly usersService: UsersService,
 		private readonly jwtService: JwtService,
 		private readonly config: ConfigService<Env, true>,
 	) {}
 
-	async validateUser(email: string, password: string) {
+	async validateUser(
+		email: string,
+		password: string,
+	): Promise<UserRecord | null> {
 		const user = await this.usersService.findByEmail(email);
-		if (!user) return null;
-		const valid = await verify(user.password, password);
-		if (!valid) return null;
-		return user;
+		this.dummyHash ??= hash(randomUUID());
+		const valid = await verify(
+			user?.password ?? (await this.dummyHash),
+			password,
+		);
+		return user && valid ? user : null;
 	}
 
 	async login(user: { id: string; email: string }): Promise<TokenResponseDto> {
