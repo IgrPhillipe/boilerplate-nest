@@ -10,6 +10,8 @@ const bootstrap = async () => {
 		await NestFactory.create(AppModule, { bufferLogs: true }),
 	);
 	const config = app.get<ConfigService<Env, true>>(ConfigService);
+
+	app.enableShutdownHooks();
 	await app.listen(config.get("PORT", { infer: true }));
 };
 void bootstrap();
