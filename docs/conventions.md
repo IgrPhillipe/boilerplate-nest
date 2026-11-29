@@ -235,7 +235,7 @@ test/
 | Unit file naming | `<name>.spec.ts` |
 | e2e file naming | `<name>.e2e-spec.ts` |
 | Runner | Vitest (`pnpm test` / `pnpm test:e2e`) |
-| e2e config | `vitest.config.e2e.ts` |
+| e2e config | `vitest.config.e2e.mts` |
 
 ---
 
