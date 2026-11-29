@@ -1,12 +1,11 @@
-import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-	plugins: [tsconfigPaths()],
+	resolve: { tsconfigPaths: true },
 	test: {
 		globals: true,
 		environment: "node",
-		include: ["test/**/*.e2e-spec.ts"],
+		include: ["src/**/*.spec.ts"],
 		setupFiles: ["src/test-setup.ts"],
 	},
 });

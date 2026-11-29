@@ -28,7 +28,7 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
-		"test:e2e": "vitest run --config vitest.config.e2e.ts",
+		"test:e2e": "vitest run --config vitest.config.e2e.mts",
 		"prepare": "husky",
 		"db:up": "docker compose up -d --wait db",
 		"db:migrate": "prisma migrate dev",
@@ -78,7 +78,7 @@
 		"@types/passport-local": "^1.0.38",
 		"@types/pg": "^8.23.1",
 		"@types/supertest": "^7.2.1",
-		"@vitest/coverage-v8": "^4.1.12",
+		"@vitest/coverage-v8": "^5.1.2",
 		"dotenv": "^17.4.2",
 		"eslint": "^9.39.5",
 		"eslint-plugin-unused-imports": "^4.4.1",
@@ -92,7 +92,6 @@
 		"tsx": "^4.23.15",
 		"typescript": "~6.0.3",
 		"typescript-eslint": "^8.74.0",
-		"vite-tsconfig-paths": "^6.1.1",
-		"vitest": "^4.1.12"
+		"vitest": "^5.1.2"
 	}
 }
