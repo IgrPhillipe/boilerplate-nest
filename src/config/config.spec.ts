@@ -25,6 +25,7 @@ describe("validateEnv", () => {
 
 		expect(env.PORT).toBe(3001);
 		expect(env.CORS_ORIGINS).toEqual([]);
+		expect(env.LOGIN_RATE_LIMIT).toBe(5);
 		expect(env.DATABASE_URL).toBe(
 			"postgresql://postgres:p%40ss%20word@localhost:5432/app?schema=public",
 		);

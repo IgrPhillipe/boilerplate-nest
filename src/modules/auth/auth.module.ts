@@ -5,6 +5,7 @@ import { ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule, type JwtSignOptions } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
+import { ThrottlerModule } from "@nestjs/throttler";
 
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
@@ -27,6 +28,17 @@ import { LocalStrategy } from "./strategies/local.strategy";
 					}) as JwtSignOptions["expiresIn"],
 				},
 			}),
+		}),
+		// Applied only where ThrottlerGuard is used (POST /auth/login).
+		ThrottlerModule.forRootAsync({
+			inject: [ConfigService],
+			useFactory: (config: ConfigService<Env, true>) => [
+				{
+					name: "login",
+					ttl: config.get("LOGIN_RATE_TTL_MS", { infer: true }),
+					limit: config.get("LOGIN_RATE_LIMIT", { infer: true }),
+				},
+			],
 		}),
 		UsersModule,
 	],
