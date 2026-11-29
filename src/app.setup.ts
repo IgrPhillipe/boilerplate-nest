@@ -30,22 +30,24 @@ export const configureApp = <T extends INestApplication>(app: T): T => {
 		}),
 	);
 
-	const swaggerConfig = new DocumentBuilder()
-		.setTitle(config.get("API_TITLE", { infer: true }))
-		.setVersion(config.get("API_VERSION", { infer: true }))
-		.setDescription(config.get("API_DESCRIPTION", { infer: true }))
-		.addServer(
-			config.get("API_SERVER_URL", { infer: true }),
-			config.get("API_SERVER_TITLE", { infer: true }),
-		)
-		.addBearerAuth()
-		.build();
+	if (nodeEnv !== "production") {
+		const swaggerConfig = new DocumentBuilder()
+			.setTitle(config.get("API_TITLE", { infer: true }))
+			.setVersion(config.get("API_VERSION", { infer: true }))
+			.setDescription(config.get("API_DESCRIPTION", { infer: true }))
+			.addServer(
+				config.get("API_SERVER_URL", { infer: true }),
+				config.get("API_SERVER_TITLE", { infer: true }),
+			)
+			.addBearerAuth()
+			.build();
 
-	SwaggerModule.setup(
-		"/docs",
-		app,
-		SwaggerModule.createDocument(app, swaggerConfig),
-	);
+		SwaggerModule.setup(
+			"/docs",
+			app,
+			SwaggerModule.createDocument(app, swaggerConfig),
+		);
+	}
 
 	return app;
 };
