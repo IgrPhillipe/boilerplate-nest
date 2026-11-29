@@ -4,9 +4,9 @@ import { IsString } from "class-validator";
 export class TokenResponseDto {
 	@ApiProperty()
 	@IsString()
-	accessToken: string;
+	accessToken!: string;
 
 	@ApiProperty()
 	@IsString()
-	refreshToken: string;
+	refreshToken!: string;
 }

@@ -5,10 +5,10 @@ export class LoginDto {
 	@ApiProperty({ description: "User email" })
 	@IsEmail()
 	@IsNotEmpty()
-	email: string;
+	email!: string;
 
 	@ApiProperty({ description: "User password" })
 	@IsString()
 	@MinLength(1)
-	password: string;
+	password!: string;
 }
