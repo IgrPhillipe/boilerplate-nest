@@ -87,7 +87,15 @@ const envSchema = databaseSchema
 	})
 	.transform((env) => ({ ...env, DATABASE_URL: toDatabaseUrl(env) }));
 
+const seedSchema = z.object({
+	ADMIN_EMAIL: z.email({ error: "ADMIN_EMAIL must be an email address" }),
+	ADMIN_PASSWORD: z
+		.string({ error: "ADMIN_PASSWORD is required" })
+		.min(8, "ADMIN_PASSWORD must be at least 8 characters"),
+});
+
 export type Env = z.output<typeof envSchema>;
+export type SeedEnv = z.output<typeof seedSchema>;
 
 const parse = <T extends z.ZodType>(
 	schema: T,
@@ -107,6 +115,14 @@ const parse = <T extends z.ZodType>(
 /** Validates the app environment. Passed to `ConfigModule.forRoot({ validate })`. */
 export const validateEnv = (source: Record<string, unknown>): Env =>
 	parse(envSchema, source);
+
+/** Validates the variables the seed script needs. */
+export const validateSeedEnv = (
+	source: Record<string, unknown>,
+): SeedEnv & { DATABASE_URL: string } => {
+	const db = parse(databaseSchema, source);
+	return { ...parse(seedSchema, source), DATABASE_URL: toDatabaseUrl(db) };
+};
 
 /**
  * Builds the database URL for the Prisma CLI, or returns undefined when the

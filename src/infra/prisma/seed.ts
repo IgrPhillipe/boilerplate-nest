@@ -2,18 +2,17 @@ import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 import "dotenv/config";
 
-import { validateEnv } from "../../config";
+import { validateSeedEnv } from "../../config";
 import { PrismaClient } from "./generated/client";
 
-const { DATABASE_URL } = validateEnv(process.env);
+const env = validateSeedEnv(process.env);
+const prisma = new PrismaClient({
+	adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+});
 
-const adapter = new PrismaPg({ connectionString: DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
-
-/** Creates the admin user, or promotes it if an active user has that email. */
+/** Creates the admin user, or promotes and re-activates it if the email exists. */
 const main = async () => {
-	const email = process.env.ADMIN_EMAIL!;
-	const rawPassword = process.env.ADMIN_PASSWORD!;
+	const email = env.ADMIN_EMAIL;
 	const existing = await prisma.user.findFirst({
 		where: { email, deletedAt: null },
 	});
@@ -23,18 +22,19 @@ const main = async () => {
 			where: { id: existing.id },
 			data: { role: "ADMIN" },
 		});
-	} else {
-		await prisma.user.create({
-			data: {
-				name: "Admin",
-				email,
-				password: await hash(rawPassword),
-				role: "ADMIN",
-			},
-		});
+		console.log(`Seed: ${email} already exists, made sure it is an admin`);
+		return;
 	}
 
-	console.log(`Seed completed: ${email} / ${rawPassword}`);
+	await prisma.user.create({
+		data: {
+			name: "Admin",
+			email,
+			password: await hash(env.ADMIN_PASSWORD),
+			role: "ADMIN",
+		},
+	});
+	console.log(`Seed: created admin ${email} (password from ADMIN_PASSWORD)`);
 };
 
 main()
