@@ -32,7 +32,7 @@
 		"db:seed": "ts-node src/infra/prisma/seed.ts",
 		"db:generate": "prisma generate",
 		"db:studio": "prisma studio",
-		"docker:up": "docker compose up --build --watch",
+		"docker:up": "docker compose up --build",
 		"docker:down": "docker compose down"
 	},
 	"dependencies": {
