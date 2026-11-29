@@ -1,9 +1,9 @@
 import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@prisma/client";
 import "dotenv/config";
 
 import { ApiConfig } from "../../config";
+import { PrismaClient } from "./generated/client";
 
 ApiConfig.bootstrap(process.env);
 
