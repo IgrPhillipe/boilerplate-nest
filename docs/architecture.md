@@ -152,4 +152,4 @@ test/
 |------|--------|---------|
 | Unit | Vitest | `pnpm test` |
 | e2e | Vitest | `pnpm test:e2e` |
-| Coverage | Vitest | `pnpm test:cov` |
+| Coverage | Vitest | `pnpm test:coverage` |
