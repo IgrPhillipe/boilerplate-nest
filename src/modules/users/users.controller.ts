@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import {
 	ApiBadRequestResponse,
+	ApiBearerAuth,
 	ApiCreatedResponse,
 	ApiNoContentResponse,
 	ApiNotFoundResponse,
@@ -19,6 +20,7 @@ import {
 	ApiOperation,
 	ApiParam,
 	ApiTags,
+	ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 
 import {
@@ -31,6 +33,8 @@ import {
 import { UsersService } from "./users.service";
 
 @ApiTags("users")
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: "Missing or invalid access token" })
 @Controller("users")
 export class UsersController {
 	constructor(private readonly usersService: UsersService) {}
