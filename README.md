@@ -58,7 +58,7 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 - `pnpm build` / `pnpm start:prod`: build and run the compiled app
 - `pnpm db:seed`: create the admin user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`
 - `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker
-- `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:prod` applies migrations in production
+- `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
 - `pnpm test` / `pnpm test:e2e`: run Vitest unit (`src/**/*.spec.ts`) and e2e (`test/**/*.e2e-spec.ts`) specs; the template ships a `UsersService` unit spec
 - `pnpm lint`: run Biome and ESLint
 - `pnpm validate`: format, fix lint issues and type-check (also runs on `git push` through Husky)
