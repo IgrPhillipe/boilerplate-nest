@@ -13,7 +13,6 @@ import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
 import { JwtAccessStrategy } from "./strategies/jwt-access.strategy";
 import { JwtRefreshStrategy } from "./strategies/jwt-refresh.strategy";
-import { LocalStrategy } from "./strategies/local.strategy";
 
 @Module({
 	imports: [
@@ -45,7 +44,6 @@ import { LocalStrategy } from "./strategies/local.strategy";
 	controllers: [AuthController],
 	providers: [
 		AuthService,
-		LocalStrategy,
 		JwtAccessStrategy,
 		JwtRefreshStrategy,
 		// Order matters: authenticate first, then check roles.

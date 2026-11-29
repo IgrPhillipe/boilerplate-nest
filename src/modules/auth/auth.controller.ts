@@ -1,11 +1,10 @@
-import { Public } from "@common/decorators";
+import { CurrentUser, Public } from "@common/decorators";
 import {
 	Body,
 	Controller,
 	HttpCode,
 	HttpStatus,
 	Post,
-	Request,
 	UnauthorizedException,
 	UseGuards,
 } from "@nestjs/common";
@@ -23,6 +22,7 @@ import { ThrottlerGuard } from "@nestjs/throttler";
 import { AuthService } from "./auth.service";
 import { LoginDto, TokenResponseDto } from "./dto";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
+import type { RefreshTokenUser } from "./strategies/jwt-refresh.strategy";
 
 @ApiTags("auth")
 @Controller("auth")
@@ -62,14 +62,8 @@ export class AuthController {
 	})
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiUnauthorizedResponse({ description: "Invalid or expired refresh token" })
-	refresh(
-		@Request()
-		req: { user: { userId: string; email: string; refreshToken: string } },
-	) {
-		return this.authService.refreshTokens(
-			req.user.userId,
-			req.user.refreshToken,
-		);
+	refresh(@CurrentUser() user: RefreshTokenUser) {
+		return this.authService.refreshTokens(user.userId, user.refreshToken);
 	}
 
 	@Post("logout")
@@ -78,7 +72,7 @@ export class AuthController {
 	@ApiOperation({ summary: "Logout and invalidate refresh token" })
 	@ApiResponse({ status: 204, description: "Logged out" })
 	@ApiUnauthorizedResponse({ description: "Unauthorized" })
-	logout(@Request() req: { user: { userId: string } }) {
-		return this.authService.logout(req.user.userId);
+	logout(@CurrentUser("userId") userId: string) {
+		return this.authService.logout(userId);
 	}
 }
