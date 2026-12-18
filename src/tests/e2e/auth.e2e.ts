@@ -1,6 +1,15 @@
 import { JwtService } from "@nestjs/jwt";
 import { NOW } from "@tests/fixtures/clock";
 import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+	vi,
+} from "vitest";
 
 import { createTestApp, login, reset, type TestApp } from "./app";
 

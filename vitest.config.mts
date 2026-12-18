@@ -9,7 +9,6 @@ const baseName = process.env.DB_NAME ?? fromFile.DB_NAME ?? "nestjs";
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
 	test: {
-		globals: true,
 		environment: "node",
 		setupFiles: ["src/tests/setup.ts"],
 		// A flaky test is a bug: fix it or delete it.

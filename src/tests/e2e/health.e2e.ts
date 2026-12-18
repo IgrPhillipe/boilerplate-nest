@@ -1,3 +1,5 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
 import { createTestApp, type TestApp } from "./app";
 
 describe("Health", () => {

@@ -1,4 +1,12 @@
 import { NOW } from "@tests/fixtures/clock";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "vitest";
 
 import { createTestApp, login, reset, signIn, type TestApp } from "./app";
 

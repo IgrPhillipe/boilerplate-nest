@@ -6,7 +6,7 @@ import { ForbiddenException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { verify } from "@node-rs/argon2";
 import { buildActor, buildUserRecord } from "@tests/fixtures/users";
-import type { Mock } from "vitest";
+import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
 import { UsersService } from "./users.service";
 

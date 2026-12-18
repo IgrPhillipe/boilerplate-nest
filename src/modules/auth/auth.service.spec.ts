@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import * as argon2 from "@node-rs/argon2";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { AuthService } from "./auth.service";
 
