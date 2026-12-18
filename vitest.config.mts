@@ -52,7 +52,7 @@ export default defineConfig({
 				extends: true,
 				test: {
 					name: "e2e",
-					include: ["src/tests/e2e/**/*.e2e.ts"],
+					include: ["src/tests/e2e/*.e2e.ts"],
 					globalSetup: ["src/tests/e2e/global-setup.ts"],
 					env: {
 						NODE_ENV: "test",
