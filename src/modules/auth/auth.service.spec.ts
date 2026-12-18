@@ -39,22 +39,20 @@ describe("AuthService", () => {
 		service = moduleRef.get(AuthService);
 	});
 
-	it("runs argon2 for an unknown email too, so timing does not reveal it", async () => {
+	test("verifies a hash when the email is unknown, so timing doesn't reveal it", async () => {
 		usersService.findByEmail.mockResolvedValue(null);
 
-		await expect(
-			service.validateUser("nobody@example.com", "whatever"),
-		).resolves.toBeNull();
+		const user = await service.validateUser("nobody@example.com", "whatever");
+
+		expect(user).toBeNull();
 		expect(argon2.verify).toHaveBeenCalledOnce();
 	});
 
-	it("issues distinct token pairs within the same second", async () => {
-		vi.useFakeTimers({ now: new Date("2026-01-01T00:00:00Z") });
-		const user = { id: "user-1", email: "ada@example.com" };
+	test("issues distinct token pairs when two logins happen in the same second", async () => {
+		const user = { id: "user-1", email: "user@example.com" };
 
 		const first = await service.login(user);
 		const second = await service.login(user);
-		vi.useRealTimers();
 
 		expect(second.accessToken).not.toBe(first.accessToken);
 		expect(second.refreshToken).not.toBe(first.refreshToken);

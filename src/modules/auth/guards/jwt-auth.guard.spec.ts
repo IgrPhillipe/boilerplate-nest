@@ -30,13 +30,17 @@ describe("JwtAuthGuard", () => {
 
 	afterEach(() => passportCanActivate.mockClear());
 
-	it("lets @Public() routes through without checking the token", () => {
-		expect(guard.canActivate(contextFor(Routes.prototype.open))).toBe(true);
+	test("skips the token check when the route is @Public()", () => {
+		const allowed = guard.canActivate(contextFor(Routes.prototype.open));
+
+		expect(allowed).toBe(true);
 		expect(passportCanActivate).not.toHaveBeenCalled();
 	});
 
-	it("checks the JWT on every other route", () => {
-		expect(guard.canActivate(contextFor(Routes.prototype.closed))).toBe(false);
+	test("checks the token when the route isn't @Public()", () => {
+		const allowed = guard.canActivate(contextFor(Routes.prototype.closed));
+
+		expect(allowed).toBe(false);
 		expect(passportCanActivate).toHaveBeenCalledOnce();
 	});
 });
