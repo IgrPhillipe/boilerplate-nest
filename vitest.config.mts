@@ -14,6 +14,33 @@ export default defineConfig({
 		setupFiles: ["src/tests/setup.ts"],
 		// A flaky test is a bug: fix it or delete it.
 		retry: 0,
+		coverage: {
+			provider: "v8",
+			include: ["src/**/*.ts"],
+			exclude: [
+				"src/**/*.spec.ts",
+				"src/tests/**",
+				"src/infra/prisma/generated/**",
+				"src/infra/prisma/seed.ts",
+				"src/main.ts",
+			],
+			// Leaves out the branch the compiler adds to decorator metadata,
+			// `typeof T === "undefined" ? Object : T`, whose first side never runs.
+			ignoreNode: (node, type) =>
+				type === "branch" &&
+				node.type === "ConditionalExpression" &&
+				node.test.type === "BinaryExpression" &&
+				node.test.left.type === "UnaryExpression" &&
+				node.test.left.operator === "typeof" &&
+				node.consequent.type === "Identifier" &&
+				node.consequent.name === "Object",
+			// Coverage by risk: only the auth module (with its guards) and the
+			// permission rules have a floor. `pnpm test:coverage` runs both projects.
+			thresholds: {
+				"src/modules/auth/**": { lines: 90, branches: 90 },
+				"src/modules/users/users.service.ts": { lines: 90, branches: 90 },
+			},
+		},
 		projects: [
 			{
 				extends: true,

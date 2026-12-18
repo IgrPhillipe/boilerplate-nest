@@ -58,4 +58,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
       - run: pnpm db:generate
-      - run: pnpm test:e2e
+      # Rule and contract tests together, with the coverage thresholds.
+      - run: pnpm test:coverage
