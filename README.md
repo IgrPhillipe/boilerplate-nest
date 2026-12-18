@@ -68,8 +68,9 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 - `pnpm db:up` / `pnpm db:down`: start or stop the Docker Postgres
 - `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
-- `pnpm test`: run the Vitest unit specs (`src/**/*.spec.ts`)
-- `pnpm test:e2e`: run the e2e specs (`test/**/*.e2e-spec.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run
+- `pnpm test`: run the rule tests (`src/**/*.spec.ts`)
+- `pnpm test:e2e`: run the contract tests (`src/tests/e2e/*.e2e.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run
+- `pnpm test:coverage`: run both, with 90% line and branch thresholds on the auth module and the permission rules
 - `pnpm lint`: run Biome and ESLint
 - `pnpm check`: lint, type-check and test without changing files (runs on `git push` through Husky)
 - `pnpm validate`: format, fix lint issues and type-check
@@ -83,12 +84,12 @@ src/
   infra/prisma/    PrismaService, schema, migrations, seed, repository implementations
   common/          Decorators (@Public, @CurrentUser, @Roles)
   config/          Zod-validated environment variables
-test/              e2e specs and helpers
-docs/              Architecture and coding conventions
+  tests/           Contract tests (e2e/), fixtures and the test setup
+docs/              Architecture, coding conventions and the test standard
 .agents/skills/    AI-agent skills (linked from .claude/skills/)
 ```
 
-See [docs/architecture.md](docs/architecture.md) for layers, auth and the repository pattern, and [docs/conventions.md](docs/conventions.md) for naming and the module scaffold.
+See [docs/architecture.md](docs/architecture.md) for layers, auth and the repository pattern, [docs/conventions.md](docs/conventions.md) for naming and the module scaffold, and [docs/testing.md](docs/testing.md) for how to write tests.
 
 ## License
 

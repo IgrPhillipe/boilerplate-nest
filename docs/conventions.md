@@ -31,7 +31,10 @@ src/
 │   └── config.ts               # Zod schema, validateEnv, Env type
 ├── app.setup.ts                # CORS, pipes, Swagger (shared with e2e)
 └── main.ts
-test/                           # e2e tests (root level) and test/support helpers
+└── tests/
+    ├── setup.ts                # fixed clock for every test
+    ├── e2e/                    # contract tests <module>.e2e.ts and the test app helpers
+    └── fixtures/               # data builders, the fixed clock, a valid env
 ```
 
 Project docs live in `docs/` at the repository root.
@@ -185,6 +188,7 @@ Always use aliases — never relative paths between distinct modules.
 | `@common/*`  | `src/common/*`  |
 | `@infra/*`   | `src/infra/*`   |
 | `@modules/*` | `src/modules/*` |
+| `@tests/*`   | `src/tests/*`   |
 
 ---
 
@@ -235,21 +239,25 @@ Rules:
 
 ## Tests
 
+The test standard is [docs/testing.md](testing.md): kinds of test, names, titles, shape, determinism and the route table. In short:
+
 ```
 src/
-  modules/
-    <module>/   # unit tests alongside source — <name>.spec.ts
-test/
-  <name>.e2e-spec.ts   # e2e with Supertest against the Docker Postgres
-  support/             # createTestApp, resetDatabase, login helpers
+  modules/<module>/<name>.spec.ts   # rule tests, next to the source, only for the sensitive list
+  tests/
+    e2e/<module>.e2e.ts             # contract tests with Supertest against the test database
+    e2e/app.ts                      # createTestApp, reset, login, signIn
+    fixtures/                       # data builders, NOW, a valid env
 ```
 
-| Rule             | Detail                                 |
-| ---------------- | -------------------------------------- |
-| Unit file naming | `<name>.spec.ts`                       |
-| e2e file naming  | `<name>.e2e-spec.ts`                   |
-| Runner           | Vitest (`pnpm test` / `pnpm test:e2e`) |
-| e2e config       | `vitest.config.e2e.mts`                |
+| Rule           | Detail                                                                |
+| -------------- | --------------------------------------------------------------------- |
+| Rule test file | `<name>.spec.ts` next to the source                                   |
+| Contract file  | `src/tests/e2e/<module>.e2e.ts`, one per module                       |
+| Title          | `test("<result> when <condition>")`, lowercase, English, never `it`   |
+| Every route    | An allowed and a denied case (no session, wrong role, someone else's) |
+| Runner         | Vitest projects `unit` and `e2e` in `vitest.config.mts`               |
+| Commands       | `pnpm test`, `pnpm test:e2e`, `pnpm test:coverage`                    |
 
 ---
 

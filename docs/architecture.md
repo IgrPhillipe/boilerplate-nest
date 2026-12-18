@@ -150,18 +150,22 @@ JWT secrets must be at least 32 characters and differ from each other; in produc
 
 ## Tests
 
+Contract tests exercise each route from request to database; rule tests cover only the sensitive list (auth, tokens and secrets, persistence, validation, rate limits). The standard, with the route table, is [docs/testing.md](testing.md).
+
 ```
 src/
-  **/*.spec.ts           # unit tests alongside source
-test/
-  *.e2e-spec.ts          # e2e tests (Vitest + Supertest) against the Docker Postgres
-  support/               # createTestApp, resetDatabase, createUser, login
+  **/*.spec.ts           # rule tests, next to the source
+  tests/
+    setup.ts             # fixed clock for every test
+    e2e/<module>.e2e.ts  # contract tests (Vitest + Supertest) against the Docker Postgres
+    e2e/app.ts           # createTestApp, reset, login, signIn
+    fixtures/            # data builders, NOW, a valid env
 ```
 
-The e2e suite boots the real `AppModule` with `configureApp`, and uses its own database (`<DB_NAME>_e2e`), which `test/support/global-setup.ts` creates and migrates. Start Postgres with `pnpm db:up` first.
+The contract tests boot the real `AppModule` with `configureApp`, and use their own database (`<DB_NAME>_e2e`), which `src/tests/e2e/global-setup.ts` creates and migrates. Start Postgres with `pnpm db:up` first. `src/tests/` and `*.spec.ts` stay out of `dist`.
 
-| Type     | Runner | Command              |
-| -------- | ------ | -------------------- |
-| Unit     | Vitest | `pnpm test`          |
-| e2e      | Vitest | `pnpm test:e2e`      |
-| Coverage | Vitest | `pnpm test:coverage` |
+| Type     | Runner                | Command              |
+| -------- | --------------------- | -------------------- |
+| Rule     | Vitest project `unit` | `pnpm test`          |
+| Contract | Vitest project `e2e`  | `pnpm test:e2e`      |
+| Coverage | Both, with thresholds | `pnpm test:coverage` |
