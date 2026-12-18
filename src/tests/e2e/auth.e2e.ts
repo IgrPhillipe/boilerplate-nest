@@ -1,0 +1,178 @@
+import { NOW } from "@tests/fixtures/clock";
+import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
+
+import { createTestApp, login, reset, type TestApp } from "./app";
+
+const EMAIL = "user@example.com";
+const WRONG_PASSWORD = "Wrong-password-1";
+
+describe("Auth", () => {
+	let t: TestApp;
+
+	beforeAll(async () => {
+		t = await createTestApp();
+	});
+	beforeEach(async () => {
+		await reset(t);
+		await createUser(t.prisma, { email: EMAIL });
+	});
+	afterAll(() => t.close());
+
+	describe("POST /auth/login", () => {
+		test("returns an access and a refresh token when the password is right", async () => {
+			const response = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: EMAIL, password: TEST_PASSWORD });
+
+			expect(response.status).toBe(200);
+			expect(response.body).toEqual({
+				accessToken: expect.any(String),
+				refreshToken: expect.any(String),
+			});
+		});
+
+		test("answers an unknown email exactly like a wrong password", async () => {
+			const wrongPassword = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: EMAIL, password: WRONG_PASSWORD });
+
+			const unknownEmail = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: "nobody@example.com", password: TEST_PASSWORD });
+
+			expect(unknownEmail.status).toBe(401);
+			expect(unknownEmail.body).toEqual(wrongPassword.body);
+		});
+
+		test("answers 400 when the email is malformed", async () => {
+			const response = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: "not-an-email", password: TEST_PASSWORD });
+
+			expect(response.status).toBe(400);
+		});
+	});
+
+	describe("Login rate limit", () => {
+		const LIMIT = 3;
+		let limited: TestApp;
+
+		const failLogin = () =>
+			limited
+				.api()
+				.post("/auth/login")
+				.send({ email: EMAIL, password: WRONG_PASSWORD });
+
+		const useUpTheLimit = async () => {
+			for (let attempt = 0; attempt < LIMIT; attempt++) await failLogin();
+		};
+
+		beforeAll(async () => {
+			limited = await createTestApp({ loginRateLimit: LIMIT });
+		});
+		beforeEach(() => reset(limited));
+		afterAll(() => limited.close());
+
+		test("answers 429 when an IP goes over the limit", async () => {
+			await useUpTheLimit();
+
+			const response = await failLogin();
+
+			expect(response.status).toBe(429);
+		});
+
+		test("leaves other routes open when the login limit is used up", async () => {
+			await useUpTheLimit();
+
+			const response = await limited.api().get("/health");
+
+			expect(response.status).toBe(200);
+		});
+	});
+
+	describe("POST /auth/refresh", () => {
+		test("returns a new token pair when the refresh token is valid", async () => {
+			const tokens = await login(t, EMAIL);
+
+			const response = await t
+				.api()
+				.post("/auth/refresh")
+				.auth(tokens.refreshToken, { type: "bearer" });
+
+			expect(response.status).toBe(200);
+			expect(response.body.refreshToken).not.toBe(tokens.refreshToken);
+		});
+
+		test("answers 401 when a refresh token is used a second time", async () => {
+			const tokens = await login(t, EMAIL);
+			await t
+				.api()
+				.post("/auth/refresh")
+				.auth(tokens.refreshToken, { type: "bearer" });
+
+			const response = await t
+				.api()
+				.post("/auth/refresh")
+				.auth(tokens.refreshToken, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+
+		test("answers 401 when an access token is sent instead", async () => {
+			const { accessToken } = await login(t, EMAIL);
+
+			const response = await t
+				.api()
+				.post("/auth/refresh")
+				.auth(accessToken, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+	});
+
+	describe("POST /auth/logout", () => {
+		test("revokes the refresh token when the user logs out", async () => {
+			const tokens = await login(t, EMAIL);
+			await t
+				.api()
+				.post("/auth/logout")
+				.auth(tokens.accessToken, { type: "bearer" });
+
+			const response = await t
+				.api()
+				.post("/auth/refresh")
+				.auth(tokens.refreshToken, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+	});
+
+	describe("Access token", () => {
+		test("answers 401 when a refresh token is sent as an access token", async () => {
+			const { refreshToken } = await login(t, EMAIL);
+
+			const response = await t
+				.api()
+				.get("/users")
+				.auth(refreshToken, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+
+		test("answers 401 when the user was deleted after logging in", async () => {
+			const { accessToken } = await login(t, EMAIL);
+			await t.prisma.user.updateMany({ data: { deletedAt: NOW } });
+
+			const response = await t
+				.api()
+				.get("/users")
+				.auth(accessToken, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+	});
+});
