@@ -2,6 +2,8 @@
 
 The test standard for this API. Test what a client does, through the HTTP routes and down to the database. Write unit tests only for the rules where a bug costs data, money or access. Every test has the same layout, title and shape, and lint checks the parts a tool can check.
 
+The same standard applies to the three boilerplates (`boilerplate-nest`, `boilerplate-next` and `boilerplate-vite`): the same sections, names, shape and rules. Only what depends on the stack changes: the runners in section 1, the sensitive list, the coverage map, the commands and the test environment in section 11. A change to the standard goes to the three together.
+
 ## 1. Kinds of test
 
 | Kind         | Checks                                                                                       | Runner             | File                                | Runs     |
@@ -52,7 +54,6 @@ The test title is one English sentence that says what happens and when. Read tog
 | `UsersService › update › saves a hash and clears the refresh token when the password changes` | `UsersService › update works correctly` |
 | `validateEnv › rejects the .env.example secrets when NODE_ENV is production`                  | `validateEnv › test placeholders`       |
 
-- Use `test(...)`, never `it(...)`.
 - Start lowercase, in the present tense. Never "should", "works", "correctly", "properly", "test" or a ticket number.
 - Text the client sees stays exactly as the API sends it, in quotes: `answers "Insufficient role" when the caller isn't an admin`.
 - A parametrized test puts its parameter in the title: `` `rejects ${field} when it is empty` ``.
@@ -66,6 +67,7 @@ The test title is one English sentence that says what happens and when. Read tog
 - **Check outcomes, not internals:** the status and body a client gets, or what a public function returns or saves. In a rule test, what reaches the repository mock is what the service saves. Never a private field, a call count of our own helpers or a log line.
 - **Contract tests assert after the request:** `const response = await t.api()...;` then `expect(response.status)`. Supertest's `.expect(...)` chain is for helpers only, so the Act and Assert blocks stay apart.
 - **Contract tests go through the test app** (`src/tests/e2e/app.ts`): `createTestApp` in `beforeAll`, `reset` in `beforeEach`, `close` in `afterAll`.
+- **Use `test`, never `it`.** Import `describe`, `expect`, `test` and `vi` from `vitest`; there are no globals.
 
 ### Templates
 
@@ -73,6 +75,15 @@ The test title is one English sentence that says what happens and when. Read tog
 
 ```ts
 // src/tests/e2e/users.e2e.ts
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "vitest";
+
 import { createTestApp, reset, signIn, type TestApp } from "./app";
 
 describe("Users", () => {
@@ -102,6 +113,8 @@ describe("Users", () => {
 
 ```ts
 // src/modules/users/users.service.spec.ts
+import { describe, expect, test } from "vitest";
+
 import { buildActor } from "@tests/fixtures/users";
 
 describe("UsersService", () => {
@@ -134,6 +147,7 @@ A test passes or fails the same way every time, on any machine, in any order.
 - **Secrets never leak:** a rule test checks that responses and saves hold no password, refresh token or hash in clear.
 - **Every protected route has a denied case:** without a session, with the wrong role, and on another user's resource, where the route has a role or an owner. The route table below lists them.
 - **Tokens are attacked, not only used:** an expired token, a token signed with another secret, a refresh token used as an access token, a token of a deleted user.
+- **Not in place yet: secrets in logs.** The request logger (`nestjs-pino`) prints request headers, including `Authorization`, and no test checks that logs hold no token. It needs a `redact` setting and a rule test.
 
 ## 7. Coverage
 
@@ -179,13 +193,6 @@ Coverage is measured against risk, not as one percentage for the repo:
 
 Both projects live in `vitest.config.mts`. CI runs lint, types, rule tests and the build in one job, and `pnpm test:coverage` against a Postgres service in another, on every PR.
 
-ESLint (`@vitest/eslint-plugin`) checks the titles (`valid-title`: lowercase start, none of the words above), `test` instead of `it`, no focused tests, an assertion in every test (`expect-expect`), and no skipped test without a reason. A skip needs a disable comment that says why:
-
-```ts
-// eslint-disable-next-line vitest/no-disabled-tests -- waits on the fix in the upstream driver
-test.skip("...", () => {});
-```
-
 ## 10. Review checklist
 
 - [ ] The test is the right kind (section 1), and a rule test is on the sensitive list.
@@ -196,8 +203,18 @@ test.skip("...", () => {});
 - [ ] No real personal data or secrets in fixtures.
 - [ ] A new or changed route has its allowed and denied cases, and the route table is updated.
 
-## 11. Status
+## 11. Enforcement
 
-The standard applies to every test in this repo. One part isn't in place yet:
+These parts of the standard are checked by tools, so a PR that breaks them fails:
 
-- **Secrets in logs:** the request logger (`nestjs-pino`) prints request headers, including `Authorization`, and no test checks that logs hold no token. It needs a `redact` setting and a rule test.
+- **ESLint** (`@vitest/eslint-plugin` on `*.spec.ts` and `src/tests/`): `test` instead of `it`, lowercase titles without "should", "works", "correctly", "properly" or "test", no focused tests, no skipped test without a reason, no `setTimeout` or `setInterval`, and every test asserts something.
+- **Vitest:** the `unit` project runs only `src/**/*.spec.ts` and the `e2e` project only `src/tests/e2e/*.e2e.ts`, in the `node` environment (an API has no browser), with no globals, no retries, and 90% line and branch thresholds on the sensitive modules.
+
+A skip needs a disable comment that says why:
+
+```ts
+// eslint-disable-next-line vitest/no-disabled-tests -- waits on the fix in the upstream driver
+test.skip("...", () => {});
+```
+
+The rest (the sensitive list, Arrange-Act-Assert, the route table) is checked in review with section 10.
