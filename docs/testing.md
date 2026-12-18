@@ -63,7 +63,7 @@ The test title is one English sentence that says what happens and when. Read tog
 - **One behavior per test.** Several `expect` calls are fine when they check the same behavior.
 - **Arrange, Act, Assert**, as three blocks separated by a blank line, with no comments to label them.
 - **No logic in the body:** no `if`, no `try`, no loops except over the expected values. A table of cases uses `test.each` or a loop that creates tests. A helper that repeats a request lives outside the test, named for what it does (`useUpTheLimit`).
-- **Check outcomes, not internals:** the status and body a client gets, or what a public function returns or saves. In a rule test, what reaches the repository mock is what the service saves. Never a private field, a call count of our own helpers or a log line.
+- **Check outcomes, not internals:** the status and body a client gets, or what a public function returns or saves. In a rule test, what reaches the repository mock is what the service saves. Never a private field, a call count of our own helpers or a log line, unless what the log holds is the rule.
 - **Contract tests assert after the request:** `const response = await t.api()...;` then `expect(response.status)`. Supertest's `.expect(...)` chain is for helpers only, so the Act and Assert blocks stay apart.
 - **Contract tests go through the test app** (`src/tests/e2e/app.ts`): `createTestApp` in `beforeAll`, `reset` in `beforeEach`, `close` in `afterAll`.
 
@@ -131,7 +131,7 @@ A test passes or fails the same way every time, on any machine, in any order.
 
 - **Fixtures are small and made up.** Never real user data, real names or real emails: use `@example.com` addresses and names like "Sample User".
 - **No secrets in tests.** Passwords and JWT secrets are fake fixture values (`TEST_PASSWORD`, `"a".repeat(32)`). Keys marked live or production never appear.
-- **Secrets never leak:** a rule test checks that responses and saves hold no password, refresh token or hash in clear.
+- **Secrets never leak:** a rule test checks that responses, saves and logs hold no password, token or hash in clear.
 - **Every protected route has a denied case:** without a session, with the wrong role, and on another user's resource, where the route has a role or an owner. The route table below lists them.
 - **Tokens are attacked, not only used:** an expired token, a token signed with another secret, a refresh token used as an access token, a token of a deleted user.
 
@@ -198,6 +198,4 @@ test.skip("...", () => {});
 
 ## 11. Status
 
-The standard applies to every test in this repo. One part isn't in place yet:
-
-- **Secrets in logs:** the request logger (`nestjs-pino`) prints request headers, including `Authorization`, and no test checks that logs hold no token. It needs a `redact` setting and a rule test.
+The standard applies to every test in this repo.
