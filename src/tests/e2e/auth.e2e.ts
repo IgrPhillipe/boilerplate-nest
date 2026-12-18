@@ -1,8 +1,11 @@
+import { JwtService } from "@nestjs/jwt";
 import { NOW } from "@tests/fixtures/clock";
 import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
 
 import { createTestApp, login, reset, type TestApp } from "./app";
 
+/** `JWT_ACCESS_EXPIRES_IN` of the e2e project (`vitest.config.mts`). */
+const ACCESS_TOKEN_LIFETIME_MS = 15 * 60_000;
 const EMAIL = "user@example.com";
 const WRONG_PASSWORD = "Wrong-password-1";
 
@@ -30,6 +33,15 @@ describe("Auth", () => {
 				accessToken: expect.any(String),
 				refreshToken: expect.any(String),
 			});
+		});
+
+		test("answers 401 when the password is wrong", async () => {
+			const response = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: EMAIL, password: WRONG_PASSWORD });
+
+			expect(response.status).toBe(401);
 		});
 
 		test("answers an unknown email exactly like a wrong password", async () => {
@@ -122,6 +134,12 @@ describe("Auth", () => {
 			expect(response.status).toBe(401);
 		});
 
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().post("/auth/refresh");
+
+			expect(response.status).toBe(401);
+		});
+
 		test("answers 401 when an access token is sent instead", async () => {
 			const { accessToken } = await login(t, EMAIL);
 
@@ -149,6 +167,12 @@ describe("Auth", () => {
 
 			expect(response.status).toBe(401);
 		});
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().post("/auth/logout");
+
+			expect(response.status).toBe(401);
+		});
 	});
 
 	describe("Access token", () => {
@@ -159,6 +183,33 @@ describe("Auth", () => {
 				.api()
 				.get("/users")
 				.auth(refreshToken, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+
+		test("answers 401 when the token has expired", async () => {
+			const { accessToken } = await login(t, EMAIL);
+			vi.setSystemTime(NOW.getTime() + ACCESS_TOKEN_LIFETIME_MS + 1_000);
+
+			const response = await t
+				.api()
+				.get("/users")
+				.auth(accessToken, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+
+		test("answers 401 when the token is signed with another secret", async () => {
+			const user = await t.prisma.user.findFirstOrThrow();
+			const forged = await new JwtService().signAsync(
+				{ sub: user.id, email: user.email, jti: "forged" },
+				{ secret: "f".repeat(32) },
+			);
+
+			const response = await t
+				.api()
+				.get("/users")
+				.auth(forged, { type: "bearer" });
 
 			expect(response.status).toBe(401);
 		});

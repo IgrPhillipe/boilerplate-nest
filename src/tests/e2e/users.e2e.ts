@@ -1,3 +1,5 @@
+import { NOW } from "@tests/fixtures/clock";
+
 import { createTestApp, login, reset, signIn, type TestApp } from "./app";
 
 type SignedIn = { id: string; token: string };
@@ -36,6 +38,12 @@ describe("Users", () => {
 			);
 		});
 
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().get("/users");
+
+			expect(response.status).toBe(401);
+		});
+
 		test("answers 400 when the page size is over 100", async () => {
 			const response = await t
 				.api()
@@ -47,6 +55,25 @@ describe("Users", () => {
 	});
 
 	describe("GET /users/:id", () => {
+		test("returns the user when the id exists", async () => {
+			const response = await t
+				.api()
+				.get(`/users/${other.id}`)
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(200);
+			expect(response.body).toMatchObject({
+				id: other.id,
+				email: "other@example.com",
+			});
+		});
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().get(`/users/${other.id}`);
+
+			expect(response.status).toBe(401);
+		});
+
 		test("answers 404 when the id doesn't exist", async () => {
 			const response = await t
 				.api()
@@ -84,6 +111,12 @@ describe("Users", () => {
 				email: NEW_USER.email,
 				role: "USER",
 			});
+		});
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().post("/users").send(NEW_USER);
+
+			expect(response.status).toBe(401);
 		});
 
 		test("answers 403 when the caller isn't an admin", async () => {
@@ -143,6 +176,15 @@ describe("Users", () => {
 
 			expect(response.status).toBe(200);
 			expect(response.body.role).toBe("ADMIN");
+		});
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.send({ name: "Renamed User" });
+
+			expect(response.status).toBe(401);
 		});
 
 		test("answers 403 when a user edits another user's account", async () => {
@@ -212,6 +254,31 @@ describe("Users", () => {
 			expect(response.status).toBe(204);
 		});
 
+		test("deletes another user's account when the caller is an admin", async () => {
+			const response = await t
+				.api()
+				.delete(`/users/${other.id}`)
+				.auth(admin.token, { type: "bearer" });
+
+			expect(response.status).toBe(204);
+		});
+
+		test("keeps the row and sets deletedAt when a user is deleted", async () => {
+			await t
+				.api()
+				.delete(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" });
+
+			const row = await t.prisma.user.findUnique({ where: { id: user.id } });
+			expect(row?.deletedAt).toEqual(NOW);
+		});
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().delete(`/users/${user.id}`);
+
+			expect(response.status).toBe(401);
+		});
+
 		test("answers 403 when a user deletes another user's account", async () => {
 			const response = await t
 				.api()
@@ -219,6 +286,15 @@ describe("Users", () => {
 				.auth(user.token, { type: "bearer" });
 
 			expect(response.status).toBe(403);
+		});
+
+		test("answers 404 when the id doesn't exist", async () => {
+			const response = await t
+				.api()
+				.delete("/users/missing")
+				.auth(admin.token, { type: "bearer" });
+
+			expect(response.status).toBe(404);
 		});
 	});
 });

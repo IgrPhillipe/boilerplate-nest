@@ -31,6 +31,8 @@ export default defineConfig({
 					env: {
 						NODE_ENV: "test",
 						DB_NAME: baseName.endsWith("_e2e") ? baseName : `${baseName}_e2e`,
+						// Fixed so token expiry tests don't depend on the local .env.
+						JWT_ACCESS_EXPIRES_IN: "15m",
 						// High enough for the suites; auth.e2e.ts lowers it for its rate-limit tests.
 						LOGIN_RATE_LIMIT: "1000",
 					},
