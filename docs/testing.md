@@ -207,7 +207,7 @@ Both projects live in `vitest.config.mts`. CI runs lint, types, rule tests and t
 
 These parts of the standard are checked by tools, so a PR that breaks them fails:
 
-- **ESLint** (`@vitest/eslint-plugin` on `*.spec.ts` and `src/tests/`): `test` instead of `it`, lowercase titles without "should", "works", "correctly", "properly" or "test", no focused tests, no skipped test without a reason, no `setTimeout` or `setInterval`, and every test asserts something.
+- **ESLint** (`@vitest/eslint-plugin` on `*.spec.ts` and `src/tests/`): `test` instead of `it`, lowercase titles without "should", "works", "correctly", "properly" or "test", no focused tests, no skipped test without a reason, no `setTimeout` or `setInterval`, no conditions in a test, and every test asserts something.
 - **Vitest:** the `unit` project runs only `src/**/*.spec.ts` and the `e2e` project only `src/tests/e2e/*.e2e.ts`, in the `node` environment (an API has no browser), with no globals, no retries, and 90% line and branch thresholds on the sensitive modules.
 
 A skip needs a disable comment that says why:

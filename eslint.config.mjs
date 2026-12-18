@@ -76,6 +76,7 @@ export default tseslint.config(
 			// A skipped test needs a reason, in the disable comment.
 			"vitest/no-disabled-tests": "error",
 			"vitest/expect-expect": "error",
+			"vitest/no-conditional-in-test": "error",
 			"no-restricted-globals": [
 				"error",
 				{
