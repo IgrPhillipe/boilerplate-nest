@@ -1,4 +1,5 @@
 # Shared by the boilerplates: change it in the three together (standards/README.md).
+# A leading / anchors a pattern to the root, so a folder of the same name under src/ stays tracked.
 
 # Dependencies
 node_modules/
@@ -6,20 +7,20 @@ node_modules/
 .npm/
 
 # Builds and caches
-dist/
-dist-ssr/
-build/
-out/
-.next/
-.vite/
-.cache/
+/dist/
+/dist-ssr/
+/build/
+/out/
+/.next/
+/.vite/
+/.cache/
 *.tsbuildinfo
 .eslintcache
 .stylelintcache
 vite.config.*.timestamp-*
 
 # Generated code
-next-env.d.ts
+/next-env.d.ts
 /generated/prisma/
 src/infra/prisma/generated/
 src/server/db/generated/
@@ -28,19 +29,19 @@ src/server/db/generated/
 .env
 .env.*
 *.local
-!.env.example
+!.env*.example
 
 # Tests: coverage, Vitest and Playwright output
-coverage/
+/coverage/
 *.lcov
-.nyc_output/
-test-artifacts/
-playwright-report/
-blob-report/
-test-results/
+/.nyc_output/
+/test-artifacts/
+/playwright-report/
+/blob-report/
+/test-results/
 
 # Logs and runtime data
-logs/
+/logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -48,7 +49,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
-pids/
+/pids/
 *.pid
 *.pid.lock
 *.seed

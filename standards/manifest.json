@@ -109,7 +109,7 @@
 		{
 			"path": ".gitignore",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "ab4f15ff73d0b2aef5aa625dde8ad667bbd42a77a6f1aff6ae29e584863d6865"
+			"sha256": "012f4604b643d07d22260eb65f8f2ca791a201af8ca1bee1275163d6d2bba923"
 		},
 		{
 			"path": ".nvmrc",
