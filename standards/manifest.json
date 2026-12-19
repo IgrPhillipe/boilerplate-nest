@@ -28,7 +28,7 @@
 		{
 			"path": "standards/migrations/0002-zod-validation.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "2ca79cc061077fb57e065883e3c173acbb93ecf66ba976df97a66e26e74e2952"
+			"sha256": "9299175b90dcd3d0e73944b0426ab4994588e7cfd7ff7d9bbc9446e0b27cd66d"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
