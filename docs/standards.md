@@ -43,7 +43,9 @@ A hook that fails is fixed, never skipped with `--no-verify`.
 
 - Functions are arrow functions assigned to constants: `const toCents = (value: number) => ...`. A `function` declaration fails the lint (`standards/prefer-const-arrow.grit`), except where a framework needs one (generated UI components, decorators, classes).
 - One main export per file, named like the file. Files named for their role may export several things: an `index.ts` barrel, `types.ts`, `constants.ts`, a schema file with its schemas and their types, a test fixture.
-- A function with two or more arguments takes one object parameter: `createUser({ name, email, isAdmin: true })`, not `createUser(name, email, true)`.
+- Prefer one object parameter once a function takes two or more arguments: `createUser({ name, email, isAdmin: true })`, not `createUser(name, email, true)`. The exceptions:
+  - a signature a framework or a well-known API fixes, or that the function mirrors: Nest handlers, guards, pipes, filters and strategies, Zod refinements, query callbacks, a hook shaped like `useState` (`useLocalStorage(key, initialValue)`), a key and its value as in `localStorage.setItem(key, value)`;
+  - a value followed by an options object: `toBRL(value, options)`.
 
 ## Environment variables
 

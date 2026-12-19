@@ -208,6 +208,7 @@ Always use aliases — never relative paths between distinct modules.
 - Read config through `ConfigService<Env, true>` (inject it, or use `registerAsync`/`forRootAsync` factories), never at module load
 - Never read `process.env` directly outside of `config.ts`
 - Use `@CurrentUser()` in controllers instead of `@Request()`
+- Prefer one object parameter once a function takes two or more arguments (`usersService.update({ actor, id, dto })`); handlers, guards, pipes, filters and strategies keep the signature Nest gives them (`docs/standards.md`, "Functions")
 
 ---
 
