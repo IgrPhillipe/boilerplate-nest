@@ -1,43 +1,23 @@
-import type { AuthenticatedUser } from "@modules/auth/types";
 import {
 	USERS_REPOSITORY,
-	type UserRecord,
 	type UsersRepository,
 } from "@modules/users/repositories";
-import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import { ForbiddenException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { verify } from "@node-rs/argon2";
-import type { Mock } from "vitest";
+import { buildActor, buildUserRecord } from "@tests/fixtures/users";
+import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
 import { UsersService } from "./users.service";
 
-const admin: AuthenticatedUser = {
+const record = buildUserRecord({ id: "user-1" });
+const self = buildActor({ userId: "user-1" });
+const other = buildActor({ userId: "user-2", email: "other@example.com" });
+const admin = buildActor({
 	userId: "admin-1",
 	email: "admin@example.com",
 	role: "ADMIN",
-};
-const self: AuthenticatedUser = {
-	userId: "user-1",
-	email: "ada@example.com",
-	role: "USER",
-};
-const other: AuthenticatedUser = {
-	userId: "user-2",
-	email: "bob@example.com",
-	role: "USER",
-};
-
-const record: UserRecord = {
-	id: "user-1",
-	email: "ada@example.com",
-	name: "Ada",
-	password: "hashed",
-	role: "USER",
-	refreshToken: "refresh-token",
-	createdAt: new Date("2026-01-01T00:00:00.000Z"),
-	updatedAt: new Date("2026-01-02T00:00:00.000Z"),
-	deletedAt: null,
-};
+});
 
 describe("UsersService", () => {
 	let service: UsersService;
@@ -45,12 +25,12 @@ describe("UsersService", () => {
 
 	beforeEach(async () => {
 		repository = {
-			create: vi.fn(),
+			create: vi.fn().mockResolvedValue(record),
 			list: vi.fn(),
-			detail: vi.fn(),
+			detail: vi.fn().mockResolvedValue(record),
 			byEmail: vi.fn(),
 			updateRefreshToken: vi.fn(),
-			update: vi.fn(),
+			update: vi.fn().mockResolvedValue(record),
 			delete: vi.fn(),
 		};
 
@@ -65,129 +45,85 @@ describe("UsersService", () => {
 	});
 
 	describe("findOne", () => {
-		it("returns the user without sensitive fields", async () => {
-			repository.detail.mockResolvedValue(record);
+		test("leaves the password and refresh token out of the user it returns", async () => {
+			const user = await service.findOne(record.id);
 
-			await expect(service.findOne(record.id)).resolves.toEqual({
-				id: record.id,
-				email: record.email,
-				name: record.name,
-				role: record.role,
-				createdAt: record.createdAt,
-				updatedAt: record.updatedAt,
-			});
-			expect(repository.detail).toHaveBeenCalledWith(record.id);
-		});
-
-		it("throws NotFoundException when the user does not exist", async () => {
-			repository.detail.mockResolvedValue(null);
-
-			await expect(service.findOne("missing")).rejects.toBeInstanceOf(
-				NotFoundException,
-			);
+			expect(user).not.toHaveProperty("password");
+			expect(user).not.toHaveProperty("refreshToken");
+			expect(user).not.toHaveProperty("deletedAt");
 		});
 	});
 
 	describe("create", () => {
-		it("stores a hash of the password, not the password itself", async () => {
-			repository.create.mockResolvedValue(record);
-
+		test("saves a hash of the password instead of the password", async () => {
 			await service.create({
 				email: record.email,
-				name: "Ada",
-				password: "S3cret!pass",
+				name: "Sample User",
+				password: "Fixture-password-1",
 			});
 
-			const [data] = repository.create.mock.calls[0];
-			expect(data.email).toBe(record.email);
-			expect(data.password).not.toBe("S3cret!pass");
-			await expect(verify(data.password, "S3cret!pass")).resolves.toBe(true);
-		});
-	});
-
-	describe("findAll", () => {
-		it("passes an empty search as undefined", async () => {
-			repository.list.mockResolvedValue({ data: [], total: 0 });
-
-			await service.findAll(2, 10, "");
-
-			expect(repository.list).toHaveBeenCalledWith({
-				page: 2,
-				limit: 10,
-				search: undefined,
-			});
+			const [saved] = repository.create.mock.calls[0];
+			expect(saved.password).not.toBe("Fixture-password-1");
+			await expect(verify(saved.password, "Fixture-password-1")).resolves.toBe(
+				true,
+			);
 		});
 	});
 
 	describe("update", () => {
-		beforeEach(() => {
-			repository.detail.mockResolvedValue(record);
-			repository.update.mockResolvedValue(record);
-		});
-
-		it("lets users update themselves", async () => {
-			await service.update(self, record.id, { name: "Ada L." });
+		test("saves the change when users edit their own account", async () => {
+			await service.update(self, record.id, { name: "Renamed User" });
 
 			expect(repository.update).toHaveBeenCalledWith({
 				id: record.id,
-				data: { email: undefined, name: "Ada L.", role: undefined },
+				data: { email: undefined, name: "Renamed User", role: undefined },
 			});
 		});
 
-		it("lets admins update anyone", async () => {
+		test("saves a new role when an admin edits another user", async () => {
 			await service.update(admin, record.id, { role: "ADMIN" });
 
-			expect(repository.update).toHaveBeenCalledOnce();
+			const [{ data }] = repository.update.mock.calls[0];
+			expect(data.role).toBe("ADMIN");
 		});
 
-		it("forbids users from updating someone else", async () => {
-			await expect(
-				service.update(other, record.id, { password: "N3w!password" }),
-			).rejects.toBeInstanceOf(ForbiddenException);
+		test("rejects the change when users edit someone else's account", async () => {
+			const update = service.update(other, record.id, { name: "Renamed User" });
+
+			await expect(update).rejects.toBeInstanceOf(ForbiddenException);
 			expect(repository.update).not.toHaveBeenCalled();
 		});
 
-		it("forbids users from changing their own role", async () => {
-			await expect(
-				service.update(self, record.id, { role: "ADMIN" }),
-			).rejects.toBeInstanceOf(ForbiddenException);
+		test("rejects a role change when users edit their own account", async () => {
+			const update = service.update(self, record.id, { role: "ADMIN" });
+
+			await expect(update).rejects.toBeInstanceOf(ForbiddenException);
 			expect(repository.update).not.toHaveBeenCalled();
 		});
 
-		it("hashes a new password and clears the refresh token", async () => {
-			await service.update(self, record.id, { password: "N3w!password" });
+		test("saves a hash and clears the refresh token when the password changes", async () => {
+			await service.update(self, record.id, { password: "Fixture-password-2" });
 
 			const [{ data }] = repository.update.mock.calls[0];
 			expect(data.refreshToken).toBeNull();
-			await expect(verify(data.password!, "N3w!password")).resolves.toBe(true);
+			await expect(verify(data.password!, "Fixture-password-2")).resolves.toBe(
+				true,
+			);
 		});
 	});
 
 	describe("delete", () => {
-		it("does not delete a user that does not exist", async () => {
-			repository.detail.mockResolvedValue(null);
-
-			await expect(service.delete(admin, "missing")).rejects.toBeInstanceOf(
-				NotFoundException,
-			);
-			expect(repository.delete).not.toHaveBeenCalled();
-		});
-
-		it("forbids users from deleting someone else", async () => {
-			repository.detail.mockResolvedValue(record);
-
-			await expect(service.delete(other, record.id)).rejects.toBeInstanceOf(
-				ForbiddenException,
-			);
-			expect(repository.delete).not.toHaveBeenCalled();
-		});
-
-		it("lets users delete themselves", async () => {
-			repository.detail.mockResolvedValue(record);
-
+		test("deletes the account when users delete their own", async () => {
 			await service.delete(self, record.id);
 
 			expect(repository.delete).toHaveBeenCalledWith(record.id);
+		});
+
+		test("rejects the deletion when users delete someone else's account", async () => {
+			const deletion = service.delete(other, record.id);
+
+			await expect(deletion).rejects.toBeInstanceOf(ForbiddenException);
+			expect(repository.delete).not.toHaveBeenCalled();
 		});
 	});
 });

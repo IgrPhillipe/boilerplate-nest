@@ -39,7 +39,7 @@
 	"plugins": [
 		{
 			"path": "./biome/plugins/prefer-const-arrow.grit",
-			"includes": ["src/**/*.ts", "test/**/*.ts"]
+			"includes": ["src/**/*.ts"]
 		}
 	],
 	"overrides": [

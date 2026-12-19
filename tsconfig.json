@@ -18,9 +18,10 @@
 			"@config": ["./src/config"],
 			"@common/*": ["./src/common/*"],
 			"@infra/*": ["./src/infra/*"],
-			"@modules/*": ["./src/modules/*"]
+			"@modules/*": ["./src/modules/*"],
+			"@tests/*": ["./src/tests/*"]
 		},
-		"types": ["vitest/globals"],
+		"types": ["node"],
 		"skipLibCheck": true,
 		"strict": true,
 		"forceConsistentCasingInFileNames": true,
