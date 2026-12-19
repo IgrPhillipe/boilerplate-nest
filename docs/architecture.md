@@ -128,7 +128,7 @@ common/
 └── index.ts
 ```
 
-Import via `@common/*`.
+Import via `@/common/*`.
 
 ---
 
