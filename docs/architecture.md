@@ -12,7 +12,7 @@ Overview of the architectural decisions for this boilerplate.
 ├─────────────────────────────────┤
 │        src/modules/             │  Domain modules: controller → service → repository interface
 ├─────────────────────────────────┤
-│        src/common/              │  Cross-cutting: decorators, filters, interceptors, middlewares
+│        src/common/              │  Cross-cutting: decorators, validation pipe, shared schemas
 ├─────────────────────────────────┤
 │        src/infra/               │  Infrastructure: Prisma client, repository implementations
 ├─────────────────────────────────┤
@@ -20,8 +20,13 @@ Overview of the architectural decisions for this boilerplate.
 └─────────────────────────────────┘
 ```
 
-**Dependency flow:** modules → infra → config  
-Upper layers import lower layers. Never the reverse.
+**Dependency rules:**
+
+- `config/` imports nothing from `src/`, and `common/` imports only `common/`
+- `modules/` import `common/`, `config/` and each other's exported pieces (`auth` uses `UsersService` and the user types)
+- `infra/` imports `config/`, and the repository interfaces and record types of `modules/` it implements: the adapter depends on the contract, never the reverse
+- A module imports `infra/` in one place only: its `*.module.ts`, which binds the repository token to the Prisma implementation. Services, controllers, schemas and mappers never import `infra/` or Prisma
+- `main.ts`, `app.module.ts`, `app.setup.ts` and `app.logger.ts` wire everything together
 
 Imports use path aliases — see `docs/conventions.md`.
 
@@ -51,18 +56,22 @@ modules/
     ├── <module>.module.ts
     ├── schemas/
     │   ├── index.ts
-    │   └── <action>-<entity>.schema.ts   # Zod schema + inferred type
-    ├── guards/             # module-specific guards (optional)
-    ├── strategies/         # Passport strategies (optional)
-    └── repositories/
+    │   └── <name>.schema.ts      # Zod schema + inferred type (create-user, user, login)
+    ├── mappers/                  # DTO ↔ repository data ↔ domain (modules that own data)
+    ├── guards/                   # module-specific guards (optional)
+    ├── strategies/               # Passport strategies (optional)
+    ├── types/                    # types other modules use (optional, e.g. auth's AuthenticatedUser)
+    └── repositories/             # modules that own data
         ├── index.ts
-        ├── <entity>.repository.interface.ts   # abstract contract
-        ├── <entity>.repository.token.ts       # DI injection token
+        ├── <module>.repository.interface.ts   # abstract contract
+        ├── <module>.repository.token.ts       # DI injection token
         └── types/
             ├── index.ts
             ├── <entity>.record.ts             # raw DB shape
             └── <entity>.types.ts              # domain types
 ```
+
+`users` has the whole scaffold. `auth` owns no table, so it has no `repositories/` or `mappers/`: it reads users through `UsersService`.
 
 Rules:
 
@@ -84,13 +93,17 @@ infra/
     ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/OnModuleDestroy)
     ├── prisma-exception.filter.ts  # global filter: P2002/P2003 → 409, P2025 → 404
     ├── schema.prisma            # Prisma schema
+    ├── seed.ts                  # pnpm db:seed: creates the admin user
     ├── migrations/              # Prisma migration files
+    ├── generated/               # Prisma client (pnpm db:generate, gitignored)
     └── repositories/
         ├── index.ts
-        └── <entity>.prisma.repository.ts   # implements module interface
+        └── <module>.prisma.repository.ts   # implements module interface
 ```
 
 `PrismaModule` is global — import it once in `AppModule`, inject `PrismaService` anywhere. It also registers `PrismaExceptionFilter`, so constraint errors answer 409/404 instead of 500.
+
+Tables and columns keep the Prisma model and field names (`User`, `createdAt`), with no `@@map` or `@map`, so raw SQL quotes them: `"User"`, `"deletedAt"`.
 
 Users are soft-deleted (`deletedAt`). Email uniqueness is a partial unique index (`WHERE "deletedAt" IS NULL`, Prisma's `partialIndexes` preview), so a deleted user's email can be registered again.
 
@@ -106,11 +119,12 @@ common/
 │   ├── current-user.decorator.ts   # @CurrentUser() — the authenticated user (or one field)
 │   ├── public.decorator.ts         # @Public() — skips JWT guard
 │   └── roles.decorator.ts          # @Roles(...) — checked by RolesGuard
-├── filters/                        # exception filters
-├── interceptors/                   # response interceptors
-├── middlewares/                    # NestJS middlewares
-├── pipes/                          # SchemaValidationPipe, the 400 format, findUnvalidatedParams
-├── schemas/                        # shared Zod schemas (dateTimeSchema)
+├── filters/                        # exception filters (empty for now)
+├── interceptors/                   # response interceptors (empty for now)
+├── middlewares/                    # NestJS middlewares (empty for now)
+├── pipes/                          # SchemaValidationPipe, the 400 format, findUnvalidatedParams, findUnserializedHandlers
+├── schemas/                        # shared Zod schemas (dateTimeSchema, textSchema)
+├── utils/                          # shared pure helpers (empty for now)
 └── index.ts
 ```
 
@@ -161,6 +175,7 @@ src/
     setup.ts             # fixed clock for every test
     e2e/<module>.e2e.ts  # contract tests (Vitest + Supertest) against the Docker Postgres
     e2e/app.ts           # createTestApp, reset, login, signIn
+    e2e/global-setup.ts  # creates and migrates the test database
     fixtures/            # data builders, NOW, a valid env
 ```
 

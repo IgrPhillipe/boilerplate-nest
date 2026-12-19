@@ -1,7 +1,11 @@
 FROM node:26-alpine AS base
 WORKDIR /app
-RUN corepack enable
+# Node 25+ no longer ships corepack; it reads the pnpm version from `packageManager`.
+RUN npm install --global corepack@0.37.0 && corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Fetches the pnpm of `packageManager`, and its native binary, once for every
+# stage built on this one.
+RUN corepack install && pnpm --version
 
 FROM base AS builder
 RUN pnpm install --frozen-lockfile

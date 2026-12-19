@@ -20,20 +20,26 @@ src/
 │       ├── schema.prisma
 │       ├── seed.ts
 │       ├── migrations/
+│       ├── generated/          # Prisma client (pnpm db:generate, gitignored)
 │       └── repositories/       # Prisma implementations of module repository interfaces
 ├── common/
 │   ├── decorators/             # @CurrentUser, @Public, @Roles
-│   ├── filters/                # exception filters
-│   ├── interceptors/           # response interceptors
-│   ├── middlewares/            # NestJS middlewares
-│   ├── pipes/                  # SchemaValidationPipe, the 400 format, findUnvalidatedParams
-│   ├── schemas/                # shared Zod schemas (dateTimeSchema)
-│   └── utils/                  # shared pure utilities
+│   ├── filters/                # exception filters (empty for now)
+│   ├── interceptors/           # response interceptors (empty for now)
+│   ├── middlewares/            # NestJS middlewares (empty for now)
+│   ├── pipes/                  # SchemaValidationPipe, the 400 format, findUnvalidatedParams, findUnserializedHandlers
+│   ├── schemas/                # shared Zod schemas (dateTimeSchema, textSchema)
+│   └── utils/                  # shared pure utilities (empty for now)
 ├── config/
-│   └── config.ts               # Zod schema, validateEnv, Env type
+│   ├── config.ts               # Zod schema, validateEnv, validateSeedEnv, Env type
+│   └── index.ts
+├── app.module.ts               # root module: config, logger, Prisma, users, auth
+├── app.controller.ts           # GET /health
+├── app.service.ts
 ├── app.logger.ts               # pino options: log levels, credential headers redacted
+├── health.schema.ts            # the health response schema
 ├── app.setup.ts                # CORS, validation pipe, serializer, Swagger (shared with e2e)
-└── main.ts
+├── main.ts
 └── tests/
     ├── setup.ts                # fixed clock for every test
     ├── e2e/                    # contract tests <module>.e2e.ts and the test app helpers
@@ -46,22 +52,25 @@ Project docs live in `docs/` at the repository root.
 
 ## Naming
 
-| Context                 | Pattern                                           | Example                                              |
-| ----------------------- | ------------------------------------------------- | ---------------------------------------------------- |
-| DB table                | plural + `snake_case`                             | `users`                                              |
-| DB column               | `snake_case`                                      | `created_at`                                         |
-| Prisma model            | PascalCase singular                               | `User`                                               |
-| Entity type / class     | PascalCase singular                               | `User`, `UsersService`                               |
-| Variables / properties  | camelCase                                         | `accessToken`, `userId`                              |
-| Zod schemas             | camelCase + `Schema` suffix                       | `createUserSchema`, `userIdParamSchema`              |
-| Schema types (DTOs)     | PascalCase + `Dto` suffix, inferred from a schema | `CreateUserDto`, `UserIdParamDto`                    |
-| Repository interface    | PascalCase + `Repository` (no `Interface` suffix) | `UsersRepository`                                    |
-| Files                   | kebab-case + `.` + type                           | `create-user.schema.ts`, `users.service.ts`          |
-| Constants               | UPPER_SNAKE_CASE                                  | `USERS_REPOSITORY`                                   |
-| Injection tokens        | UPPER_SNAKE_CASE constant (`Symbol`)              | `USERS_REPOSITORY`                                   |
-| Prisma repository files | kebab-case + `.prisma.repository.ts`              | `users.prisma.repository.ts`                         |
-| HTTP collection route   | plural                                            | `/users`                                             |
-| Module folder           | singular preferred                                | `modules/user/` (legacy exception: `modules/users/`) |
+| Context                 | Pattern                                                           | Example                                              |
+| ----------------------- | ----------------------------------------------------------------- | ---------------------------------------------------- |
+| DB table                | the Prisma model name, no `@@map`                                 | `"User"`                                             |
+| DB column               | the Prisma field name, no `@map`                                  | `"createdAt"`                                        |
+| Prisma model            | PascalCase singular                                               | `User`                                               |
+| Prisma field            | camelCase                                                         | `createdAt`, `deletedAt`                             |
+| Entity type             | PascalCase singular                                               | `User`, `UserRecord`                                 |
+| Class                   | PascalCase                                                        | `UsersService`, `UsersPrismaRepository`              |
+| Variables / properties  | camelCase                                                         | `accessToken`, `userId`                              |
+| Zod schemas             | camelCase + `Schema` suffix                                       | `createUserSchema`, `userIdParamSchema`              |
+| Schema types (DTOs)     | PascalCase + `Dto` suffix, inferred from a schema                 | `CreateUserDto`, `UserIdParamDto`                    |
+| Repository interface    | PascalCase + `Repository` (no `Interface` suffix)                 | `UsersRepository`                                    |
+| Files                   | kebab-case + `.` + type                                           | `create-user.schema.ts`, `users.service.ts`          |
+| Repository files        | module name + `.repository.interface.ts` / `.repository.token.ts` | `users.repository.interface.ts`                      |
+| Constants               | UPPER_SNAKE_CASE                                                  | `USERS_REPOSITORY`                                   |
+| Injection tokens        | UPPER_SNAKE_CASE constant (`Symbol`)                              | `USERS_REPOSITORY`                                   |
+| Prisma repository files | kebab-case + `.prisma.repository.ts`                              | `users.prisma.repository.ts`                         |
+| HTTP collection route   | plural                                                            | `/users`                                             |
+| Module folder           | singular preferred                                                | `modules/user/` (legacy exception: `modules/users/`) |
 
 ---
 
@@ -102,7 +111,13 @@ export const UserMapper = {
 	toDomain(record: UserRecord): User {
 		/* ... */
 	},
-	toCreateData(dto: CreateUserDto, passwordHash: string): CreateUserData {
+	toCreateData({
+		dto,
+		passwordHash,
+	}: {
+		dto: CreateUserDto;
+		passwordHash: string;
+	}): CreateUserData {
 		/* ... */
 	},
 	toUpdateData(dto: UpdateUserDto): UpdateUserData["data"] {
@@ -131,16 +146,17 @@ export interface UsersRepository {
 	create(data: CreateUserData): Promise<UserRecord>;
 	list(params: ListUsersParams): Promise<{ data: User[]; total: number }>;
 	detail(id: string): Promise<UserRecord | null>;
-	update(data: UpdateUserData): Promise<UserRecord>;
 	byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
+	update(data: UpdateUserData): Promise<UserRecord>;
+	updateRefreshToken(data: UpdateRefreshTokenData): Promise<UserRecord>;
 	delete(id: string): Promise<void>;
 }
 ```
 
 Rules:
 
-- Verbs: `create` | `list` | `detail` | `update` | `byX` (natural unique lookup) | `delete`
-- Mutations / `detail` / `byX` return `*Record`
+- Verbs: `create` | `list` | `detail` | `byX` (natural unique lookup) | `update` | `updateX` (one field the service sets on its own, such as the refresh token) | `delete`
+- `create`, `update`, `updateX`, `detail` and `byX` return `*Record`; `delete` returns nothing
 - `list` returns the public domain type (no secrets / no `deletedAt`)
 - Soft-delete: adapters filter `deletedAt: null` on `list`, `detail`, and `byX`
 - Adapters contain no business logic
@@ -151,16 +167,17 @@ Rules:
 
 ## Module Scaffold
 
-Every module **must** follow this structure:
+A module that owns data **must** follow this structure. A module without its own table (`auth`) keeps only the folders it uses: `auth` has `schemas/`, `guards/`, `strategies/` and `types/`, and reads users through `UsersService`.
 
 ```
 modules/<module>/
+├── index.ts                     # optional — barrel of what other modules import (users: schemas, module)
 ├── <module>.controller.ts       # @Controller("<plural>") e.g. users
 ├── <module>.service.ts
 ├── <module>.module.ts
 ├── schemas/
 │   ├── index.ts                         # re-exports all schemas and their types
-│   └── <action>-<entity>.schema.ts     # e.g. create-user.schema.ts
+│   └── <name>.schema.ts                # e.g. create-user.schema.ts, user.schema.ts
 ├── mappers/
 │   ├── index.ts
 │   └── <entity>.mapper.ts              # DTO ↔ *Data ↔ domain
@@ -168,10 +185,12 @@ modules/<module>/
 │   └── <name>.guard.ts
 ├── strategies/                          # optional — Passport strategies
 │   └── <name>.strategy.ts
+├── types/                               # optional — types other modules import
+│   └── index.ts
 └── repositories/
     ├── index.ts
-    ├── <entity>.repository.interface.ts
-    ├── <entity>.repository.token.ts
+    ├── <module>.repository.interface.ts
+    ├── <module>.repository.token.ts
     └── types/
         ├── index.ts
         ├── <entity>.record.ts
@@ -203,11 +222,11 @@ Always use aliases — never relative paths between distinct modules.
 - Services must not import Prisma directly — interact via repository interface
 - Repositories (infra) must not contain business logic
 - Every `@Body`, `@Query` and `@Param` passes its Zod schema to the decorator (see Schemas / Validation)
-- Types inferred from Zod schemas where applicable: `z.infer<typeof schema>`
-- Injection tokens are `Symbol` constants defined in `<entity>.repository.token.ts`
+- Types inferred from Zod schemas: `z.infer<typeof schema>` for a request, `z.input<typeof schema>` for a response
+- Injection tokens are `Symbol` constants defined in `<module>.repository.token.ts`
 - `@Public()` must be explicit — all routes are JWT-protected by default
 - Read config through `ConfigService<Env, true>` (inject it, or use `registerAsync`/`forRootAsync` factories), never at module load
-- Never read `process.env` directly outside of `config.ts`
+- Never read `process.env` directly outside of `config.ts`; scripts outside the app (`seed.ts`, `prisma.config.ts`) only hand it to a `config.ts` validator
 - Use `@CurrentUser()` in controllers instead of `@Request()`
 - Prefer one object parameter once a function takes two or more arguments (`usersService.update({ actor, id, dto })`); handlers, guards, pipes, filters and strategies keep the signature Nest gives them (`docs/standards.md`, "Functions")
 
@@ -218,15 +237,20 @@ Always use aliases — never relative paths between distinct modules.
 Request and response shapes are Zod schemas, one per file in the module's `schemas/` folder, each with its type inferred next to it. The same schema validates the input, documents it in Swagger and, for a response, decides which fields leave.
 
 ```typescript
-// modules/users/schemas/create-user.schema.ts
+// modules/users/schemas/create-user.schema.ts (emailSchema is defined above it)
+import { textSchema } from "@common/schemas";
 import { Role } from "@modules/users/repositories";
 import { z } from "zod";
 
 export const createUserSchema = z
 	.strictObject({
-		email: z.email().meta({ description: "User email" }),
+		email: emailSchema.meta({ description: "User email" }),
+		name: textSchema.min(1).nullish().meta({ description: "User name" }),
 		password: z.string().min(8).meta({ description: "User password" }),
-		role: z.enum(Role).optional(),
+		role: z.enum(Role).optional().meta({
+			description: "User role. Only admins can set it.",
+			default: Role.USER,
+		}),
 	})
 	.meta({ id: "CreateUserDto" });
 
@@ -235,10 +259,11 @@ export type CreateUserDto = z.infer<typeof createUserSchema>;
 
 ```typescript
 @Post()
+@Roles(Role.ADMIN)
 @SerializeOptions({ schema: userSchema })
 @ApiCreatedResponse({ standardSchema: userSchema })
-create(@Body({ schema: createUserSchema }) dto: CreateUserDto): Promise<UserDto> {
-	return this.usersService.create(dto);
+async create(@Body({ schema: createUserSchema }) dto: CreateUserDto): Promise<UserDto> {
+	return await this.usersService.create(dto);
 }
 ```
 
@@ -256,7 +281,7 @@ Rules:
 - Request types are `z.infer<typeof schema>` (what the pipe hands the handler); response types are `z.input<typeof schema>` (what the handler returns, before the serializer).
 - `.meta({ id: "CreateUserDto" })` names the Swagger component of a request or response object, and `.meta({ description })` documents a field. Swagger reads the schemas: no `@ApiProperty`.
 - Always export schemas and their types via the folder's `index.ts` barrel.
-- Use `@ApiTags`, `@ApiOperation`, `@ApiOkResponse({ standardSchema })`, `@ApiBadRequestResponse` on every controller method.
+- Every controller has `@ApiTags`. Every method has `@ApiOperation`, its success response with the response schema (`@ApiOkResponse({ standardSchema })`, `@ApiCreatedResponse`, or `@ApiResponse({ status, standardSchema })` when it answers 200 to a `POST`; a 204 takes `@ApiNoContentResponse` or `@ApiResponse({ status: 204 })`), `@ApiBadRequestResponse` on every route with a body or a query (today `POST /auth/login`, `GET /users`, `POST /users`, `PUT /users/:id`, plus `POST /auth/refresh`; `POST /auth/logout`, `GET /users/:id` and `DELETE /users/:id` have none, since a path param can't be invalid over HTTP), and the error responses it can answer (401, 403, 404, 409, 429).
 
 ---
 
@@ -298,16 +323,22 @@ this.config.get("PORT", { infer: true }); // number
 this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 ```
 
-| Key                      | Env var                  | Usage                                                   |
-| ------------------------ | ------------------------ | ------------------------------------------------------- |
-| `PORT`                   | `PORT`                   | HTTP server port                                        |
-| `DATABASE_URL`           | `DB_*`                   | Prisma connection string                                |
-| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`      | Access token secret (32+ chars, no placeholder in prod) |
-| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`     | Refresh token secret (32+ chars, differs from access)   |
-| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`  | Access token TTL                                        |
-| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN` | Refresh token TTL                                       |
-| `CORS_ORIGINS`           | `CORS_ORIGINS`           | Allowed origins, comma-separated                        |
-| `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`       | Login attempts per IP per `LOGIN_RATE_TTL_MS`           |
+| Key                      | Env var                                                                             | Usage                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `PORT`                   | `PORT`                                                                              | HTTP server port                                                        |
+| `NODE_ENV`               | `NODE_ENV`                                                                          | `development`, `production` or `test`: log level, Swagger, CORS default |
+| `DB_*`                   | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`                           | Database connection, also used by the Docker Compose Postgres           |
+| `DATABASE_URL`           | built from `DB_*`                                                                   | Prisma connection string                                                |
+| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                 |
+| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                   |
+| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL                                                        |
+| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL                                                       |
+| `CORS_ORIGINS`           | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                   |
+| `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`                                                                  | Login attempts per IP per window (default 5)                            |
+| `LOGIN_RATE_TTL_MS`      | `LOGIN_RATE_TTL_MS`                                                                 | Login rate-limit window in milliseconds (default 60000)                 |
+| `API_*`                  | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata                                                        |
+
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` are read only by the seed script, through `validateSeedEnv`; they aren't part of `Env`.
 
 ---
 
@@ -320,4 +351,4 @@ this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 - **Swagger:** configured in `app.setup.ts` at `/docs`, off in production; annotate all controllers, and give each schema object a `.meta({ id })`
 - **Prisma:** `PrismaModule` is global — never import it more than once
 - **CORS:** configured in `app.setup.ts` from `CORS_ORIGINS`; when it is empty, dev allows localhost:3000 (Next.js) and :5173 (Vite) and production allows none
-- **Biome + ESLint:** Biome for formatting/fast checks; ESLint for NestJS/TypeScript-specific rules
+- **Biome + ESLint:** Biome for formatting, import order and fast checks; ESLint for the type-checked TypeScript rules and the test rules

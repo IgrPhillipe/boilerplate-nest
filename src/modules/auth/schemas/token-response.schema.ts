@@ -7,4 +7,4 @@ export const tokenResponseSchema = z
 	})
 	.meta({ id: "TokenResponseDto" });
 
-export type TokenResponseDto = z.infer<typeof tokenResponseSchema>;
+export type TokenResponseDto = z.input<typeof tokenResponseSchema>;

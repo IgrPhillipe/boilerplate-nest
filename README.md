@@ -25,7 +25,7 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 ### Prerequisites
 
 - Node.js 26 (see `.nvmrc`; the Docker image uses `node:26-alpine`)
-- pnpm 12 (pinned in `package.json`; `corepack enable` picks it up)
+- pnpm 12 (pinned in `package.json`; Node 26 no longer ships corepack, so `npm install --global corepack@latest && corepack enable` picks it up)
 - Docker, for the local PostgreSQL database
 
 ### Installation
@@ -48,7 +48,7 @@ pnpm install
 cp .env.example .env
 ```
 
-`.env` holds the port, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the login rate limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
+`.env` holds the port and `NODE_ENV`, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the login rate limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
 
 The JWT secrets must be at least 32 characters and different from each other. The `.env.example` placeholders work in development, but the app refuses to start with them when `NODE_ENV=production`.
 
@@ -65,14 +65,15 @@ pnpm dev
 The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. `pnpm db:seed` creates the `ADMIN` user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Other scripts:
 
 - `pnpm build` / `pnpm start:prod`: build and run the compiled app
-- `pnpm db:up` / `pnpm db:down`: start or stop the Docker Postgres
-- `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
+- `pnpm db:up`: start the Docker Postgres
+- `pnpm docker:up`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
+- `pnpm db:down`: stop the Docker containers, the database and the API
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
 - `pnpm test`: run the rule tests (`src/**/*.spec.ts`)
 - `pnpm test:e2e`: run the contract tests (`src/tests/e2e/*.e2e.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run
-- `pnpm test:coverage`: run both, with 90% line and branch thresholds on the auth module and the permission rules
+- `pnpm test:coverage`: run both, with 90% line and branch thresholds per file on the auth module, the permission rules and the request validation pipe
 - `pnpm lint`: run Biome and ESLint
-- `pnpm check`: lint, type-check and test without changing files (runs on `git push` through Husky)
+- `pnpm check`: check the shared files (`pnpm standards`), lint, type-check and test without changing files (runs on `git push` through Husky)
 - `pnpm validate`: format, fix lint issues and type-check
 
 ## Project Structure
@@ -85,7 +86,8 @@ src/
   common/          Decorators (@Public, @CurrentUser, @Roles), the validation pipe, shared schemas
   config/          Zod-validated environment variables
   tests/           Contract tests (e2e/), fixtures and the test setup
-docs/              Architecture, coding conventions and the test standard
+docs/              Architecture, coding conventions, the shared standard and the test standard
+standards/         Configs and docs shared with boilerplate-next and boilerplate-vite, and their check
 .agents/skills/    AI-agent skills (linked from .claude/skills/)
 ```
 

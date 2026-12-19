@@ -3,7 +3,8 @@ allowBuilds:
   '@prisma/engines': true
   prisma: true
   protobufjs: true
-  '@scarf/scarf': true
+  # Install analytics of swagger-ui-dist; nothing needs it to run.
+  '@scarf/scarf': false
   esbuild: true
 permissions:
   dotenv:
