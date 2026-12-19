@@ -91,6 +91,10 @@ docs/              Architecture, coding conventions and the test standard
 
 See [docs/architecture.md](docs/architecture.md) for layers, auth and the repository pattern, [docs/conventions.md](docs/conventions.md) for naming and the module scaffold, and [docs/testing.md](docs/testing.md) and [docs/testing-stack.md](docs/testing-stack.md) for how to write tests.
 
+## Maintaining this template
+
+This template is one of three boilerplates (`boilerplate-nest`, `boilerplate-next` and `boilerplate-vite`) that share one standard. The shared files live in `standards/` and are listed, with their hashes, in `standards/manifest.json`. `pnpm standards` checks that none of them drifted, and `pnpm check` runs it first. A change to a shared file goes to the three boilerplates together, with a migration in `standards/migrations/` (see [standards/README.md](standards/README.md) and [docs/standards.md](docs/standards.md)).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
