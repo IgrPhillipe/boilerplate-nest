@@ -8,12 +8,17 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "08dbd5be138186ea4e7d57f55a23c5c2647a1ff13bb429c18d543b06b9104964"
+			"sha256": "9d983af34156de01963f41c5933f1cdf22b3a5c7a3152ecfd1149bf5f454498c"
 		},
 		{
 			"path": "standards/check-standards.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "8dd7fddbad6ffb15af1cf30e8db5378d41267c7a63849ee050b8c3d18a3aab33"
+			"sha256": "283148cbe2934c9bffe950baac2d35225679ea9267d2169aca6870a2fdf5735a"
+		},
+		{
+			"path": "standards/migrations/README.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "60ace8c9fdcdef9f088b0f2ee6900301c80d5293c6eb6bca72d9f5b6babd32ac"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
@@ -54,12 +59,12 @@
 			"path": "AGENTS.md",
 			"stacks": ["nest", "next", "vite"],
 			"block": true,
-			"sha256": "2a580d26b8ca8978b60bdacc0fed7eb8b86def2cb67516e92f67f40a92b8798c"
+			"sha256": "add6ef64ee661ee02b9fe0efcae81e1753c4ab1676e4c5eb8a74b93241286145"
 		},
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "10655f29dffa32102eee7428245ff195089959aed56be17cd3504d4f36270709"
+			"sha256": "309a6b5283453f5ed33b2ef3ead5e8f9644aae0e5fbdb542d6f9dbe3a53fdc56"
 		},
 		{
 			"path": "docs/testing.md",

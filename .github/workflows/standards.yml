@@ -46,10 +46,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - run: node standards/check-standards.mjs
+      # A pull request that changes a shared file adds a migration.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node standards/check-standards.mjs --require-migration "$BASE"
       # On a pull request this only warns: the sibling pull requests may come a
       # moment later. On main and every week it fails, after giving the sibling
       # merges ten minutes to land.

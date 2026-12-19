@@ -101,6 +101,8 @@
 		"vitest": "^5.1.2"
 	},
 	"standards": {
-		"stack": "nest"
+		"stack": "nest",
+		"migration": "0000",
+		"base": null
 	}
 }

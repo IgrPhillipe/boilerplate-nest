@@ -20,7 +20,7 @@ Everything in the repository is in English: code, comments, docs, commit message
 
 - The title follows the commit rules; the description follows `.github/pull_request_template.md`.
 - `pnpm check` runs before every push (`.husky/pre-push`) and in CI.
-- A change to a shared file goes to the three boilerplates in pull requests with the same branch name, merged together.
+- A change to a shared file goes to the three boilerplates in pull requests with the same branch name, merged together, and adds a migration in `standards/migrations/` saying how a project takes it.
 
 ## Code
 

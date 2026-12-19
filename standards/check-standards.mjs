@@ -5,15 +5,19 @@
 //   node standards/check-standards.mjs             every shared file matches the manifest
 //   node standards/check-standards.mjs --update    rewrite this stack's hashes in the manifest
 //   node standards/check-standards.mjs --siblings  the other boilerplates have the same manifest
+//   node standards/check-standards.mjs --require-migration <base>
+//                                                  a change to a shared file since <base> adds a migration
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST_PATH = join(ROOT, "standards", "manifest.json");
+const MIGRATIONS = "standards/migrations";
+const MIGRATION_NAME = /^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 
 /** The manifest, after checking each entry names known stacks once. */
 const readManifest = () => {
@@ -57,15 +61,89 @@ const format = (value, depth = 0) => {
 const serialize = (manifest) => `${format(manifest)}\n`;
 
 /** The stack this repository is, from `standards.stack` in package.json. */
-const readStack = (manifest) => {
+/** The `standards` field of package.json: stack, migration and base. */
+const readStandards = (manifest) => {
 	const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-	const stack = pkg.standards?.stack;
-	if (!Object.hasOwn(manifest.repositories, stack)) {
+	const standards = pkg.standards ?? {};
+	if (!Object.hasOwn(manifest.repositories, standards.stack)) {
 		throw new Error(
-			`package.json "standards.stack" must be one of ${Object.keys(manifest.repositories).join(", ")}; got ${JSON.stringify(stack)}.`,
+			`package.json "standards.stack" must be one of ${Object.keys(manifest.repositories).join(", ")}; got ${JSON.stringify(standards.stack)}.`,
 		);
 	}
-	return stack;
+	return standards;
+};
+
+const readStack = (manifest) => readStandards(manifest).stack;
+
+/** The fields between the `---` lines at the top of a migration. */
+const frontmatter = (text) => {
+	const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
+	if (match === null) return null;
+	return Object.fromEntries(
+		match[1].split("\n").map((line) => {
+			const at = line.indexOf(":");
+			return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+		}),
+	);
+};
+
+/**
+ * Problems with standards/migrations: names numbered 0001 up without gaps,
+ * a valid frontmatter, every file in the manifest, and a `standards.migration`
+ * that names one of them ("0000" before the first).
+ */
+const migrationProblems = (manifest, standards) => {
+	const stacks = Object.keys(manifest.repositories);
+	const listed = new Set(manifest.files.map((file) => file.path));
+	const names = readdirSync(join(ROOT, MIGRATIONS)).sort();
+	const problems = [];
+	const ids = [];
+	for (const name of names) {
+		const path = `${MIGRATIONS}/${name}`;
+		if (!listed.has(path)) problems.push(`not in the manifest: ${path}`);
+		if (name === "README.md") continue;
+		const match = MIGRATION_NAME.exec(name);
+		if (match === null) {
+			problems.push(`not named NNNN-some-title.md: ${path}`);
+			continue;
+		}
+		ids.push(match[1]);
+		const fields = frontmatter(
+			readFileSync(join(ROOT, path), "utf8").replaceAll("\r\n", "\n"),
+		);
+		const listedStacks = /^\[(.*)\]$/.exec(fields?.stacks ?? "")?.[1];
+		const migrationStacks = (listedStacks ?? "")
+			.split(",")
+			.map((stack) => stack.trim())
+			.filter(Boolean);
+		const valid =
+			fields !== null &&
+			fields.title?.length > 0 &&
+			["true", "false"].includes(fields.breaking) &&
+			migrationStacks.length > 0 &&
+			migrationStacks.every((stack) => stacks.includes(stack));
+		if (!valid) {
+			problems.push(
+				`${path}: the frontmatter needs title, stacks: [${stacks.join(", ")}] and breaking: true or false`,
+			);
+		}
+	}
+	ids.forEach((id, index) => {
+		const expected = String(index + 1).padStart(4, "0");
+		if (id !== expected) problems.push(`migration ${id} should be ${expected}`);
+	});
+	const migration = standards.migration;
+	if (migration !== "0000" && !ids.includes(migration)) {
+		problems.push(
+			`package.json "standards.migration" must be "0000" or a migration number; got ${JSON.stringify(migration)}`,
+		);
+	}
+	if (standards.base !== null && typeof standards.base !== "string") {
+		problems.push(
+			'package.json "standards.base" must be null or the boilerplate commit the project last synced from',
+		);
+	}
+	return problems;
 };
 
 const BLOCK_START = "<!-- standards:start";
@@ -98,7 +176,8 @@ const hashEntry = ({ path, block }) => {
 
 const check = () => {
 	const manifest = readManifest();
-	const stack = readStack(manifest);
+	const standards = readStandards(manifest);
+	const stack = standards.stack;
 	const problems = manifest.files
 		.filter((file) => file.stacks.includes(stack))
 		.flatMap((file) => {
@@ -106,7 +185,8 @@ const check = () => {
 			if (actual === null) return [`missing: ${file.path}`];
 			if (actual !== file.sha256) return [`changed: ${file.path}`];
 			return [];
-		});
+		})
+		.concat(migrationProblems(manifest, standards));
 
 	if (problems.length > 0) {
 		console.error(
@@ -234,11 +314,71 @@ const siblings = async () => {
 	);
 };
 
-const [mode] = process.argv.slice(2);
+const git = (...args) =>
+	execFileSync("git", args, {
+		cwd: ROOT,
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "ignore"],
+	}).trim();
+
+/**
+ * Fails when a shared file changed since `base` (a commit) and no migration
+ * was added, so every change to the standard says how a project takes it.
+ */
+const requireMigration = (base) => {
+	let before;
+	try {
+		before = JSON.parse(git("show", `${base}:standards/manifest.json`));
+	} catch {
+		console.log("standards: no manifest at the base, so no migration is due.");
+		return;
+	}
+	const isMigration = (path) => path.startsWith(`${MIGRATIONS}/`);
+	const hashes = (manifest) =>
+		new Map(
+			manifest.files
+				.filter((file) => !isMigration(file.path))
+				.map((file) => [file.path, file.sha256]),
+		);
+	const old = hashes(before);
+	const now = hashes(readManifest());
+	const changed = [...new Set([...old.keys(), ...now.keys()])].filter(
+		(path) => old.get(path) !== now.get(path),
+	);
+	// The manifest lists every migration, so a new one is a new entry in it.
+	const migrations = (manifest) =>
+		manifest.files
+			.map((file) => file.path)
+			.filter((path) => MIGRATION_NAME.test(path.split("/").at(-1)));
+	const known = new Set(migrations(before));
+	const added = migrations(readManifest()).filter((path) => !known.has(path));
+
+	if (changed.length > 0 && added.length === 0) {
+		console.error(
+			[
+				"These shared files changed without a migration:",
+				...changed.map((path) => `  ${path}`),
+				"",
+				`Add ${MIGRATIONS}/NNNN-<title>.md saying what changed, why, and how a project takes it (${MIGRATIONS}/README.md).`,
+			].join("\n"),
+		);
+		process.exit(1);
+	}
+	console.log(
+		changed.length === 0
+			? "standards: no shared file changed."
+			: `standards: ${changed.length} shared files changed, with ${added.join(", ")}.`,
+	);
+};
+
+const [mode, argument] = process.argv.slice(2);
 if (mode === "--update") update();
 else if (mode === "--siblings") await siblings();
+else if (mode === "--require-migration" && argument) requireMigration(argument);
 else if (mode === undefined) check();
 else {
-	console.error(`Unknown option ${mode}. Use --update or --siblings.`);
+	console.error(
+		`Unknown option ${mode}. Use --update, --siblings or --require-migration <base>.`,
+	);
 	process.exit(2);
 }
