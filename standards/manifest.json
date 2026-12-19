@@ -58,7 +58,7 @@
 		{
 			"path": "standards/biome.base.json",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "472155736996320ea68ae4a6dfc071e5c1a5f90083a3bd28849a1ef19b1d8fa1"
+			"sha256": "189ce853603209f6f014f31223fe3b30dc27b2b9578a24267d3977aca8a18724"
 		},
 		{
 			"path": "standards/prefer-const-arrow.grit",
