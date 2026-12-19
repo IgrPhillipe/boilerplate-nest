@@ -1,0 +1,86 @@
+import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "vitest";
+
+import { AppService } from "../../app.service";
+import {
+	createLimitedTestApp,
+	createTestApp,
+	reset,
+	type TestApp,
+} from "./app";
+
+const EMAIL = "user@example.com";
+
+describe("App helpers", () => {
+	describe("createTestApp", () => {
+		let t: TestApp;
+
+		beforeAll(async () => {
+			t = await createTestApp({
+				override: [
+					{
+						provide: AppService,
+						useValue: { getHealth: () => ({ status: "replaced" }) },
+					},
+				],
+			});
+		});
+		afterAll(() => t.close());
+
+		test("answers with the replacement when a provider is overridden", async () => {
+			const response = await t.api().get("/health");
+
+			expect(response.body).toEqual({ status: "replaced" });
+		});
+	});
+
+	describe("reset", () => {
+		let t: TestApp;
+
+		beforeAll(async () => {
+			t = await createLimitedTestApp(1);
+		});
+		// Not `reset`, which is what these tests check.
+		beforeEach(() => t.prisma.user.deleteMany());
+		afterAll(() => t.close());
+
+		test("removes every row when it runs", async () => {
+			await createUser(t.prisma, { email: EMAIL });
+
+			await reset(t);
+
+			expect(await t.prisma.user.count()).toBe(0);
+		});
+
+		test("keeps the migration history when it runs", async () => {
+			await reset(t);
+
+			const migrations = await t.prisma.$queryRaw<{ count: bigint }[]>`
+				SELECT count(*) FROM _prisma_migrations`;
+			expect(Number(migrations[0].count)).toBeGreaterThan(0);
+		});
+
+		test("clears the login rate-limit counters when it runs", async () => {
+			await createUser(t.prisma, { email: EMAIL });
+			const attempt = () =>
+				t
+					.api()
+					.post("/auth/login")
+					.send({ email: EMAIL, password: TEST_PASSWORD });
+			await attempt();
+			await reset(t);
+			await createUser(t.prisma, { email: EMAIL });
+
+			const response = await attempt();
+
+			expect(response.status).toBe(200);
+		});
+	});
+});

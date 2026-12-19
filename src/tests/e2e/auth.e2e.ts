@@ -11,7 +11,13 @@ import {
 	vi,
 } from "vitest";
 
-import { createTestApp, login, reset, type TestApp } from "./app";
+import {
+	createLimitedTestApp,
+	createTestApp,
+	login,
+	reset,
+	type TestApp,
+} from "./app";
 
 /** `JWT_ACCESS_EXPIRES_IN` of the e2e project (`vitest.config.mts`). */
 const ACCESS_TOKEN_LIFETIME_MS = 15 * 60_000;
@@ -42,6 +48,17 @@ describe("Auth", () => {
 				accessToken: expect.any(String),
 				refreshToken: expect.any(String),
 			});
+		});
+
+		test("saves only a hash of the refresh token when the password is right", async () => {
+			const response = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: EMAIL, password: TEST_PASSWORD });
+
+			const row = await t.prisma.user.findFirstOrThrow();
+			expect(row.refreshToken).toMatch(/^\$argon2/);
+			expect(JSON.stringify(response.body)).not.toContain(row.refreshToken);
 		});
 
 		test("answers 401 when the password is wrong", async () => {
@@ -78,43 +95,6 @@ describe("Auth", () => {
 		});
 	});
 
-	describe("Login rate limit", () => {
-		const LIMIT = 3;
-		let limited: TestApp;
-
-		const failLogin = () =>
-			limited
-				.api()
-				.post("/auth/login")
-				.send({ email: EMAIL, password: WRONG_PASSWORD });
-
-		const useUpTheLimit = async () => {
-			for (let attempt = 0; attempt < LIMIT; attempt++) await failLogin();
-		};
-
-		beforeAll(async () => {
-			limited = await createTestApp({ loginRateLimit: LIMIT });
-		});
-		beforeEach(() => reset(limited));
-		afterAll(() => limited.close());
-
-		test("answers 429 when an IP goes over the limit", async () => {
-			await useUpTheLimit();
-
-			const response = await failLogin();
-
-			expect(response.status).toBe(429);
-		});
-
-		test("leaves other routes open when the login limit is used up", async () => {
-			await useUpTheLimit();
-
-			const response = await limited.api().get("/health");
-
-			expect(response.status).toBe(200);
-		});
-	});
-
 	describe("POST /auth/refresh", () => {
 		test("returns a new token pair when the refresh token is valid", async () => {
 			const tokens = await login(t, EMAIL);
@@ -126,6 +106,20 @@ describe("Auth", () => {
 
 			expect(response.status).toBe(200);
 			expect(response.body.refreshToken).not.toBe(tokens.refreshToken);
+		});
+
+		test("saves a hash of the new refresh token when the old one is used", async () => {
+			const tokens = await login(t, EMAIL);
+			const before = await t.prisma.user.findFirstOrThrow();
+
+			await t
+				.api()
+				.post("/auth/refresh")
+				.auth(tokens.refreshToken, { type: "bearer" });
+
+			const after = await t.prisma.user.findFirstOrThrow();
+			expect(after.refreshToken).toMatch(/^\$argon2/);
+			expect(after.refreshToken).not.toBe(before.refreshToken);
 		});
 
 		test("answers 401 when a refresh token is used a second time", async () => {
@@ -162,6 +156,19 @@ describe("Auth", () => {
 	});
 
 	describe("POST /auth/logout", () => {
+		test("clears the saved refresh token when the user logs out", async () => {
+			const tokens = await login(t, EMAIL);
+
+			const response = await t
+				.api()
+				.post("/auth/logout")
+				.auth(tokens.accessToken, { type: "bearer" });
+
+			const row = await t.prisma.user.findFirstOrThrow();
+			expect(response.status).toBe(204);
+			expect(row.refreshToken).toBeNull();
+		});
+
 		test("revokes the refresh token when the user logs out", async () => {
 			const tokens = await login(t, EMAIL);
 			await t
@@ -234,5 +241,45 @@ describe("Auth", () => {
 
 			expect(response.status).toBe(401);
 		});
+	});
+});
+
+describe("Login rate limit", () => {
+	const LIMIT = 3;
+	let t: TestApp;
+
+	const failLogin = () =>
+		t
+			.api()
+			.post("/auth/login")
+			.send({ email: EMAIL, password: WRONG_PASSWORD });
+
+	const useUpTheLimit = async () => {
+		for (let attempt = 0; attempt < LIMIT; attempt++) await failLogin();
+	};
+
+	beforeAll(async () => {
+		t = await createLimitedTestApp(LIMIT);
+	});
+	beforeEach(async () => {
+		await reset(t);
+		await createUser(t.prisma, { email: EMAIL });
+	});
+	afterAll(() => t.close());
+
+	test("answers 429 when an IP goes over the limit", async () => {
+		await useUpTheLimit();
+
+		const response = await failLogin();
+
+		expect(response.status).toBe(429);
+	});
+
+	test("leaves other routes open when the login limit is used up", async () => {
+		await useUpTheLimit();
+
+		const response = await t.api().get("/health");
+
+		expect(response.status).toBe(200);
 	});
 });

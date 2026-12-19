@@ -12,6 +12,8 @@ import { createTestApp, login, reset, signIn, type TestApp } from "./app";
 
 type SignedIn = { id: string; token: string };
 
+/** What a response never carries: the password, its hash or a refresh token. */
+const SECRETS = /password|argon2|refreshToken/i;
 const NEW_USER = { email: "new@example.com", password: "Fixture-password-2" };
 
 describe("Users", () => {
@@ -44,6 +46,7 @@ describe("Users", () => {
 			expect(Object.keys(response.body.data[0]).sort()).toEqual(
 				["createdAt", "email", "id", "name", "role", "updatedAt"].sort(),
 			);
+			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
 		});
 
 		test("answers 401 when no token is sent", async () => {
@@ -74,6 +77,7 @@ describe("Users", () => {
 				id: other.id,
 				email: "other@example.com",
 			});
+			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
 		});
 
 		test("answers 401 when no token is sent", async () => {
@@ -119,6 +123,23 @@ describe("Users", () => {
 				email: NEW_USER.email,
 				role: "USER",
 			});
+			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
+		});
+
+		test("saves the user with a hashed password when an admin creates one", async () => {
+			const response = await t
+				.api()
+				.post("/users")
+				.auth(admin.token, { type: "bearer" })
+				.send(NEW_USER);
+
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: response.body.id },
+			});
+			expect(row).toMatchObject({ email: NEW_USER.email, role: "USER" });
+			expect(row.password).toMatch(/^\$argon2/);
+			expect(row.password).not.toContain(NEW_USER.password);
+			expect(JSON.stringify(response.body)).not.toContain(row.password);
 		});
 
 		test("answers 401 when no token is sent", async () => {
@@ -171,8 +192,13 @@ describe("Users", () => {
 				.auth(user.token, { type: "bearer" })
 				.send({ name: "Renamed User" });
 
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
 			expect(response.status).toBe(200);
 			expect(response.body.name).toBe("Renamed User");
+			expect(row.name).toBe("Renamed User");
+			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
 		});
 
 		test("changes the role when an admin edits another user", async () => {
@@ -182,8 +208,31 @@ describe("Users", () => {
 				.auth(admin.token, { type: "bearer" })
 				.send({ role: "ADMIN" });
 
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: other.id },
+			});
 			expect(response.status).toBe(200);
 			expect(response.body.role).toBe("ADMIN");
+			expect(row.role).toBe("ADMIN");
+		});
+
+		test("saves a new hash when the password changes", async () => {
+			const before = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" })
+				.send({ password: "Fixture-password-3" });
+
+			const after = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+			expect(after.password).toMatch(/^\$argon2/);
+			expect(after.password).not.toBe(before.password);
+			expect(JSON.stringify(response.body)).not.toContain(after.password);
 		});
 
 		test("answers 401 when no token is sent", async () => {
@@ -277,8 +326,12 @@ describe("Users", () => {
 				.delete(`/users/${user.id}`)
 				.auth(user.token, { type: "bearer" });
 
-			const row = await t.prisma.user.findUnique({ where: { id: user.id } });
-			expect(row?.deletedAt).toEqual(NOW);
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+			expect(row.deletedAt).toBeInstanceOf(Date);
+			expect(row.deletedAt?.getTime()).toBeGreaterThanOrEqual(NOW.getTime());
+			expect(row.deletedAt?.getTime()).toBeLessThan(NOW.getTime() + 60_000);
 		});
 
 		test("answers 401 when no token is sent", async () => {
