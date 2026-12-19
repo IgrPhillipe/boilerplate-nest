@@ -48,7 +48,7 @@
 		{
 			"path": "standards/migrations/0006-import-aliases.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "8e9fdfb8c89907f12c2045587c2ff213d81cc932ad43699af37967b651fc7227"
+			"sha256": "64b3ce76d832bfdd2e2fc03b6e445049ebd32edb94f0f211c601b1d698a6c17a"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
