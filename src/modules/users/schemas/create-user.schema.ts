@@ -1,10 +1,11 @@
+import { z } from "zod";
+
 import {
 	hasNoControlCharacters,
 	NO_CONTROL_CHARACTERS,
 	textSchema,
-} from "@common/schemas";
-import { Role } from "@modules/users/repositories";
-import { z } from "zod";
+} from "@/common/schemas";
+import { Role } from "@/modules/users/repositories";
 
 /**
  * One `@`, no spaces or quotes, and a dot in the domain, Unicode included

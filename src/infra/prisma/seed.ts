@@ -2,7 +2,8 @@ import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 import "dotenv/config";
 
-import { validateSeedEnv } from "../../config";
+import { validateSeedEnv } from "@/config";
+
 import { PrismaClient } from "./generated/client";
 
 const env = validateSeedEnv(process.env);

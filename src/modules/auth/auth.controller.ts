@@ -1,4 +1,3 @@
-import { CurrentUser, Public } from "@common/decorators";
 import {
 	Body,
 	Controller,
@@ -19,6 +18,8 @@ import {
 	ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { ThrottlerGuard } from "@nestjs/throttler";
+
+import { CurrentUser, Public } from "@/common/decorators";
 
 import { AuthService } from "./auth.service";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";

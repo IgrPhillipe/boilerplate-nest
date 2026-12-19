@@ -1,5 +1,3 @@
-import { SchemaValidationPipe } from "@common/pipes";
-import { DEV_CORS_ORIGINS, type Env } from "@config";
 import {
 	type INestApplication,
 	StandardSchemaSerializerInterceptor,
@@ -8,6 +6,9 @@ import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
+
+import { SchemaValidationPipe } from "@/common/pipes";
+import { DEV_CORS_ORIGINS, type Env } from "@/config";
 
 /** Global app setup shared by `main.ts` and the e2e tests. */
 export const configureApp = <T extends INestApplication>(app: T): T => {

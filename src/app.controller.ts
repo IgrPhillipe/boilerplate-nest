@@ -1,6 +1,7 @@
-import { Public } from "@common/decorators";
 import { Controller, Get, SerializeOptions } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+
+import { Public } from "@/common/decorators";
 
 import { AppService } from "./app.service";
 import { type HealthDto, healthSchema } from "./health.schema";

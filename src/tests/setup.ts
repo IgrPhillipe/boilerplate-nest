@@ -1,6 +1,7 @@
-import { NOW, TIME_ZONE } from "@tests/fixtures/clock";
 import "reflect-metadata";
 import { afterEach, beforeEach, vi } from "vitest";
+
+import { NOW, TIME_ZONE } from "@/tests/fixtures/clock";
 
 // Both projects run in the same zone; a test never relies on the machine's.
 process.env.TZ = TIME_ZONE;

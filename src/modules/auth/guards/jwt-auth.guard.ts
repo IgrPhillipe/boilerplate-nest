@@ -1,7 +1,8 @@
-import { IS_PUBLIC_KEY } from "@common/decorators";
 import { type ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { AuthGuard } from "@nestjs/passport";
+
+import { IS_PUBLIC_KEY } from "@/common/decorators";
 
 /** Registered globally in AuthModule; routes marked with `@Public()` skip it. */
 @Injectable()

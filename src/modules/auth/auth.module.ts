@@ -1,11 +1,12 @@
-import type { Env } from "@config";
-import { UsersModule } from "@modules/users/users.module";
 import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule, type JwtSignOptions } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { ThrottlerModule } from "@nestjs/throttler";
+
+import type { Env } from "@/config";
+import { UsersModule } from "@/modules/users/users.module";
 
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";

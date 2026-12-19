@@ -1,6 +1,4 @@
 import { JwtService } from "@nestjs/jwt";
-import { NOW } from "@tests/fixtures/clock";
-import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
 import {
 	afterAll,
 	beforeAll,
@@ -10,6 +8,9 @@ import {
 	test,
 	vi,
 } from "vitest";
+
+import { NOW } from "@/tests/fixtures/clock";
+import { createUser, TEST_PASSWORD } from "@/tests/fixtures/users";
 
 import {
 	createLimitedTestApp,

@@ -1,5 +1,6 @@
-import { textSchema } from "@common/schemas";
 import { z } from "zod";
+
+import { textSchema } from "@/common/schemas";
 
 export const MAX_PAGE_SIZE = 100;
 

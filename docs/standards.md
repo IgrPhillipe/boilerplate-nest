@@ -39,6 +39,13 @@ A hook that fails is fixed, never skipped with `--no-verify`.
 - A lint disable comment says why: `// eslint-disable-next-line <rule> -- <reason>`.
 - Formatting and import order come from Biome (`standards/biome.base.json`); don't fight them by hand.
 
+## Imports
+
+- One alias, `@/*`, which is `./src/*` in `tsconfig.json`, the bundler and the test runner: `import { http } from "@/lib/http"`. The three boilerplates use it for every import that leaves the current folder, so a file keeps its imports when it moves and an import reads the same from anywhere.
+- `./` is for a file next to it or a folder's barrel (`./index.ts`). `../` (also `./../`) is forbidden, and so is a per-folder alias (`@lib`, `@features`, `@common`). ESLint fails on both: `no-restricted-imports` for `import` and `export ... from` (`IMPORT_PATTERNS` in `standards/eslint.base.mjs`), and `no-restricted-syntax` for `import()`, `import("...")` types, `require` and the module path of `vi.mock`, `vi.doMock`, `vi.importActual` and the like (`IMPORT_SYNTAX`), in app code, specs and journeys. A rule of your own spreads both, because in flat config the last one wins. A path built at run time (a template or a variable) is not checked: review it.
+- Generated code (the Prisma client, shadcn's `components/ui/`, `routeTree.gen.ts`) keeps what its generator writes.
+- Biome sorts the imports (`standards/biome.base.json`): packages, then `@/` imports, then `./` ones.
+
 ## Naming
 
 | What                                                         | Case                                    | Example                                                 |

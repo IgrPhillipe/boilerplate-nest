@@ -1,10 +1,11 @@
-import { type Env, validateEnv } from "@config";
-import { PrismaModule } from "@infra/prisma/prisma.module";
-import { AuthModule } from "@modules/auth/auth.module";
-import { UsersModule } from "@modules/users/users.module";
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { LoggerModule } from "nestjs-pino";
+
+import { type Env, validateEnv } from "@/config";
+import { PrismaModule } from "@/infra/prisma/prisma.module";
+import { AuthModule } from "@/modules/auth/auth.module";
+import { UsersModule } from "@/modules/users/users.module";
 
 import { AppController } from "./app.controller";
 import { buildLoggerOptions } from "./app.logger";

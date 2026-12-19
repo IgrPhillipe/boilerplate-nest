@@ -1,6 +1,3 @@
-import { CurrentUser, Roles } from "@common/decorators";
-import type { AuthenticatedUser } from "@modules/auth/types";
-import { Role } from "@modules/users/repositories";
 import {
 	Body,
 	Controller,
@@ -27,6 +24,10 @@ import {
 	ApiTags,
 	ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
+
+import { CurrentUser, Roles } from "@/common/decorators";
+import type { AuthenticatedUser } from "@/modules/auth/types";
+import { Role } from "@/modules/users/repositories";
 
 import {
 	type CreateUserDto,
