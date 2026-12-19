@@ -77,6 +77,13 @@ export default tseslint.config(
 			"vitest/no-disabled-tests": "error",
 			"vitest/expect-expect": "error",
 			"vitest/no-conditional-in-test": "error",
+			"no-restricted-syntax": [
+				"error",
+				{
+					selector: "CallExpression[callee.name='test'] TryStatement",
+					message: "No try in a test body: assert on the outcome.",
+				},
+			],
 			"no-restricted-globals": [
 				"error",
 				{
@@ -86,6 +93,20 @@ export default tseslint.config(
 				{
 					name: "setInterval",
 					message: "Wait for an outcome, never a fixed time.",
+				},
+			],
+			"no-restricted-imports": [
+				"error",
+				{
+					paths: [
+						"timers",
+						"node:timers",
+						"timers/promises",
+						"node:timers/promises",
+					].map((name) => ({
+						name,
+						message: "Wait for an outcome, never a fixed time.",
+					})),
 				},
 			],
 		},
