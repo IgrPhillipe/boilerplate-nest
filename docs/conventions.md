@@ -72,6 +72,21 @@ Project docs live in `docs/` at the repository root.
 | HTTP collection route   | plural                                                            | `/users`                                             |
 | Module folder           | singular preferred                                                | `modules/user/` (legacy exception: `modules/users/`) |
 
+### Files and folders
+
+The names in every stack are in `docs/standards.md`, "Naming"; here, as the Nest CLI writes them, every file name is kebab-case. Biome's `useFilenamingConvention` checks the case with the shared default of `standards/biome.base.json` (kebab-case), so nest's `biome.json` adds no override. It doesn't check folders or whether a name matches its export: review does.
+
+| Folder                                                       | Convention                                                                                                                                                            | Example                                                          |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `src/modules/<module>/`, `src/common/`, `src/infra/`, `src/` | kebab-case, `.` and the type: `module`, `controller`, `service`, `guard`, `strategy`, `decorator`, `pipe`, `filter`, `factory`, `schema`, `mapper`, `logger`, `setup` | `users.service.ts`, `jwt-auth.guard.ts`, `create-user.schema.ts` |
+| a helper without a Nest type                                 | kebab-case, named after its export                                                                                                                                    | `find-unvalidated-params.ts`, `authenticated-user.ts`            |
+| `src/modules/<module>/repositories/`                         | `<module>.repository.interface.ts`, `<module>.repository.token.ts`, `types/<entity>.types.ts`, `types/<entity>.record.ts`                                             | `users.repository.token.ts`, `user.record.ts`                    |
+| `src/infra/prisma/repositories/`                             | `<module>.prisma.repository.ts`                                                                                                                                       | `users.prisma.repository.ts`                                     |
+| tests                                                        | `<file>.spec.ts` next to the source; `src/tests/e2e/<module>.e2e.ts`; `src/tests/fixtures/<topic>.ts`                                                                 | `users.service.spec.ts`, `users.e2e.ts`, `fixtures/users.ts`     |
+| root, `standards/`                                           | kebab-case                                                                                                                                                            | `vitest.config.mts`, `prisma.config.ts`, `check-standards.mjs`   |
+| `src/infra/prisma/generated/`                                | the Prisma client, as `pnpm db:generate` writes it                                                                                                                    | gitignored, so Biome skips it                                    |
+| folders                                                      | kebab-case                                                                                                                                                            | `modules/users/`, `common/decorators/`, `repositories/types/`    |
+
 ---
 
 ## Types / DTOs / Records
