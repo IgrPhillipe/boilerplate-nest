@@ -38,7 +38,7 @@
 		{
 			"path": "standards/migrations/0004-override-and-shared-files.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "5a2f051bcc8a32ad9af41783d9839276854985cf895ef070de0379dbf76f5f17"
+			"sha256": "fc687b9745e9ea70899ff4fd420241781d60ec479d897b725735b3c453b777f1"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
