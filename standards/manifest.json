@@ -41,6 +41,11 @@
 			"sha256": "fc687b9745e9ea70899ff4fd420241781d60ec479d897b725735b3c453b777f1"
 		},
 		{
+			"path": "standards/migrations/0005-file-naming.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "171f164cd59e10eaacce02732c284fc933a17525099effb900ca36dbd436b83b"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
