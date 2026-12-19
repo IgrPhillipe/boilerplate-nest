@@ -119,7 +119,7 @@
 		{
 			"path": ".vscode/settings.json",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "ec171440ca0acd7d5aec738cab07bed3f29dd2e6eae75a0390b04c7b0432452d"
+			"sha256": "05538ee9ba364261c8e0a5bc9dc73ffe409d8179f7c563e882f3858385addb38"
 		},
 		{
 			"path": ".husky/pre-push",
