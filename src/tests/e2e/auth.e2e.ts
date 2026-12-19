@@ -93,6 +93,29 @@ describe("Auth", () => {
 
 			expect(response.status).toBe(400);
 		});
+
+		test.each([
+			{
+				problem: "an unknown field is sent",
+				body: { email: EMAIL, password: TEST_PASSWORD, role: "ADMIN" },
+				message: "role: Unrecognized key",
+			},
+			{
+				problem: "the password isn't a string",
+				body: { email: EMAIL, password: 12345678 },
+				message: "password: Invalid input: expected string, received number",
+			},
+			{
+				problem: "the password is missing",
+				body: { email: EMAIL },
+				message: "password: Invalid input: expected string, received undefined",
+			},
+		])("answers 400 when $problem", async ({ body, message }) => {
+			const response = await t.api().post("/auth/login").send(body);
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([message]);
+		});
 	});
 
 	describe("POST /auth/refresh", () => {

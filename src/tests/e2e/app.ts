@@ -1,5 +1,6 @@
 import { PrismaService } from "@infra/prisma/prisma.service";
-import type { INestApplication, InjectionToken } from "@nestjs/common";
+import type { INestApplication, InjectionToken, Type } from "@nestjs/common";
+import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import {
 	getOptionsToken,
@@ -67,6 +68,12 @@ export const createLimitedTestApp = async (limit: number) => {
 		],
 	});
 };
+
+/** Every controller the app registered, from every module, as Nest routes them. */
+export const listControllers = (t: TestApp): Type[] =>
+	[...t.app.get(ModulesContainer).values()].flatMap((module) =>
+		[...module.controllers.values()].map(({ metatype }) => metatype as Type),
+	);
 
 /** Names every table except Prisma's migration history, so a new model needs no change here. */
 const listTables = async (t: TestApp) => {
