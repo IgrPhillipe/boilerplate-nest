@@ -53,12 +53,12 @@
 		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "d5bf385f85c7c02ac0f4570f84b0ae6ed28dc8730e9685344684ef6e20b98859"
+			"sha256": "30a49e19b4f1fe0c5791fda63278bb5fc330e80353a5725f977101faf1277a36"
 		},
 		{
 			"path": "standards/eslint.tests.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "710f7415f26097265ad80e0a5a28a4a16c9f22beb45a415284c340b47f8dc8fe"
+			"sha256": "220b3cda6168e00f77450da9c9569c976e6e9d06570c1feb558d6bd12efb9277"
 		},
 		{
 			"path": "standards/eslint.e2e.mjs",
@@ -99,7 +99,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "a4b1dbb257a0dce2e92bb7497682827fae0c90edd28cb56e74dcb37f537c630b"
+			"sha256": "67074120e6cd49fb1e34e5d903efa6d20dffa2a8586cc2d3b97e6693611d4225"
 		},
 		{
 			"path": "docs/testing.md",
