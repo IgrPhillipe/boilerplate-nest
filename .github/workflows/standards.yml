@@ -1,0 +1,76 @@
+# Keeps every project on the shared standard (standards/README.md).
+name: Standards
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every commit of a pull request follows commitlint.config.mjs, even one made
+  # where the commit-msg hook isn't installed. Dependabot's pull requests write their own.
+  commits:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
+
+  # The three boilerplates have the same manifest. Runs only in the
+  # boilerplates themselves, never in an app made from them.
+  siblings:
+    if: startsWith(github.repository, 'IgrPhillipe/boilerplate-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node standards/check-standards.mjs
+      # A pull request that changes a shared file adds a migration.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node standards/check-standards.mjs --require-migration "$BASE"
+      # On a pull request this only warns: the sibling pull requests may come a
+      # moment later. On main and every week it fails, after giving the sibling
+      # merges ten minutes to land.
+      - name: Compare with the other boilerplates
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            node standards/check-standards.mjs --siblings ||
+              echo "::warning::The other boilerplates don't have this standard; open the same change there."
+            exit 0
+          fi
+          for attempt in 1 2 3 4 5 6; do
+            node standards/check-standards.mjs --siblings && exit 0
+            [ "$attempt" = 6 ] || sleep 120
+          done
+          exit 1

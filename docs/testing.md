@@ -128,7 +128,7 @@ The same script names in every repository; `testing-stack.md` says what each run
 | `pnpm test`          | The fast tests: rules, content, and contracts without a database |
 | `pnpm test:coverage` | The same with the coverage thresholds                            |
 | `pnpm test:e2e`      | Journeys or contracts against the running app or test database   |
-| `pnpm check`         | Lint, types and `pnpm test` (the pre-push hook)                  |
+| `pnpm check`         | Shared files, lint, types and `pnpm test` (the pre-push hook)    |
 
 CI runs all of them on every PR. Run them locally before pushing.
 
