@@ -204,7 +204,7 @@
 		{
 			"path": "src/features/shared/utils/formatters/toMask.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "cee14667f3fdcc12bf0df6a855f38085dc4ce4db4acfe8bd148083193c7e4bfe"
+			"sha256": "ac38d96a62e9b1fec103fd4d244a0e3f823a59f5768c159b92bf202d583b8aca"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toPercentage.spec.ts",

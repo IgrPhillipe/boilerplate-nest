@@ -16,7 +16,13 @@ const DECORATORS: Partial<Record<RouteParamtypes, string>> = {
 	[RouteParamtypes.PARAM]: "@Param",
 };
 
-const unvalidatedArgsOf = (controller: Type, method: string): string[] => {
+const unvalidatedArgsOf = ({
+	controller,
+	method,
+}: {
+	controller: Type;
+	method: string;
+}): string[] => {
 	const args = (Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, method) ??
 		{}) as Record<string, RouteArg>;
 
@@ -41,6 +47,6 @@ const unvalidatedArgsOf = (controller: Type, method: string): string[] => {
 export const findUnvalidatedParams = (controllers: Type[]): string[] =>
 	controllers.flatMap((controller) =>
 		methodsOf(controller).flatMap((method) =>
-			unvalidatedArgsOf(controller, method),
+			unvalidatedArgsOf({ controller, method }),
 		),
 	);
