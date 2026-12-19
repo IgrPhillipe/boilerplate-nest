@@ -39,6 +39,7 @@ export default defineConfig({
 			// Coverage by risk: only the sensitive modules have a floor, and each
 			// file must meet it on its own. `pnpm test:coverage` runs both projects.
 			thresholds: {
+				"src/common/pipes/**": FLOOR,
 				"src/modules/auth/**": FLOOR,
 				"src/modules/users/users.service.ts": FLOOR,
 			},
