@@ -205,7 +205,7 @@ describe("Auth", () => {
 
 		test("answers 401 when the token has expired", async () => {
 			const { accessToken } = await login(t, EMAIL);
-			vi.setSystemTime(NOW.getTime() + ACCESS_TOKEN_LIFETIME_MS + 1_000);
+			vi.setSystemTime(Date.now() + ACCESS_TOKEN_LIFETIME_MS + 1_000);
 
 			const response = await t
 				.api()

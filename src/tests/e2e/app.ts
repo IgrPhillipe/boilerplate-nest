@@ -54,6 +54,7 @@ export const createLimitedTestApp = async (limit: number) => {
 	const throttlers = configured.get<ThrottlerOptions[]>(getOptionsToken(), {
 		strict: false,
 	});
+	await configured.close();
 
 	return createTestApp({
 		override: [
