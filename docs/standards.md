@@ -11,10 +11,10 @@ Everything in the repository is in English: code, comments, docs, commit message
 - Conventional Commits: `type(scope): summary`; the scope is optional.
 - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
 - A breaking change has `!` before the colon: `feat(api)!: drop the v1 endpoint`.
-- The subject is at most 72 characters (ideally under 50), imperative, with no trailing period.
+- The subject is at most 72 characters (ideally under 50), imperative, starts in lowercase and has no trailing period.
 - Subject only: no body and no trailer.
 - One logical change per commit.
-- The `commit-msg` hook runs commitlint with `commitlint.config.mjs`. When it rejects a message, fix the message; never use `--no-verify`.
+- The `commit-msg` hook runs commitlint with `commitlint.config.mjs`, and CI runs it again over every commit of a pull request. When it rejects a message, fix the message; never use `--no-verify`.
 
 ## Pull requests
 

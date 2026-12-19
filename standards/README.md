@@ -6,10 +6,13 @@ The three boilerplates (`boilerplate-nest`, `boilerplate-next` and `boilerplate-
 
 Every file listed in `manifest.json`: this folder (the check script and the shared ESLint rules) and the files that have to live elsewhere, such as `docs/testing.md`, `.editorconfig`, `.nvmrc`, `.gitattributes`, `.husky/pre-push` and the pull request template. A file with `"stacks": ["next", "vite"]` exists only in those two.
 
+`.github/workflows/standards.yml` is the same in the three too, but it isn't in the manifest: Dependabot bumps its actions in each repository on its own.
+
 ## The checks
 
 - `pnpm check` starts with `pnpm standards`, which fails when a shared file differs from the manifest. A shared file can't change by accident in one repository.
-- CI runs `node standards/check-standards.mjs --siblings`, which compares this manifest with the other two boilerplates'. On a pull request it compares with the sibling branch of the same name when there is one, and only warns; the weekly run fails when the three drift apart. It runs only in the boilerplates themselves (`IgrPhillipe/boilerplate-*`), never in an app made from them. It only downloads the other manifests from GitHub and compares them as data: it runs nothing it downloads and needs no token.
+- The `Standards` workflow runs commitlint over every commit of a pull request (except Dependabot's), so a commit made where the `commit-msg` hook isn't installed still gets checked.
+- It also runs `node standards/check-standards.mjs --siblings`, which compares this manifest with the other two boilerplates'. On a pull request it compares with the sibling branch of the same name when there is one, and only warns. On `main` and in the weekly run it fails when the three differ, after giving the sibling merges ten minutes to land; if one lands later, re-run the workflow on the `main` that went red (Actions → Standards → Run workflow). It runs only in the boilerplates themselves (`IgrPhillipe/boilerplate-*`), never in an app made from them. It asks git which commit each sibling branch is on and downloads that commit's manifest from GitHub, as data: it runs nothing it downloads and needs no token.
 
 ## Changing the standard
 

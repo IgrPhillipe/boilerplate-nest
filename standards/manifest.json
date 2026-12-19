@@ -8,7 +8,7 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "d7aed1a5ef7f7fd6379bd55e31c1acbdcabc1f15a15b70bf099faa89bfe3c116"
+			"sha256": "08dbd5be138186ea4e7d57f55a23c5c2647a1ff13bb429c18d543b06b9104964"
 		},
 		{
 			"path": "standards/check-standards.mjs",
@@ -54,17 +54,17 @@
 			"path": "AGENTS.md",
 			"stacks": ["nest", "next", "vite"],
 			"block": true,
-			"sha256": "867d95ca677958681bd25317c76a3adb046b3c9af2acfadd6259e2180ce38046"
+			"sha256": "2a580d26b8ca8978b60bdacc0fed7eb8b86def2cb67516e92f67f40a92b8798c"
 		},
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "11719b2c8c5eb811833168ded55c187f0ede6b750c287d9c5e7e5c7880a15f7f"
+			"sha256": "10655f29dffa32102eee7428245ff195089959aed56be17cd3504d4f36270709"
 		},
 		{
 			"path": "docs/testing.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "320763bf8a8004798c7dd99832ccdab15eaf4ab92283347098b19dad4feb5106"
+			"sha256": "d2f2be0cce7640081e6d439f562fef4a841b947a815bd1dd7862e4d1e916ddbd"
 		},
 		{
 			"path": ".editorconfig",
@@ -100,11 +100,6 @@
 			"path": ".github/dependabot.yml",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "fe44a1d0b799d7dccfe80dadbf0a6222114ccc18445d62eb92acc9e2e1629019"
-		},
-		{
-			"path": ".github/workflows/standards.yml",
-			"stacks": ["nest", "next", "vite"],
-			"sha256": "aef85b0c086aec84c04f9fc6d13e7b79ccf3de0d8bd161b4336e3e82fe954d68"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",

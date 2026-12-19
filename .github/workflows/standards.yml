@@ -1,5 +1,4 @@
-# Keeps the three boilerplates on one standard (standards/README.md).
-# Runs only in the boilerplates themselves, never in an app made from them.
+# Keeps every project on the shared standard (standards/README.md).
 name: Standards
 
 on:
@@ -18,10 +17,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every commit of a pull request follows commitlint.config.mjs, even one made
+  # where the commit-msg hook isn't installed. Dependabot writes its own.
+  commits:
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
+
+  # The three boilerplates have the same manifest. Runs only in the
+  # boilerplates themselves, never in an app made from them.
   siblings:
     if: startsWith(github.repository, 'IgrPhillipe/boilerplate-')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,8 +51,8 @@ jobs:
           node-version-file: .nvmrc
       - run: node standards/check-standards.mjs
       # On a pull request this only warns: the sibling pull requests may come a
-      # moment later. On main and every week it fails, after waiting out the
-      # five-minute cache of raw.githubusercontent.com.
+      # moment later. On main and every week it fails, after giving the sibling
+      # merges ten minutes to land.
       - name: Compare with the other boilerplates
         env:
           EVENT: ${{ github.event_name }}
@@ -40,8 +62,8 @@ jobs:
               echo "::warning::The other boilerplates don't have this standard; open the same change there."
             exit 0
           fi
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5 6; do
             node standards/check-standards.mjs --siblings && exit 0
-            [ "$attempt" = 3 ] || sleep 150
+            [ "$attempt" = 6 ] || sleep 120
           done
           exit 1
