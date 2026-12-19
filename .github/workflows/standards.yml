@@ -1,0 +1,47 @@
+# Keeps the three boilerplates on one standard (standards/README.md).
+# Runs only in the boilerplates themselves, never in an app made from them.
+name: Standards
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  siblings:
+    if: startsWith(github.repository, 'IgrPhillipe/boilerplate-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node standards/check-standards.mjs
+      # On a pull request this only warns: the sibling pull requests may come a
+      # moment later. On main and every week it fails, after waiting out the
+      # five-minute cache of raw.githubusercontent.com.
+      - name: Compare with the other boilerplates
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            node standards/check-standards.mjs --siblings ||
+              echo "::warning::The other boilerplates don't have this standard; open the same change there."
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            node standards/check-standards.mjs --siblings && exit 0
+            [ "$attempt" = 3 ] || sleep 150
+          done
+          exit 1

@@ -20,7 +20,7 @@
 		"lint:biome": "biome check .",
 		"lint:eslint": "eslint .",
 		"type-check": "tsc --noEmit",
-		"check": "pnpm lint && pnpm type-check && pnpm test",
+		"check": "pnpm standards && pnpm lint && pnpm type-check && pnpm test",
 		"validate": "pnpm format && pnpm lint:fix && pnpm type-check",
 		"start": "nest start",
 		"dev": "nest start --watch",
@@ -39,7 +39,9 @@
 		"db:generate": "prisma generate",
 		"db:studio": "prisma studio",
 		"docker:up": "docker compose up --build",
-		"docker:down": "docker compose down"
+		"docker:down": "docker compose down",
+		"standards": "node standards/check-standards.mjs",
+		"standards:update": "node standards/check-standards.mjs --update"
 	},
 	"dependencies": {
 		"@nestjs/common": "^12.6.3",
@@ -97,5 +99,8 @@
 		"typescript": "~6.0.3",
 		"typescript-eslint": "^8.75.0",
 		"vitest": "^5.1.2"
+	},
+	"standards": {
+		"stack": "nest"
 	}
 }
