@@ -1,3 +1,4 @@
+import { UnauthorizedException } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
 import { describe, expect, test } from "vitest";
@@ -27,9 +28,11 @@ describe("JwtRefreshStrategy", () => {
 		});
 	});
 
-	test("returns an empty token when the request has no bearer header", () => {
-		const user = buildStrategy().validate(requestWith({}), PAYLOAD);
+	test("rejects the request when it has no bearer header", () => {
+		const strategy = buildStrategy();
 
-		expect(user.refreshToken).toBe("");
+		const validate = () => strategy.validate(requestWith({}), PAYLOAD);
+
+		expect(validate).toThrow(UnauthorizedException);
 	});
 });
