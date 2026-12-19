@@ -33,7 +33,7 @@ Imports use path aliases — see `docs/conventions.md`.
 
 - `ConfigModule.forRoot({ validate: validateEnv })` in `AppModule` loads `.env` and validates it before any provider reads it
 - Enables CORS from `CORS_ORIGINS` (dev default: `http://localhost:3000` and `http://localhost:5173`)
-- Registers the global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`)
+- Registers the global `SchemaValidationPipe`, which checks every `@Body`, `@Query` and `@Param` against its Zod schema (unknown fields rejected, query and params coerced), and the global `StandardSchemaSerializerInterceptor`, which sends only the fields of each response schema
 - Sets up Swagger UI at `/docs`, except in production
 - Starts the HTTP server on `PORT`
 
@@ -49,9 +49,9 @@ modules/
     ├── <module>.controller.ts
     ├── <module>.service.ts
     ├── <module>.module.ts
-    ├── dto/
+    ├── schemas/
     │   ├── index.ts
-    │   └── <action>-<entity>.dto.ts
+    │   └── <action>-<entity>.schema.ts   # Zod schema + inferred type
     ├── guards/             # module-specific guards (optional)
     ├── strategies/         # Passport strategies (optional)
     └── repositories/
@@ -66,7 +66,7 @@ modules/
 
 Rules:
 
-- Controllers only handle HTTP (parse input, call service, return DTO)
+- Controllers only handle HTTP (take the input their schemas validated, call the service, return what the response schema serializes)
 - Services contain business logic — no Prisma imports
 - Repository interface lives in the module; Prisma implementation lives in `infra/`
 - Modules provide the repository via DI token; swap the implementation without touching business logic
@@ -109,6 +109,8 @@ common/
 ├── filters/                        # exception filters
 ├── interceptors/                   # response interceptors
 ├── middlewares/                    # NestJS middlewares
+├── pipes/                          # SchemaValidationPipe, the 400 format, findUnvalidatedParams
+├── schemas/                        # shared Zod schemas (dateTimeSchema)
 └── index.ts
 ```
 

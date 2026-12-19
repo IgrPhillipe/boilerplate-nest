@@ -26,10 +26,12 @@ src/
 │   ├── filters/                # exception filters
 │   ├── interceptors/           # response interceptors
 │   ├── middlewares/            # NestJS middlewares
+│   ├── pipes/                  # SchemaValidationPipe, the 400 format, findUnvalidatedParams
+│   ├── schemas/                # shared Zod schemas (dateTimeSchema)
 │   └── utils/                  # shared pure utilities
 ├── config/
 │   └── config.ts               # Zod schema, validateEnv, Env type
-├── app.setup.ts                # CORS, pipes, Swagger (shared with e2e)
+├── app.setup.ts                # CORS, validation pipe, serializer, Swagger (shared with e2e)
 └── main.ts
 └── tests/
     ├── setup.ts                # fixed clock for every test
@@ -50,9 +52,10 @@ Project docs live in `docs/` at the repository root.
 | Prisma model            | PascalCase singular                               | `User`                                               |
 | Entity type / class     | PascalCase singular                               | `User`, `UsersService`                               |
 | Variables / properties  | camelCase                                         | `accessToken`, `userId`                              |
-| DTOs                    | PascalCase + `Dto` suffix                         | `CreateUserDto`, `UserIdParamDto`                    |
+| Zod schemas             | camelCase + `Schema` suffix                       | `createUserSchema`, `userIdParamSchema`              |
+| Schema types (DTOs)     | PascalCase + `Dto` suffix, inferred from a schema | `CreateUserDto`, `UserIdParamDto`                    |
 | Repository interface    | PascalCase + `Repository` (no `Interface` suffix) | `UsersRepository`                                    |
-| Files                   | kebab-case + `.` + type                           | `create-user.dto.ts`, `users.service.ts`             |
+| Files                   | kebab-case + `.` + type                           | `create-user.schema.ts`, `users.service.ts`          |
 | Constants               | UPPER_SNAKE_CASE                                  | `USERS_REPOSITORY`                                   |
 | Injection tokens        | UPPER_SNAKE_CASE constant (`Symbol`)              | `USERS_REPOSITORY`                                   |
 | Prisma repository files | kebab-case + `.prisma.repository.ts`              | `users.prisma.repository.ts`                         |
@@ -65,18 +68,18 @@ Project docs live in `docs/` at the repository root.
 
 Three shapes — never mix responsibilities:
 
-| Layer                | Artifact                         | Form                                       | Role                                                   |
-| -------------------- | -------------------------------- | ------------------------------------------ | ------------------------------------------------------ |
-| HTTP                 | `dto/*`                          | `class` + class-validator + `@ApiProperty` | Request/response wire format                           |
-| App / port contracts | `repositories/types/*.types.ts`  | `type`                                     | Domain view + `*Data` / `*Params` for the repository   |
-| Persistence shape    | `repositories/types/*.record.ts` | `type`                                     | Raw DB row in camelCase (no Prisma imports in modules) |
+| Layer                | Artifact                         | Form                               | Role                                                   |
+| -------------------- | -------------------------------- | ---------------------------------- | ------------------------------------------------------ |
+| HTTP                 | `schemas/*`                      | Zod schema + type inferred from it | Request/response wire format                           |
+| App / port contracts | `repositories/types/*.types.ts`  | `type`                             | Domain view + `*Data` / `*Params` for the repository   |
+| Persistence shape    | `repositories/types/*.record.ts` | `type`                             | Raw DB row in camelCase (no Prisma imports in modules) |
 
 Rules:
 
 - `*Record` — full persisted shape (includes secrets and `deletedAt` when present)
 - Domain type (e.g. `User`) — `Omit` of fields that must not leave the app/API
 - `*Data` / `*Params` — write/read contracts for the repository port
-- DTO — HTTP boundary only; mapping happens in mappers (not inline in the service)
+- Schema types (`*Dto`) — HTTP boundary only; mapping happens in mappers (not inline in the service)
 - No entity classes; Prisma models stay in `schema.prisma`
 - Modules never import the generated Prisma client (`src/infra/prisma/generated/`, gitignored; `pnpm db:generate` creates it); services never import Prisma
 
@@ -154,9 +157,9 @@ modules/<module>/
 ├── <module>.controller.ts       # @Controller("<plural>") e.g. users
 ├── <module>.service.ts
 ├── <module>.module.ts
-├── dto/
-│   ├── index.ts                         # re-exports all DTOs
-│   └── <action>-<entity>.dto.ts        # e.g. create-user.dto.ts
+├── schemas/
+│   ├── index.ts                         # re-exports all schemas and their types
+│   └── <action>-<entity>.schema.ts     # e.g. create-user.schema.ts
 ├── mappers/
 │   ├── index.ts
 │   └── <entity>.mapper.ts              # DTO ↔ *Data ↔ domain
@@ -198,7 +201,7 @@ Always use aliases — never relative paths between distinct modules.
 - Controllers must not contain business logic — delegate to services
 - Services must not import Prisma directly — interact via repository interface
 - Repositories (infra) must not contain business logic
-- DTOs must use `class-validator` decorators + be validated by `ValidationPipe`
+- Every `@Body`, `@Query` and `@Param` passes its Zod schema to the decorator (see Schemas / Validation)
 - Types inferred from Zod schemas where applicable: `z.infer<typeof schema>`
 - Injection tokens are `Symbol` constants defined in `<entity>.repository.token.ts`
 - `@Public()` must be explicit — all routes are JWT-protected by default
@@ -208,32 +211,46 @@ Always use aliases — never relative paths between distinct modules.
 
 ---
 
-## DTOs / Validation
+## Schemas / Validation
 
-DTOs use `class-validator` + `class-transformer` for HTTP validation and `@nestjs/swagger` for documentation.
+Request and response shapes are Zod schemas, one per file in the module's `schemas/` folder, each with its type inferred next to it. The same schema validates the input, documents it in Swagger and, for a response, decides which fields leave.
 
 ```typescript
-import { ApiProperty } from "@nestjs/swagger";
-import { IsEmail, IsString, MinLength } from "class-validator";
+// modules/users/schemas/create-user.schema.ts
+import { Role } from "@modules/users/repositories";
+import { z } from "zod";
 
-export class CreateUserDto {
-	@ApiProperty({ example: "user@example.com" })
-	@IsEmail()
-	email: string;
+export const createUserSchema = z
+	.strictObject({
+		email: z.email().meta({ description: "User email" }),
+		password: z.string().min(8).meta({ description: "User password" }),
+		role: z.enum(Role).optional(),
+	})
+	.meta({ id: "CreateUserDto" });
 
-	@ApiProperty({ minLength: 8 })
-	@IsString()
-	@MinLength(8)
-	password: string;
+export type CreateUserDto = z.infer<typeof createUserSchema>;
+```
+
+```typescript
+@Post()
+@SerializeOptions({ schema: userSchema })
+@ApiCreatedResponse({ standardSchema: userSchema })
+create(@Body({ schema: createUserSchema }) dto: CreateUserDto): Promise<UserDto> {
+	return this.usersService.create(dto);
 }
 ```
 
 Rules:
 
-- Always export DTOs via the folder's `index.ts` barrel
-- Response DTOs (e.g. `UserDto`) never expose sensitive fields like `password` / `refreshToken`
-- Use `@ApiProperty` on every property — Swagger docs are first-class
-- Use `@ApiTags`, `@ApiOperation`, `@ApiOkResponse`, `@ApiBadRequestResponse` on every controller method
+- Every `@Body`, `@Query` and `@Param` passes its schema: `@Body({ schema })`, `@Param({ schema })`. The global `SchemaValidationPipe` (`src/common/pipes/`) answers 500 for one without a schema instead of letting the input through, and the contract tests fail before that: `validation.e2e.ts` runs `findUnvalidatedParams` on every controller of the app.
+- Request objects are `z.strictObject`, so an unknown field answers 400. Bodies are never coerced: a number sent for a string is a 400. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
+- Invalid input answers `400` with `{ statusCode: 400, error: "Bad Request", message: string[] }`, one `<field>: <problem>` message per problem and per unknown field (`validationExceptionFactory`).
+- A response schema is a plain `z.object`, which strips what it doesn't list. The global `StandardSchemaSerializerInterceptor` passes what a handler returns through the schema of its `@SerializeOptions({ schema })`, so a password, refresh token or `deletedAt` never leaves, even when a handler returns a whole record. Every handler that returns a body has one.
+- Dates in a response use `dateTimeSchema` (`@common/schemas`): a `Date` in the app, an ISO 8601 string on the wire.
+- Request types are `z.infer<typeof schema>` (what the pipe hands the handler); response types are `z.input<typeof schema>` (what the handler returns, before the serializer).
+- `.meta({ id: "CreateUserDto" })` names the Swagger component of a request or response object, and `.meta({ description })` documents a field. Swagger reads the schemas: no `@ApiProperty`.
+- Always export schemas and their types via the folder's `index.ts` barrel.
+- Use `@ApiTags`, `@ApiOperation`, `@ApiOkResponse({ standardSchema })`, `@ApiBadRequestResponse` on every controller method.
 
 ---
 
@@ -292,8 +309,9 @@ this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 
 - **Modules:** every domain is a NestJS module registered in `AppModule`
 - **Global guards:** `JwtAuthGuard` then `RolesGuard` are applied globally; use `@Public()` to opt out and `@Roles(Role.ADMIN)` to restrict
-- **Global pipes:** `ValidationPipe({ whitelist: true })` strips unknown properties
-- **Swagger:** configured in `app.setup.ts` at `/docs`, off in production; annotate all controllers and DTOs
+- **Global pipe:** `SchemaValidationPipe` validates every `@Body`, `@Query` and `@Param` against its Zod schema and rejects unknown fields
+- **Global interceptor:** `StandardSchemaSerializerInterceptor` sends only the fields of the response schema in `@SerializeOptions({ schema })`
+- **Swagger:** configured in `app.setup.ts` at `/docs`, off in production; annotate all controllers, and give each schema object a `.meta({ id })`
 - **Prisma:** `PrismaModule` is global — never import it more than once
 - **CORS:** configured in `app.setup.ts` from `CORS_ORIGINS`; when it is empty, dev allows localhost:3000 (Next.js) and :5173 (Vite) and production allows none
 - **Biome + ESLint:** Biome for formatting/fast checks; ESLint for NestJS/TypeScript-specific rules
