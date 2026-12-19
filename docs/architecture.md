@@ -26,7 +26,7 @@ Overview of the architectural decisions for this boilerplate.
 - `modules/` import `common/`, `config/` and each other's exported pieces (`auth` uses `UsersService` and the user types)
 - `infra/` imports `config/`, and the repository interfaces and record types of `modules/` it implements: the adapter depends on the contract, never the reverse
 - A module imports `infra/` in one place only: its `*.module.ts`, which binds the repository token to the Prisma implementation. Services, controllers, schemas and mappers never import `infra/` or Prisma
-- `main.ts`, `app.module.ts` and `app.setup.ts` wire everything together
+- `main.ts`, `app.module.ts`, `app.setup.ts` and `app.logger.ts` wire everything together
 
 Imports use path aliases — see `docs/conventions.md`.
 

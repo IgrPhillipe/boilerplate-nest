@@ -111,7 +111,13 @@ export const UserMapper = {
 	toDomain(record: UserRecord): User {
 		/* ... */
 	},
-	toCreateData(dto: CreateUserDto, passwordHash: string): CreateUserData {
+	toCreateData({
+		dto,
+		passwordHash,
+	}: {
+		dto: CreateUserDto;
+		passwordHash: string;
+	}): CreateUserData {
 		/* ... */
 	},
 	toUpdateData(dto: UpdateUserDto): UpdateUserData["data"] {
