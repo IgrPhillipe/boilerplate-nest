@@ -1,0 +1,142 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": false
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "none"
+		},
+		"includes": ["**", "!dist", "!.claude/**", "!.cursor/**", "!.agents/**"]
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": {
+					"level": "on",
+					"options": {
+						"groups": [
+							[":BUN:", ":NODE:"],
+							":BLANK_LINE:",
+							":PACKAGE:",
+							":BLANK_LINE:",
+							":ALIAS:",
+							":BLANK_LINE:",
+							":PATH:"
+						],
+						"sortBareImports": true
+					}
+				}
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["**/*.{ts,tsx,mts,cts}"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noAdjacentSpacesInRegex": "error",
+						"noArguments": "error",
+						"noExtraBooleanCast": "error",
+						"noUselessCatch": "error",
+						"noUselessEscapeInRegex": "error",
+						"noUselessTypeConstraint": "error",
+						"useArrowFunction": "error"
+					},
+					"correctness": {
+						"noConstAssign": "off",
+						"noConstantCondition": "error",
+						"noEmptyCharacterClassInRegex": "error",
+						"noEmptyPattern": "error",
+						"noGlobalObjectCalls": "off",
+						"noInvalidBuiltinInstantiation": "off",
+						"noInvalidConstructorSuper": "off",
+						"noNonoctalDecimalEscape": "error",
+						"noPrecisionLoss": "error",
+						"noSelfAssign": "error",
+						"noSetterReturn": "off",
+						"noSwitchDeclarations": "error",
+						"noUndeclaredVariables": "off",
+						"noUnreachable": "off",
+						"noUnreachableSuper": "off",
+						"noUnsafeFinally": "error",
+						"noUnsafeOptionalChaining": "error",
+						"noUnusedImports": "error",
+						"noUnusedLabels": "error",
+						"noUnusedPrivateClassMembers": "error",
+						"noUnusedVariables": "warn",
+						"useIsNan": "error",
+						"useValidForDirection": "error",
+						"useValidTypeof": "error",
+						"useYield": "error"
+					},
+					"style": {
+						"noNamespace": "error",
+						"useArrayLiterals": "error",
+						"useAsConstAssertion": "error",
+						"useBlockStatements": "off",
+						"useConsistentArrowReturn": "error",
+						"useConst": "error",
+						"useErrorCause": "error",
+						"useSpreadOverApply": "error"
+					},
+					"suspicious": {
+						"noAsyncPromiseExecutor": "error",
+						"noCatchAssign": "error",
+						"noClassAssign": "off",
+						"noCompareNegZero": "error",
+						"noConstantBinaryExpressions": "error",
+						"noControlCharactersInRegex": "error",
+						"noDebugger": "error",
+						"noDuplicateCase": "error",
+						"noDuplicateClassMembers": "off",
+						"noDuplicateElseIf": "error",
+						"noDuplicateEnumValues": "error",
+						"noDuplicateObjectKeys": "off",
+						"noDuplicateParameters": "off",
+						"noEmptyBlockStatements": "error",
+						"noExtraNonNullAssertion": "error",
+						"noFallthroughSwitchClause": "error",
+						"noFunctionAssign": "off",
+						"noGlobalAssign": "error",
+						"noImportAssign": "off",
+						"noIrregularWhitespace": "error",
+						"noMisleadingCharacterClass": "error",
+						"noMisleadingInstantiator": "error",
+						"noNonNullAssertedOptionalChain": "error",
+						"noPrototypeBuiltins": "error",
+						"noRedeclare": "off",
+						"noShadowRestrictedNames": "error",
+						"noSparseArray": "error",
+						"noUnassignedVariables": "error",
+						"noUnsafeDeclarationMerging": "error",
+						"noUnsafeNegation": "off",
+						"noUnusedExpressions": "off",
+						"noUselessRegexBackrefs": "error",
+						"noVar": "error",
+						"noWith": "off",
+						"useGetterReturn": "off",
+						"useNamespaceKeyword": "error"
+					}
+				}
+			}
+		}
+	]
+}
