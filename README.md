@@ -65,8 +65,9 @@ pnpm dev
 The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. `pnpm db:seed` creates the `ADMIN` user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Other scripts:
 
 - `pnpm build` / `pnpm start:prod`: build and run the compiled app
-- `pnpm db:up` / `pnpm db:down`: start or stop the Docker Postgres
-- `pnpm docker:up` / `pnpm docker:down`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
+- `pnpm db:up`: start the Docker Postgres
+- `pnpm docker:up`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
+- `pnpm db:down`: stop the Docker containers, the database and the API
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
 - `pnpm test`: run the rule tests (`src/**/*.spec.ts`)
 - `pnpm test:e2e`: run the contract tests (`src/tests/e2e/*.e2e.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run
