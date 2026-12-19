@@ -110,7 +110,7 @@ Rule:
 ```ts
 // src/modules/users/users.service.spec.ts
 import { ForbiddenException } from "@nestjs/common";
-import { buildActor } from "@tests/fixtures/users";
+import { buildActor } from "@/tests/fixtures/users";
 import { describe, expect, test } from "vitest";
 
 describe("UsersService", () => {

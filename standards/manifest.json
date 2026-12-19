@@ -46,14 +46,19 @@
 			"sha256": "a88531f86a139d0624ac2c6bbd16f0be484c843e1b7fb2cd849348aa0c96ab2f"
 		},
 		{
+			"path": "standards/migrations/0006-import-aliases.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "8e9fdfb8c89907f12c2045587c2ff213d81cc932ad43699af37967b651fc7227"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
+			"sha256": "d5bf385f85c7c02ac0f4570f84b0ae6ed28dc8730e9685344684ef6e20b98859"
 		},
 		{
 			"path": "standards/eslint.tests.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "663742e42f27afb0e3117984df14c727f8e73307f8b4bbf030d1f7b7c39e83ae"
+			"sha256": "710f7415f26097265ad80e0a5a28a4a16c9f22beb45a415284c340b47f8dc8fe"
 		},
 		{
 			"path": "standards/eslint.e2e.mjs",
@@ -94,7 +99,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "37e4474ae3fffa32d24eab2d4f07d536fafef5a0b3da5f88dc60ee4d0086294d"
+			"sha256": "a4b1dbb257a0dce2e92bb7497682827fae0c90edd28cb56e74dcb37f537c630b"
 		},
 		{
 			"path": "docs/testing.md",

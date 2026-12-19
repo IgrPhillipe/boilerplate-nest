@@ -28,7 +28,7 @@ Overview of the architectural decisions for this boilerplate.
 - A module imports `infra/` in one place only: its `*.module.ts`, which binds the repository token to the Prisma implementation. Services, controllers, schemas and mappers never import `infra/` or Prisma
 - `main.ts`, `app.module.ts`, `app.setup.ts` and `app.logger.ts` wire everything together
 
-Imports use path aliases — see `docs/conventions.md`.
+Imports go through the `@/*` alias — see `docs/standards.md`, "Imports".
 
 ---
 
@@ -150,7 +150,7 @@ JWT-based auth with access + refresh token flow in `src/modules/auth/`:
 Environment variables are validated in `src/config/config.ts` with Zod (`validateEnv`) when `ConfigModule` loads `.env`. Read them through `ConfigService<Env, true>`, injected or in `registerAsync`/`forRootAsync` factories:
 
 ```typescript
-import type { Env } from "@config";
+import type { Env } from "@/config";
 
 constructor(private readonly config: ConfigService<Env, true>) {}
 

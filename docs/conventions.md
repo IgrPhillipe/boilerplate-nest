@@ -216,23 +216,15 @@ The Prisma implementation lives in `src/infra/prisma/repositories/` and is provi
 
 ---
 
-## Path Aliases
+## Imports
 
-Always use aliases — never relative paths between distinct modules.
-
-| Alias        | Resolves to     |
-| ------------ | --------------- |
-| `@config`    | `src/config`    |
-| `@common/*`  | `src/common/*`  |
-| `@infra/*`   | `src/infra/*`   |
-| `@modules/*` | `src/modules/*` |
-| `@tests/*`   | `src/tests/*`   |
+The one alias is `@/*`, which is `src/*` (`docs/standards.md`, "Imports"): `@/common/schemas`, `@/modules/users/repositories`, `@/config`, `@/tests/fixtures/users`. A file imports a sibling or a barrel with `./`; `../` is an error, and so is `@common`, `@infra`, `@modules`, `@config` or `@tests`.
 
 ---
 
 ## Rules
 
-- Never use relative paths between modules — always use `@` aliases
+- Import through `@/*`; `./` only for a sibling file or a barrel; never `../`
 - Controllers must not contain business logic — delegate to services
 - Services must not import Prisma directly — interact via repository interface
 - Repositories (infra) must not contain business logic
@@ -253,8 +245,8 @@ Request and response shapes are Zod schemas, one per file in the module's `schem
 
 ```typescript
 // modules/users/schemas/create-user.schema.ts (emailSchema is defined above it)
-import { textSchema } from "@common/schemas";
-import { Role } from "@modules/users/repositories";
+import { textSchema } from "@/common/schemas";
+import { Role } from "@/modules/users/repositories";
 import { z } from "zod";
 
 export const createUserSchema = z
@@ -288,11 +280,11 @@ Rules:
 - Only `@Body`, `@Query` and `@Param` are validated. `@Req()`, `@Headers()`, `@UploadedFile()`, custom param decorators (`@CurrentUser()`) and a `z.any()` or `z.unknown()` schema reach the handler unchecked: never read client input through them.
 - Request objects are `z.strictObject`, so an unknown field answers 400. Bodies are never coerced: a number sent for a string is a 400. A nullable column takes `.nullish()`, so `null` clears it.
 - A rule on a value that is already stored (an email, a username) never gets stricter than the one that saved it: login takes any non-empty email, and new emails use the pattern in `create-user.schema.ts` (one `@`, no spaces or quotes, a dot in the domain, Unicode included), which accepts the addresses `IsEmail` did (`josé@example.com`, `a!b@example.com`) except quoted local parts.
-- A string a user sends that is stored or searched (email, name, `search`) is built on `textSchema` or refined with `hasNoControlCharacters` (`@common/schemas`): a control character such as NUL answers 400, where Postgres would fail with a 500. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
+- A string a user sends that is stored or searched (email, name, `search`) is built on `textSchema` or refined with `hasNoControlCharacters` (`@/common/schemas`): a control character such as NUL answers 400, where Postgres would fail with a 500. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
 - Invalid input answers `400` with `{ statusCode: 400, error: "Bad Request", message: string[] }`, one `<field>: <problem>` message per problem and per unknown field (`validationExceptionFactory`).
 - A response schema is a plain `z.object`, which strips what it doesn't list. The global `StandardSchemaSerializerInterceptor` passes what a handler returns through the schema of its `@SerializeOptions({ schema })`, so a password, refresh token or `deletedAt` never leaves, even when a handler returns a whole record.
 - Every route handler has `@SerializeOptions({ schema })`, on the handler or its controller, unless it answers `@HttpCode(HttpStatus.NO_CONTENT)` and sends no body. `validation.e2e.ts` runs `findUnserializedHandlers` on every controller and fails on one without. A handler that writes the response itself with `@Res()` isn't covered: don't.
-- Dates in a response use `dateTimeSchema` (`@common/schemas`): a `Date` in the app, an ISO 8601 string on the wire.
+- Dates in a response use `dateTimeSchema` (`@/common/schemas`): a `Date` in the app, an ISO 8601 string on the wire.
 - Request types are `z.infer<typeof schema>` (what the pipe hands the handler); response types are `z.input<typeof schema>` (what the handler returns, before the serializer).
 - `.meta({ id: "CreateUserDto" })` names the Swagger component of a request or response object, and `.meta({ description })` documents a field. Swagger reads the schemas: no `@ApiProperty`.
 - Always export schemas and their types via the folder's `index.ts` barrel.
@@ -329,7 +321,7 @@ src/
 Validated in `src/config/config.ts` with Zod. `ConfigModule.forRoot({ validate: validateEnv })` loads `.env`, validates it once at startup, and `ConfigService` serves the parsed values. Never read `process.env` or the config at module load: inject the service, or use an async factory.
 
 ```typescript
-import type { Env } from "@config";
+import type { Env } from "@/config";
 import { ConfigService } from "@nestjs/config";
 
 constructor(private readonly config: ConfigService<Env, true>) {}
