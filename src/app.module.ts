@@ -7,23 +7,8 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { LoggerModule } from "nestjs-pino";
 
 import { AppController } from "./app.controller";
+import { buildLoggerOptions } from "./app.logger";
 import { AppService } from "./app.service";
-
-/** pino-pretty is a dev dependency, so the production Docker image does not ship it. */
-const prettyTransport = () => {
-	try {
-		require.resolve("pino-pretty");
-		return { target: "pino-pretty" };
-	} catch {
-		return undefined;
-	}
-};
-
-const LOG_LEVEL: Record<Env["NODE_ENV"], string> = {
-	development: "debug",
-	production: "info",
-	test: "silent",
-};
 
 @Module({
 	imports: [
@@ -34,17 +19,8 @@ const LOG_LEVEL: Record<Env["NODE_ENV"], string> = {
 		}),
 		LoggerModule.forRootAsync({
 			inject: [ConfigService],
-			useFactory: (config: ConfigService<Env, true>) => {
-				const nodeEnv = config.get("NODE_ENV", { infer: true });
-				return {
-					pinoHttp: {
-						level: LOG_LEVEL[nodeEnv],
-						// Production logs stay as JSON.
-						transport:
-							nodeEnv === "development" ? prettyTransport() : undefined,
-					},
-				};
-			},
+			useFactory: (config: ConfigService<Env, true>) =>
+				buildLoggerOptions(config.get("NODE_ENV", { infer: true })),
 		}),
 		PrismaModule,
 		UsersModule,

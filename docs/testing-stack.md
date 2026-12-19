@@ -23,6 +23,7 @@ Rule tests are only for these. Each file in them keeps 90% line and branch cover
 | Input validation (env)       | `src/config/config.ts` (environment schema)                          | none yet, see section 9              |
 | Persistence errors           | `src/infra/prisma/prisma-exception.filter.ts` (Prisma error to HTTP) | none yet, see section 9              |
 | Rate limits                  | The login throttler in `src/modules/auth/auth.module.ts`             | covered by `auth/**`                 |
+| Secrets in logs              | `src/app.logger.ts` (credential headers redacted)                    | none yet, see section 9              |
 
 An app adds its own domain rules (prices, stock, grades) to this table and to the thresholds in the same PR.
 
@@ -176,8 +177,7 @@ The ESLint block covers `src/**/*.spec.ts` and `src/tests/**/*.ts`. The bans app
 
 ## 9. Not in place yet
 
-- **Secrets in logs.** The request logger (`nestjs-pino`) can print request headers, including `Authorization`, and no test checks that logs hold no token. It needs a `redact` setting and a rule test. Logs are silent when `NODE_ENV=test`.
-- **Coverage floors on two sensitive files.** `src/config/config.ts` has about 83% branch coverage and `src/infra/prisma/prisma-exception.filter.ts` about 50%, so neither is in the thresholds yet.
+- **Coverage floors on three sensitive files.** `src/config/config.ts` has about 83% branch coverage and `src/infra/prisma/prisma-exception.filter.ts` about 50%, so neither is in the thresholds yet. `src/app.logger.ts` has a rule test for the redaction, but its pino-pretty fallback only runs in development, so it has no floor either.
 - **User text as data.** No test sends markup or injection text to a route.
 - **Concurrency.** No test fires parallel requests, for example two refreshes with the same token.
 - **The seed.** `src/infra/prisma/seed.ts` has no content test and is outside coverage.

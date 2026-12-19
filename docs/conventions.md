@@ -31,6 +31,7 @@ src/
 │   └── utils/                  # shared pure utilities
 ├── config/
 │   └── config.ts               # Zod schema, validateEnv, Env type
+├── app.logger.ts               # pino options: log levels, credential headers redacted
 ├── app.setup.ts                # CORS, validation pipe, serializer, Swagger (shared with e2e)
 └── main.ts
 └── tests/
