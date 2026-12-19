@@ -165,6 +165,7 @@ A module that owns data **must** follow this structure. A module without its own
 
 ```
 modules/<module>/
+├── index.ts                     # optional — barrel of what other modules import (users: schemas, module)
 ├── <module>.controller.ts       # @Controller("<plural>") e.g. users
 ├── <module>.service.ts
 ├── <module>.module.ts
@@ -274,7 +275,7 @@ Rules:
 - Request types are `z.infer<typeof schema>` (what the pipe hands the handler); response types are `z.input<typeof schema>` (what the handler returns, before the serializer).
 - `.meta({ id: "CreateUserDto" })` names the Swagger component of a request or response object, and `.meta({ description })` documents a field. Swagger reads the schemas: no `@ApiProperty`.
 - Always export schemas and their types via the folder's `index.ts` barrel.
-- Every controller has `@ApiTags`. Every method has `@ApiOperation`, its success response with the response schema (`@ApiOkResponse({ standardSchema })`, `@ApiCreatedResponse`, or `@ApiResponse({ status, standardSchema })` when it answers 200 to a `POST`; a 204 takes `@ApiNoContentResponse` or `@ApiResponse({ status: 204 })`), `@ApiBadRequestResponse` when it takes a body or a query, and the error responses it can answer (401, 403, 404, 409, 429).
+- Every controller has `@ApiTags`. Every method has `@ApiOperation`, its success response with the response schema (`@ApiOkResponse({ standardSchema })`, `@ApiCreatedResponse`, or `@ApiResponse({ status, standardSchema })` when it answers 200 to a `POST`; a 204 takes `@ApiNoContentResponse` or `@ApiResponse({ status: 204 })`), `@ApiBadRequestResponse` on every route with a body or a query (today `POST /auth/login`, `GET /users`, `POST /users`, `PUT /users/:id`, plus `POST /auth/refresh`; `POST /auth/logout`, `GET /users/:id` and `DELETE /users/:id` have none, since a path param can't be invalid over HTTP), and the error responses it can answer (401, 403, 404, 409, 429).
 
 ---
 
