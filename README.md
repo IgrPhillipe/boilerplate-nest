@@ -24,7 +24,7 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 
 ### Prerequisites
 
-- Node.js 24 (see `.nvmrc`; the Docker image uses `node:24-alpine`)
+- Node.js 26 (see `.nvmrc`; the Docker image uses `node:26-alpine`)
 - pnpm 12 (pinned in `package.json`; `corepack enable` picks it up)
 - Docker, for the local PostgreSQL database
 
