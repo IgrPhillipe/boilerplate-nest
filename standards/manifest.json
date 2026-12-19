@@ -41,6 +41,11 @@
 			"sha256": "fc687b9745e9ea70899ff4fd420241781d60ec479d897b725735b3c453b777f1"
 		},
 		{
+			"path": "standards/migrations/0005-file-naming.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "a88531f86a139d0624ac2c6bbd16f0be484c843e1b7fb2cd849348aa0c96ab2f"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
@@ -58,7 +63,7 @@
 		{
 			"path": "standards/biome.base.json",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "472155736996320ea68ae4a6dfc071e5c1a5f90083a3bd28849a1ef19b1d8fa1"
+			"sha256": "189ce853603209f6f014f31223fe3b30dc27b2b9578a24267d3977aca8a18724"
 		},
 		{
 			"path": "standards/prefer-const-arrow.grit",
@@ -89,7 +94,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "064f58ae8b1c3b95963932e7c7bd1ea48201a4c664d47a4a960ec70918cc925c"
+			"sha256": "37e4474ae3fffa32d24eab2d4f07d536fafef5a0b3da5f88dc60ee4d0086294d"
 		},
 		{
 			"path": "docs/testing.md",
@@ -342,19 +347,19 @@
 			"sha256": "eddee38ad66ec23cf97d2cff3320c48d31698074f159bfa55dc64fd9c963e62a"
 		},
 		{
-			"path": "src/features/shared/utils/regex/emailRegexp.spec.ts",
+			"path": "src/features/shared/utils/regex/emailRegex.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "cbab683b38f258969c074b6f70845784da3b293f5e458b73a3f894723976653a"
+			"sha256": "ea2936e35931374dee6729eb88942a31b9d61a9b7073f3246af3e21dec4d9554"
 		},
 		{
-			"path": "src/features/shared/utils/regex/emailRegexp.ts",
+			"path": "src/features/shared/utils/regex/emailRegex.ts",
 			"stacks": ["next", "vite"],
 			"sha256": "d88da0ce5f7743fb272aac71a1ef4d20d6f1b0cda1057334ca203b7ff9721bfb"
 		},
 		{
 			"path": "src/features/shared/utils/regex/index.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "951d79505d84924f9127a3640be18619dafb2e9e3fafd5d0842add7c6f1b283c"
+			"sha256": "0e23dded21be5afb55867548be1b63859adaf534c812421ace372dbee1499bd2"
 		},
 		{
 			"path": "src/features/shared/utils/regex/phoneRegexp.spec.ts",
