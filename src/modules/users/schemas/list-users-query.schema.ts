@@ -1,3 +1,4 @@
+import { textSchema } from "@common/schemas";
 import { z } from "zod";
 
 export const MAX_PAGE_SIZE = 100;
@@ -6,7 +7,7 @@ export const MAX_PAGE_SIZE = 100;
 export const listUsersQuerySchema = z.strictObject({
 	page: z.coerce.number().int().min(1).default(1),
 	limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(10),
-	search: z.string().optional(),
+	search: textSchema.optional(),
 });
 
 export type ListUsersQueryDto = z.infer<typeof listUsersQuerySchema>;

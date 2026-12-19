@@ -87,6 +87,19 @@ describe("Users", () => {
 			expect(response.body.message).toEqual([message]);
 		});
 
+		test("answers 400 when the search has a control character", async () => {
+			const response = await t
+				.api()
+				.get("/users")
+				.query({ search: "user\u0000" })
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([
+				"search: Control characters are not allowed",
+			]);
+		});
+
 		test("returns the first page of up to 10 users when page and limit are missing", async () => {
 			const response = await t
 				.api()
@@ -283,6 +296,37 @@ describe("Users", () => {
 			expect(response.body.message).toEqual([message]);
 		});
 
+		test.each([
+			{
+				problem: "the email has a control character",
+				body: { ...NEW_USER, email: "new\u0000@example.com" },
+				message: "email: Control characters are not allowed",
+			},
+			{
+				problem: "the email domain has no dot",
+				body: { ...NEW_USER, email: "new@example" },
+				message: "email: Invalid email address",
+			},
+			{
+				problem: "the name has a control character",
+				body: { ...NEW_USER, name: "New\u0000User" },
+				message: "name: Control characters are not allowed",
+			},
+		])(
+			"saves nothing and answers 400 when $problem",
+			async ({ body, message }) => {
+				const response = await t
+					.api()
+					.post("/users")
+					.auth(admin.token, { type: "bearer" })
+					.send(body);
+
+				expect(response.status).toBe(400);
+				expect(response.body.message).toEqual([message]);
+				expect(await t.prisma.user.count()).toBe(3);
+			},
+		);
+
 		test("accepts the email of a deleted user", async () => {
 			await t
 				.api()
@@ -420,6 +464,44 @@ describe("Users", () => {
 			expect(response.status).toBe(400);
 			expect(response.body.message).toEqual([message]);
 		});
+
+		test.each([
+			{
+				problem: "the email has a control character",
+				body: { email: "user\u0000@example.com" },
+				message: "email: Control characters are not allowed",
+			},
+			{
+				problem: "the email domain has no dot",
+				body: { email: "user@example" },
+				message: "email: Invalid email address",
+			},
+			{
+				problem: "the name has a control character",
+				body: { name: "Renamed\u0000User" },
+				message: "name: Control characters are not allowed",
+			},
+		])(
+			"changes nothing and answers 400 when $problem",
+			async ({ body, message }) => {
+				const before = await t.prisma.user.findUniqueOrThrow({
+					where: { id: user.id },
+				});
+
+				const response = await t
+					.api()
+					.put(`/users/${user.id}`)
+					.auth(user.token, { type: "bearer" })
+					.send(body);
+
+				const after = await t.prisma.user.findUniqueOrThrow({
+					where: { id: user.id },
+				});
+				expect(response.status).toBe(400);
+				expect(response.body.message).toEqual([message]);
+				expect(after).toEqual(before);
+			},
+		);
 
 		test("clears the name when it is sent as null", async () => {
 			await t.prisma.user.update({

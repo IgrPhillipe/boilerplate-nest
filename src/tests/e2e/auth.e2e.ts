@@ -130,6 +130,18 @@ describe("Auth", () => {
 			expect(response.status).toBe(400);
 			expect(response.body.message).toEqual([message]);
 		});
+
+		test("answers 400 when the email has a control character", async () => {
+			const response = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: "user\u0000@example.com", password: TEST_PASSWORD });
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([
+				"email: Control characters are not allowed",
+			]);
+		});
 	});
 
 	describe("POST /auth/refresh", () => {

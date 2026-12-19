@@ -1,17 +1,26 @@
+import {
+	hasNoControlCharacters,
+	NO_CONTROL_CHARACTERS,
+	textSchema,
+} from "@common/schemas";
 import { Role } from "@modules/users/repositories";
 import { z } from "zod";
 
 /**
- * Any address with one `@`, no spaces and no quotes, Unicode included
- * (`josé@example.com`, `a!b@example.com`). Zod's default email pattern is
- * stricter than the `IsEmail` that saved the existing accounts.
+ * One `@`, no spaces or quotes, and a dot in the domain, Unicode included
+ * (`josé@example.com`, `a!b@example.com`): what `IsEmail` accepted for the
+ * existing accounts. Zod's default email pattern is stricter.
  */
-const emailSchema = z.email({ pattern: z.regexes.unicodeEmail });
+const EMAIL = /^[^\s@"]{1,64}@(?=[^\s@]{1,255}$)[^\s@.]+(?:\.[^\s@.]+)+$/u;
+
+const emailSchema = z
+	.email({ pattern: EMAIL })
+	.refine(hasNoControlCharacters, NO_CONTROL_CHARACTERS);
 
 export const createUserSchema = z
 	.strictObject({
 		email: emailSchema.meta({ description: "User email" }),
-		name: z.string().min(1).nullish().meta({ description: "User name" }),
+		name: textSchema.min(1).nullish().meta({ description: "User name" }),
 		password: z.string().min(8).meta({ description: "User password" }),
 		role: z.enum(Role).optional().meta({
 			description: "User role. Only admins can set it.",
