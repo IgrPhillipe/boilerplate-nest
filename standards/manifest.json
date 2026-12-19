@@ -21,6 +21,11 @@
 			"sha256": "60ace8c9fdcdef9f088b0f2ee6900301c80d5293c6eb6bca72d9f5b6babd32ac"
 		},
 		{
+			"path": "standards/migrations/0001-node-26.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "dc5162bd3fbe15509a8ba83b2e939ec45879b829369ebe181007532c65c8e3fb"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
@@ -84,7 +89,7 @@
 		{
 			"path": ".nvmrc",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53"
+			"sha256": "20d2add851bf39edcc6b5e830930f962db7e19dffa2cab8610eed551eda6c302"
 		},
 		{
 			"path": ".husky/pre-push",
@@ -104,7 +109,7 @@
 		{
 			"path": ".github/dependabot.yml",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "fe44a1d0b799d7dccfe80dadbf0a6222114ccc18445d62eb92acc9e2e1629019"
+			"sha256": "7bdb08fb4f9a87cde78f34cf7adb46ce4a244e663d0828af421734fcf388b646"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",
