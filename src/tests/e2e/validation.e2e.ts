@@ -1,4 +1,4 @@
-import { findUnvalidatedParams } from "@common/pipes";
+import { findUnserializedHandlers, findUnvalidatedParams } from "@common/pipes";
 import { AuthController } from "@modules/auth/auth.controller";
 import { UsersController } from "@modules/users/users.controller";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -23,6 +23,12 @@ describe("Validation", () => {
 			expect.arrayContaining([AppController, AuthController, UsersController]),
 		);
 		expect(unvalidated).toEqual([]);
+	});
+
+	test("leaves no route that sends a body without a response schema", () => {
+		const unserialized = findUnserializedHandlers(listControllers(t));
+
+		expect(unserialized).toEqual([]);
 	});
 
 	test("answers 400 with the field and problem of each error when the input is invalid", async () => {

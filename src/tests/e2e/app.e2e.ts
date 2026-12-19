@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from "@nestjs/common";
 import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
 import {
 	afterAll,
@@ -27,7 +28,11 @@ describe("App helpers", () => {
 				override: [
 					{
 						provide: AppService,
-						useValue: { getHealth: () => ({ status: "replaced" }) },
+						useValue: {
+							getHealth: () => {
+								throw new ServiceUnavailableException();
+							},
+						},
 					},
 				],
 			});
@@ -37,7 +42,7 @@ describe("App helpers", () => {
 		test("answers with the replacement when a provider is overridden", async () => {
 			const response = await t.api().get("/health");
 
-			expect(response.body).toEqual({ status: "replaced" });
+			expect(response.status).toBe(503);
 		});
 	});
 

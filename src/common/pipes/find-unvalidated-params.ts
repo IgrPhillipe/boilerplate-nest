@@ -5,6 +5,8 @@ import {
 } from "@nestjs/common/constants.js";
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum.js";
 
+import { methodsOf } from "./controller-methods";
+
 /** What Nest stores for each decorated argument of a handler. */
 type RouteArg = { index: number; data?: unknown; schema?: unknown };
 
@@ -12,20 +14,6 @@ const DECORATORS: Partial<Record<RouteParamtypes, string>> = {
 	[RouteParamtypes.BODY]: "@Body",
 	[RouteParamtypes.QUERY]: "@Query",
 	[RouteParamtypes.PARAM]: "@Param",
-};
-
-const methodsOf = (controller: Type): string[] => {
-	const names = new Set<string>();
-	for (
-		let proto: object | null = controller.prototype as object;
-		proto && proto !== Object.prototype;
-		proto = Object.getPrototypeOf(proto) as object | null
-	) {
-		for (const name of Object.getOwnPropertyNames(proto)) {
-			if (name !== "constructor") names.add(name);
-		}
-	}
-	return [...names];
 };
 
 const unvalidatedArgsOf = (controller: Type, method: string): string[] => {

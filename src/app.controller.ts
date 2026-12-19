@@ -1,8 +1,9 @@
 import { Public } from "@common/decorators";
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, SerializeOptions } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 
-import { AppService, type HealthResponse } from "./app.service";
+import { AppService } from "./app.service";
+import { type HealthDto, healthSchema } from "./health.schema";
 
 @ApiTags("health")
 @Controller()
@@ -11,9 +12,13 @@ export class AppController {
 
 	@Public()
 	@Get("health")
+	@SerializeOptions({ schema: healthSchema })
 	@ApiOperation({ summary: "Health check" })
-	@ApiOkResponse({ description: "Service is healthy" })
-	getHealth(): HealthResponse {
+	@ApiOkResponse({
+		description: "Service is healthy",
+		standardSchema: healthSchema,
+	})
+	getHealth(): HealthDto {
 		return this.appService.getHealth();
 	}
 }

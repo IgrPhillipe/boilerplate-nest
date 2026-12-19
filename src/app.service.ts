@@ -1,12 +1,10 @@
 import { Injectable } from "@nestjs/common";
 
-export type HealthResponse = {
-	status: "ok";
-};
+import type { HealthDto } from "./health.schema";
 
 @Injectable()
 export class AppService {
-	getHealth(): HealthResponse {
+	getHealth(): HealthDto {
 		return { status: "ok" };
 	}
 }
