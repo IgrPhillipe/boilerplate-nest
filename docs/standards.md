@@ -49,24 +49,26 @@ A hook that fails is fixed, never skipped with `--no-verify`.
 
 ## Environment variables
 
-- A Zod schema validates them once, at startup. The app doesn't start when one is missing or invalid, and the error names it.
-- One config module (`src/config/`) reads them; the rest of the code imports the parsed, typed values from it and never reads `process.env` or `import.meta.env`.
+- A Zod schema validates them when the app starts or first loads its config (Next.js validates on the first import of `src/config/`). A missing or invalid variable stops the app with an error that names it.
+- Every variable the app uses is in the schema, even one a library reads by itself; such an entry only validates it.
+- One config module (`src/config/`) reads them; the rest of `src/` imports the parsed, typed values from it. Two exceptions: values the framework provides (`process.env.NODE_ENV`, `import.meta.env.DEV`, `import.meta.env.MODE`) may be read directly, and a CLI script such as the seed passes `process.env` to a validator of the config module. Tool configs at the root (Prisma, Vitest, Playwright) read what they need.
 - `.env.example` lists every variable, with a placeholder value. A new variable goes into the schema, `.env.example` and the table in `docs/conventions.md` in the same change.
-- Secrets are never committed. `.env` and `.env.*` are ignored, except `.env.example`, which holds no real value. A secret that reached git is rotated, not only deleted.
+- Secrets are never committed. `.env` and `.env.*` are ignored, except the examples (`.env.example`, `.env.*.example`), which hold no real value. A secret that reached git is rotated, not only deleted.
 - A variable the browser receives (`NEXT_PUBLIC_*`, `VITE_*`) is public: never put a secret in one.
 
 ## Errors
 
-- No swallowed errors: never an empty `catch`, or one that only logs and carries on. Catch an error to handle it, to add context (rethrow with `{ cause }`), or to turn it into a boundary error.
-- Inside the app, throw errors that say what went wrong in its own terms (not found, conflict, not allowed). At the boundary (an HTTP handler, a server action, a form), one place maps them to a status or a message for the user.
+- No swallowed errors: never an empty `catch`. Catch an error to handle it (a fallback value counts), to add context (rethrow with `{ cause }`), or to turn it into a boundary error. Logging it and carrying on is fine only when carrying on is intended, such as the mock worker in development that fails to start.
+- Throw typed errors that say what went wrong (not found, conflict, not allowed); in Nest these are its HTTP exceptions. Errors from outside the app (the database, another service) are mapped to them in one place at the boundary, as nest's `PrismaExceptionFilter` maps Prisma errors to 404 and 409.
 - Clients never get a stack trace, a database message or an internal path: they get a status and a stable message, and the details go to the log.
 - Invalid input is the client's error (400 or a form message), never a 500.
 
 ## Logs
 
 - Structured: one event per line, JSON in production, with the context in fields (`{ userId, orderId }`) rather than in the message text. Server code logs through the app's logger, not `console`.
-- Never log secrets or personal data: passwords, tokens, cookies, `Authorization` headers, whole request bodies, emails, document numbers. Log an id instead.
+- Never log secrets or personal data: passwords, tokens, cookies, whole request bodies, emails, document numbers. Log an id instead. A request logger redacts the `Authorization`, `Cookie` and `Set-Cookie` headers.
 - Levels: `error` when someone has to act, `warn` for the unexpected that was handled, `info` for lifecycle events (startup, a request, a job), `debug` for development only.
+- A CLI script, such as the seed, may print to the console for the person running it, but never a secret.
 
 ## Testing
 
