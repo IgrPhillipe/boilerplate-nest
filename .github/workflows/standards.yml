@@ -18,9 +18,9 @@ concurrency:
 
 jobs:
   # Every commit of a pull request follows commitlint.config.mjs, even one made
-  # where the commit-msg hook isn't installed. Dependabot writes its own.
+  # where the commit-msg hook isn't installed. Dependabot's pull requests write their own.
   commits:
-    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

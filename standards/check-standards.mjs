@@ -60,7 +60,6 @@ const format = (value, depth = 0) => {
 
 const serialize = (manifest) => `${format(manifest)}\n`;
 
-/** The stack this repository is, from `standards.stack` in package.json. */
 /** The `standards` field of package.json: stack, migration and base. */
 const readStandards = (manifest) => {
 	const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -80,10 +79,13 @@ const frontmatter = (text) => {
 	const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
 	if (match === null) return null;
 	return Object.fromEntries(
-		match[1].split("\n").map((line) => {
-			const at = line.indexOf(":");
-			return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
-		}),
+		match[1]
+			.split("\n")
+			.filter((line) => line.includes(":"))
+			.map((line) => {
+				const at = line.indexOf(":");
+				return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+			}),
 	);
 };
 
@@ -95,7 +97,10 @@ const frontmatter = (text) => {
 const migrationProblems = (manifest, standards) => {
 	const stacks = Object.keys(manifest.repositories);
 	const listed = new Set(manifest.files.map((file) => file.path));
-	const names = readdirSync(join(ROOT, MIGRATIONS)).sort();
+	// Dotfiles, such as macOS .DS_Store, aren't migrations.
+	const names = readdirSync(join(ROOT, MIGRATIONS))
+		.filter((name) => !name.startsWith("."))
+		.sort();
 	const problems = [];
 	const ids = [];
 	for (const name of names) {
@@ -133,9 +138,15 @@ const migrationProblems = (manifest, standards) => {
 		if (id !== expected) problems.push(`migration ${id} should be ${expected}`);
 	});
 	const migration = standards.migration;
+	const newest = ids.at(-1) ?? "0000";
 	if (migration !== "0000" && !ids.includes(migration)) {
 		problems.push(
 			`package.json "standards.migration" must be "0000" or a migration number; got ${JSON.stringify(migration)}`,
+		);
+	} else if (standards.base === null && migration !== newest) {
+		// A boilerplate (no base to sync from) is at its newest migration.
+		problems.push(
+			`package.json "standards.migration" must be the newest migration, "${newest}", in a boilerplate`,
 		);
 	}
 	if (standards.base !== null && typeof standards.base !== "string") {
@@ -245,7 +256,11 @@ const headOf = (repository, ref) => {
 	const output = execFileSync(
 		"git",
 		["ls-remote", `https://github.com/${repository}.git`, `refs/heads/${ref}`],
-		{ encoding: "utf8", timeout: 30_000 },
+		{
+			encoding: "utf8",
+			timeout: 30_000,
+			env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+		},
 	);
 	return output.split("\t")[0] || null;
 };
@@ -326,6 +341,12 @@ const git = (...args) =>
  * was added, so every change to the standard says how a project takes it.
  */
 const requireMigration = (base) => {
+	try {
+		git("cat-file", "-e", `${base}^{commit}`);
+	} catch {
+		console.error(`standards: ${base} isn't a commit here; fetch it first.`);
+		process.exit(1);
+	}
 	let before;
 	try {
 		before = JSON.parse(git("show", `${base}:standards/manifest.json`));
@@ -338,7 +359,7 @@ const requireMigration = (base) => {
 		new Map(
 			manifest.files
 				.filter((file) => !isMigration(file.path))
-				.map((file) => [file.path, file.sha256]),
+				.map((file) => [file.path, `${file.sha256} ${file.stacks.join(",")}`]),
 		);
 	const old = hashes(before);
 	const now = hashes(readManifest());
@@ -351,6 +372,24 @@ const requireMigration = (base) => {
 			.map((file) => file.path)
 			.filter((path) => MIGRATION_NAME.test(path.split("/").at(-1)));
 	const known = new Set(migrations(before));
+	// A merged migration never changes: a correction is a new migration.
+	const nowHashes = new Map(
+		readManifest().files.map((file) => [file.path, file.sha256]),
+	);
+	const rewritten = before.files.filter(
+		(file) => known.has(file.path) && nowHashes.get(file.path) !== file.sha256,
+	);
+	if (rewritten.length > 0) {
+		console.error(
+			[
+				"Merged migrations changed or were removed:",
+				...rewritten.map((file) => `  ${file.path}`),
+				"",
+				"A merged migration doesn't change; add a new one to correct it.",
+			].join("\n"),
+		);
+		process.exit(1);
+	}
 	const added = migrations(readManifest()).filter((path) => !known.has(path));
 
 	if (changed.length > 0 && added.length === 0) {

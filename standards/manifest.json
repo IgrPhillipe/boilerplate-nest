@@ -13,7 +13,7 @@
 		{
 			"path": "standards/check-standards.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "283148cbe2934c9bffe950baac2d35225679ea9267d2169aca6870a2fdf5735a"
+			"sha256": "0e33c79826f7b760cf64c96a232b3d1723b2132a6e52a8938ce37c31b5c90733"
 		},
 		{
 			"path": "standards/migrations/README.md",
