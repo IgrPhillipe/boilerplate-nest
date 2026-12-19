@@ -150,7 +150,7 @@ JWT secrets must be at least 32 characters and differ from each other; in produc
 
 ## Tests
 
-Contract tests exercise each route from request to database; rule tests cover only the sensitive list (auth, tokens and secrets, persistence, validation, rate limits). The standard, with the route table, is [docs/testing.md](testing.md).
+Contract tests exercise each route from request to database; rule tests cover only the sensitive list (auth, tokens and secrets, persistence, validation, rate limits). The standard is [docs/testing.md](testing.md), and the route table is in [docs/testing-stack.md](testing-stack.md).
 
 ```
 src/

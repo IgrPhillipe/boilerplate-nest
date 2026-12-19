@@ -89,7 +89,7 @@ docs/              Architecture, coding conventions and the test standard
 .agents/skills/    AI-agent skills (linked from .claude/skills/)
 ```
 
-See [docs/architecture.md](docs/architecture.md) for layers, auth and the repository pattern, [docs/conventions.md](docs/conventions.md) for naming and the module scaffold, and [docs/testing.md](docs/testing.md) for how to write tests.
+See [docs/architecture.md](docs/architecture.md) for layers, auth and the repository pattern, [docs/conventions.md](docs/conventions.md) for naming and the module scaffold, and [docs/testing.md](docs/testing.md) and [docs/testing-stack.md](docs/testing-stack.md) for how to write tests.
 
 ## License
 

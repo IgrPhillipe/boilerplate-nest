@@ -1,0 +1,178 @@
+# Testing in this stack
+
+How this repository meets [`testing.md`](testing.md). It is a NestJS 12 API with Prisma 7 and Postgres. The API has no browser, so there are no journeys: the tests are contracts (Vitest and Supertest against a real test database) and rules (Vitest, no database). Vitest runs both as two projects, `unit` and `e2e`, in `vitest.config.mts`.
+
+## 1. Kinds and runners
+
+| Kind     | Runner                           | File                                | Runs                                   |
+| -------- | -------------------------------- | ----------------------------------- | -------------------------------------- |
+| Contract | Vitest project `e2e` + Supertest | `src/tests/e2e/<module>.e2e.ts`     | `pnpm test:e2e`, and in CI (`e2e` job) |
+| Rule     | Vitest project `unit`            | `<file>.spec.ts` next to the source | `pnpm test`, and in CI (`ci` job)      |
+
+A contract test boots the real `AppModule` with the same setup as `main.ts` (`configureApp`), so pipes, guards, filters and Prisma run as in production. Journey and content tests aren't used here.
+
+## 2. Sensitive modules
+
+Rule tests are only for these. Each file in them keeps 90% line and branch coverage on its own (`perFile: true` in `vitest.config.mts`).
+
+| Area                         | Paths                                                                | Threshold glob                       |
+| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------ |
+| Auth and permissions, tokens | `src/modules/auth/**` (service, guards, strategies, controller)      | `src/modules/auth/**`                |
+| Permission rules, hashing    | `src/modules/users/users.service.ts`                                 | `src/modules/users/users.service.ts` |
+| Input validation             | `src/config/config.ts` (environment schema)                          | none yet, see section 9              |
+| Persistence errors           | `src/infra/prisma/prisma-exception.filter.ts` (Prisma error to HTTP) | none yet, see section 9              |
+| Rate limits                  | The login throttler in `src/modules/auth/auth.module.ts`             | covered by `auth/**`                 |
+
+An app adds its own domain rules (prices, stock, grades) to this table and to the thresholds in the same PR.
+
+## 3. How each rule is met
+
+| Rule       | Mechanism                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Clock      | `src/tests/setup.ts`, a setup file of both projects, calls `vi.useFakeTimers({ toFake: ["Date"], now: NOW, shouldAdvanceTime: true })` in `beforeEach` and `vi.useRealTimers()` in `afterEach`. Only `Date` is faked and it ticks. A test about expiry calls `vi.setSystemTime`. `src/tests/fixtures/clock.spec.ts` checks it. |
+| Time zone  | The same setup file sets `process.env.TZ = TIME_ZONE` (`America/Sao_Paulo`, from `src/tests/fixtures/clock.ts`) before any test, in both projects. The app under test runs in the same process. Postgres keeps UTC.                                                                                                            |
+| Network    | Contract tests reach only the Postgres database `<DB_NAME>_e2e`, which `src/tests/e2e/global-setup.ts` migrates with `prisma migrate deploy`. The app has no outside service today; when it gets one, a test replaces it with `createTestApp({ override })`.                                                                   |
+| Storage    | `reset(t)` in `beforeEach` truncates every table except `_prisma_migrations` (`TRUNCATE ... RESTART IDENTITY CASCADE`) and clears the throttler storage. The test builds its rows with `createUser` or the API. `src/tests/e2e/app.e2e.ts` proves the reset.                                                                   |
+| API errors | —  There is no browser. A contract test sends the bad input itself (wrong password, malformed email, expired token) and reads the real error response.                                                                                                                                                                         |
+| Session    | —  The API has no browser session. A token comes from `POST /auth/login` (`login`, `signIn`) for a fixture user, and an expired or forged token is built in the test.                                                                                                                                                          |
+| Retries    | `retry: 0` in `vitest.config.mts`.                                                                                                                                                                                                                                                                                             |
+| Parallel   | Rule test files run in parallel. The `e2e` project sets `fileParallelism: false`, because the files share one database. Tests in a file don't depend on each other's order.                                                                                                                                                    |
+| Coverage   | `coverage.thresholds` in `vitest.config.mts`: 90% lines and branches with `perFile: true` on the globs of section 2. `pnpm test:coverage` runs both projects, so a contract test counts.                                                                                                                                       |
+
+## 4. The test app
+
+`src/tests/e2e/app.ts`:
+
+- `createTestApp({ override })` boots `AppModule` with `configureApp` and returns `{ app, prisma, api, close }`. `api()` is a fresh Supertest request. `override` is a list of `{ provide, useValue }` that replace providers, for outside services.
+- `createLimitedTestApp(limit)` is `createTestApp` with the login throttler set to `limit` attempts. It reads the throttlers the app configures, changes only `login`, and keeps the window (`LOGIN_RATE_TTL_MS`) and the other throttlers.
+- `reset(t)` empties every table except `_prisma_migrations`, with its sequences, and clears the throttler hits and blocks. Table names come from the database, so a new model needs no change.
+- `login(t, email)` calls `POST /auth/login` and returns the token pair. `signIn(t, { email, role })` creates a user and logs them in; it returns `{ id, token }`.
+
+`src/tests/fixtures/`:
+
+- `clock.ts` exports `NOW` and `TIME_ZONE`.
+- `users.ts` has `TEST_PASSWORD`, `createUser(prisma, data)` (saves a user with that password), `buildUserRecord` and `buildActor` for rule tests.
+- `env.ts` has `buildEnv`, a valid environment for `validateEnv`.
+
+The e2e project sets `NODE_ENV=test`, a fixed `JWT_ACCESS_EXPIRES_IN` and a high `LOGIN_RATE_LIMIT`, so only the rate-limit tests meet the limit.
+
+**`createdAt` and the fake clock.** `createdAt` has `@default(now())`, so the Postgres clock fills it, not `Date`. A test never expects `createdAt` to equal `NOW`. Values the app sets with `Date`, such as `deletedAt`, start at `NOW` and tick forward, so a test checks them against a range from `NOW`.
+
+## 5. Templates
+
+`t` is the test app each file builds in `beforeAll`, `service` the `UsersService` built in `beforeEach`.
+
+Contract:
+
+```ts
+// src/tests/e2e/users.e2e.ts
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "vitest";
+
+import { createTestApp, reset, signIn, type TestApp } from "./app";
+
+describe("Users", () => {
+	let t: TestApp;
+
+	beforeAll(async () => {
+		t = await createTestApp();
+	});
+	beforeEach(() => reset(t));
+	afterAll(() => t.close());
+
+	describe("DELETE /users/:id", () => {
+		test("answers 403 when a user deletes another user's account", async () => {
+			const user = await signIn(t, { email: "user@example.com" });
+			const other = await signIn(t, { email: "other@example.com" });
+
+			const response = await t
+				.api()
+				.delete(`/users/${other.id}`)
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(403);
+		});
+	});
+});
+```
+
+Rule:
+
+```ts
+// src/modules/users/users.service.spec.ts
+import { ForbiddenException } from "@nestjs/common";
+import { buildActor } from "@tests/fixtures/users";
+import { describe, expect, test } from "vitest";
+
+describe("UsersService", () => {
+	test("rejects a role change when users edit their own account", async () => {
+		const self = buildActor({ userId: "user-1" });
+
+		const update = service.update(self, "user-1", { role: "ADMIN" });
+
+		await expect(update).rejects.toBeInstanceOf(ForbiddenException);
+	});
+});
+```
+
+A contract that saves data reads the row back with `t.prisma` and checks the response holds no password, hash or refresh token (`src/tests/e2e/users.e2e.ts`).
+
+## 6. Route table
+
+| Route                | Access               | Allowed case                                                         | Denied cases                                                                                                                            | Test                          |
+| -------------------- | -------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `GET /health`        | Public               | answers ok when no token is sent                                     | none: public route                                                                                                                      | `health.e2e.ts`               |
+| `POST /auth/login`   | Public, rate-limited | returns an access and a refresh token when the password is right     | 401 wrong password; unknown email answered like a wrong password; 400 malformed email; 429 over the limit                               | `auth.e2e.ts`                 |
+| `POST /auth/refresh` | Refresh token        | returns a new token pair when the refresh token is valid             | 401 no token; 401 access token instead; 401 token used a second time; 401 after logout                                                  | `auth.e2e.ts`                 |
+| `POST /auth/logout`  | Signed in            | clears the saved refresh token (204)                                 | 401 no token                                                                                                                            | `auth.e2e.ts`                 |
+| `GET /users`         | Signed in            | returns a page of users without their secrets                        | 401 no token; 401 refresh token, expired token, token signed with another secret, deleted user; 400 page size over 100                  | `users.e2e.ts`, `auth.e2e.ts` |
+| `GET /users/:id`     | Signed in            | returns the user when the id exists                                  | 401 no token; 404 unknown or deleted user                                                                                               | `users.e2e.ts`                |
+| `POST /users`        | Admin                | creates the user, with a hashed password, when an admin sends it     | 401 no token; 403 caller isn't an admin; 409 email taken                                                                                | `users.e2e.ts`                |
+| `PUT /users/:id`     | Owner or admin       | updates the user's own account; an admin changes another user's role | 401 no token; 403 another user's account; 403 a user changes an admin's password; 403 a user makes themselves an admin; 409 email taken | `users.e2e.ts`                |
+| `DELETE /users/:id`  | Owner or admin       | deletes the user's own account; an admin deletes another user        | 401 no token; 403 another user's account; 404 unknown id                                                                                | `users.e2e.ts`                |
+
+## 7. Commands and CI
+
+| Command              | Runs here                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm test`          | Rule tests (project `unit`, `src/**/*.spec.ts`). No database.                               |
+| `pnpm test:coverage` | Both projects with the coverage thresholds. Needs the database: run `pnpm db:up` first.     |
+| `pnpm test:e2e`      | Contract tests (project `e2e`, `src/tests/e2e/*.e2e.ts`). Needs the database: `pnpm db:up`. |
+| `pnpm check`         | `pnpm lint` (Biome and ESLint), `pnpm type-check` and `pnpm test` (the pre-push hook).      |
+
+CI (`.github/workflows/ci.yml`) has two jobs on every PR. `ci` runs type-check, lint, `pnpm test` and the build. `e2e` starts a Postgres service and runs `pnpm test:coverage`.
+
+## 8. Enforcement
+
+Items of section 11 of `testing.md`:
+
+| Item                                 | Rule or setting                                                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test`, never `it`                   | `vitest/consistent-test-it` (`fn: "test"`, `withinDescribe: "test"`), `eslint.config.mjs`                                                   |
+| Lowercase titles, no banned words    | `vitest/valid-title`: `mustMatch` `^[^A-Z]` on tests, and `disallowedWords` `should`, `works`, `correctly`, `properly`, `test`              |
+| No focused tests                     | `vitest/no-focused-tests`                                                                                                                   |
+| A skip needs a reason                | `vitest/no-disabled-tests` flags every skip, and `@eslint-community/eslint-comments/require-description` makes the disable comment say why  |
+| No conditions or `try` in a test     | `vitest/no-conditional-in-test`, and `no-restricted-syntax` for a `try` inside `test(...)`. Loops are left to review.                       |
+| No fixed waits                       | `no-restricted-globals` for `setTimeout` and `setInterval`; `no-restricted-imports` for `timers`, `timers/promises` and their `node:` forms |
+| Every test asserts                   | `vitest/expect-expect`                                                                                                                      |
+| Each runner picks only its own files | `unit` includes `src/**/*.spec.ts`; `e2e` includes `src/tests/e2e/*.e2e.ts`, so a nested folder isn't picked up                             |
+| No globals                           | Vitest `globals` is off (the default) and `tsconfig.json` has no `vitest/globals` types                                                     |
+| No retries                           | `retry: 0`                                                                                                                                  |
+| Runs in `TIME_ZONE`                  | `process.env.TZ` in `src/tests/setup.ts`, with `clock.spec.ts`                                                                              |
+| Coverage thresholds                  | `coverage.thresholds` with `perFile: true`, section 2                                                                                       |
+
+The ESLint block covers `src/**/*.spec.ts` and `src/tests/**/*.ts`. The bans apply to test bodies only; helpers in `src/tests/` may loop.
+
+## 9. Not in place yet
+
+- **Secrets in logs.** The request logger (`nestjs-pino`) can print request headers, including `Authorization`, and no test checks that logs hold no token. It needs a `redact` setting and a rule test. Logs are silent when `NODE_ENV=test`.
+- **Coverage floors on two sensitive files.** `src/config/config.ts` has about 83% branch coverage and `src/infra/prisma/prisma-exception.filter.ts` about 50%, so neither is in the thresholds yet.
+- **User text as data.** No test sends markup or injection text to a route.
+- **Concurrency.** No test fires parallel requests, for example two refreshes with the same token.
+- **The seed.** `src/infra/prisma/seed.ts` has no content test and is outside coverage.

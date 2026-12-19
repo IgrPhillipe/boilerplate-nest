@@ -239,7 +239,7 @@ Rules:
 
 ## Tests
 
-The test standard is [docs/testing.md](testing.md): kinds of test, names, titles, shape, determinism and the route table. In short:
+The test standard is [docs/testing.md](testing.md); how this repository meets it (runners, the test app, templates, the route table) is in [docs/testing-stack.md](testing-stack.md). In short:
 
 ```
 src/
