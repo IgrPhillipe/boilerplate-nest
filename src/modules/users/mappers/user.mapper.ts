@@ -19,7 +19,13 @@ export const UserMapper = {
 		};
 	},
 
-	toCreateData(dto: CreateUserDto, passwordHash: string): CreateUserData {
+	toCreateData({
+		dto,
+		passwordHash,
+	}: {
+		dto: CreateUserDto;
+		passwordHash: string;
+	}): CreateUserData {
 		return {
 			email: dto.email,
 			name: dto.name,

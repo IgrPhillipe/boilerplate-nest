@@ -72,7 +72,11 @@ describe("UsersService", () => {
 
 	describe("update", () => {
 		test("saves the change when users edit their own account", async () => {
-			await service.update(self, record.id, { name: "Renamed User" });
+			await service.update({
+				actor: self,
+				id: record.id,
+				dto: { name: "Renamed User" },
+			});
 
 			expect(repository.update).toHaveBeenCalledWith({
 				id: record.id,
@@ -81,28 +85,44 @@ describe("UsersService", () => {
 		});
 
 		test("saves a new role when an admin edits another user", async () => {
-			await service.update(admin, record.id, { role: "ADMIN" });
+			await service.update({
+				actor: admin,
+				id: record.id,
+				dto: { role: "ADMIN" },
+			});
 
 			const [{ data }] = repository.update.mock.calls[0];
 			expect(data.role).toBe("ADMIN");
 		});
 
 		test("rejects the change when users edit someone else's account", async () => {
-			const update = service.update(other, record.id, { name: "Renamed User" });
+			const update = service.update({
+				actor: other,
+				id: record.id,
+				dto: { name: "Renamed User" },
+			});
 
 			await expect(update).rejects.toBeInstanceOf(ForbiddenException);
 			expect(repository.update).not.toHaveBeenCalled();
 		});
 
 		test("rejects a role change when users edit their own account", async () => {
-			const update = service.update(self, record.id, { role: "ADMIN" });
+			const update = service.update({
+				actor: self,
+				id: record.id,
+				dto: { role: "ADMIN" },
+			});
 
 			await expect(update).rejects.toBeInstanceOf(ForbiddenException);
 			expect(repository.update).not.toHaveBeenCalled();
 		});
 
 		test("saves a hash and clears the refresh token when the password changes", async () => {
-			await service.update(self, record.id, { password: "Fixture-password-2" });
+			await service.update({
+				actor: self,
+				id: record.id,
+				dto: { password: "Fixture-password-2" },
+			});
 
 			const [{ data }] = repository.update.mock.calls[0];
 			expect(data.refreshToken).toBeNull();
@@ -114,13 +134,13 @@ describe("UsersService", () => {
 
 	describe("delete", () => {
 		test("deletes the account when users delete their own", async () => {
-			await service.delete(self, record.id);
+			await service.delete({ actor: self, id: record.id });
 
 			expect(repository.delete).toHaveBeenCalledWith(record.id);
 		});
 
 		test("rejects the deletion when users delete someone else's account", async () => {
-			const deletion = service.delete(other, record.id);
+			const deletion = service.delete({ actor: other, id: record.id });
 
 			await expect(deletion).rejects.toBeInstanceOf(ForbiddenException);
 			expect(repository.delete).not.toHaveBeenCalled();

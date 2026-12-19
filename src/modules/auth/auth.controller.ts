@@ -45,7 +45,7 @@ export class AuthController {
 	@ApiUnauthorizedResponse({ description: "Invalid credentials" })
 	@ApiTooManyRequestsResponse({ description: "Too many login attempts" })
 	async login(@Body({ schema: loginSchema }) dto: LoginDto) {
-		const user = await this.authService.validateUser(dto.email, dto.password);
+		const user = await this.authService.validateUser(dto);
 		if (!user) throw new UnauthorizedException();
 		return this.authService.login(user);
 	}
@@ -66,7 +66,7 @@ export class AuthController {
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiUnauthorizedResponse({ description: "Invalid or expired refresh token" })
 	refresh(@CurrentUser() user: RefreshTokenUser) {
-		return this.authService.refreshTokens(user.userId, user.refreshToken);
+		return this.authService.refreshTokens(user);
 	}
 
 	@Post("logout")

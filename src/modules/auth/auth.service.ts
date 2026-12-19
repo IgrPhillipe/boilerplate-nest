@@ -8,8 +8,12 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { hash, verify } from "@node-rs/argon2";
 
-import type { TokenResponseDto } from "./schemas";
+import type { LoginDto, TokenResponseDto } from "./schemas";
 import type { JwtPayload } from "./strategies/jwt-access.strategy";
+import type { RefreshTokenUser } from "./strategies/jwt-refresh.strategy";
+
+/** The user a token pair is signed for. */
+type TokenSubject = { id: string; email: string };
 
 @Injectable()
 export class AuthService {
@@ -22,10 +26,10 @@ export class AuthService {
 		private readonly config: ConfigService<Env, true>,
 	) {}
 
-	async validateUser(
-		email: string,
-		password: string,
-	): Promise<UserRecord | null> {
+	async validateUser({
+		email,
+		password,
+	}: LoginDto): Promise<UserRecord | null> {
 		const user = await this.usersService.findByEmail(email);
 		this.dummyHash ??= hash(randomUUID());
 		const valid = await verify(
@@ -35,38 +39,50 @@ export class AuthService {
 		return user && valid ? user : null;
 	}
 
-	async login(user: { id: string; email: string }): Promise<TokenResponseDto> {
-		const tokens = await this.signTokens(user.id, user.email);
+	async login(user: TokenSubject): Promise<TokenResponseDto> {
+		const tokens = await this.signTokens(user);
 		const hashed = await hash(tokens.refreshToken);
-		await this.usersService.updateRefreshToken(user.id, hashed);
+		await this.usersService.updateRefreshToken({
+			id: user.id,
+			refreshToken: hashed,
+		});
 		return tokens;
 	}
 
-	async refreshTokens(
-		userId: string,
-		rawRefreshToken: string,
-	): Promise<TokenResponseDto> {
+	async refreshTokens({
+		userId,
+		refreshToken,
+	}: Pick<
+		RefreshTokenUser,
+		"userId" | "refreshToken"
+	>): Promise<TokenResponseDto> {
 		const user = await this.usersService.findByIdForAuth(userId);
 		if (!user?.refreshToken) throw new UnauthorizedException();
-		const valid = await verify(user.refreshToken, rawRefreshToken);
+		const valid = await verify(user.refreshToken, refreshToken);
 		if (!valid) throw new UnauthorizedException();
-		const tokens = await this.signTokens(user.id, user.email);
+		const tokens = await this.signTokens(user);
 		const hashed = await hash(tokens.refreshToken);
-		await this.usersService.updateRefreshToken(user.id, hashed);
+		await this.usersService.updateRefreshToken({
+			id: user.id,
+			refreshToken: hashed,
+		});
 		return tokens;
 	}
 
 	async logout(userId: string) {
-		await this.usersService.updateRefreshToken(userId, null);
+		await this.usersService.updateRefreshToken({
+			id: userId,
+			refreshToken: null,
+		});
 	}
 
-	private async signTokens(
-		userId: string,
-		email: string,
-	): Promise<TokenResponseDto> {
+	private async signTokens({
+		id,
+		email,
+	}: TokenSubject): Promise<TokenResponseDto> {
 		// A unique jti makes every pair distinct, even when issued in the same second.
 		const payload = (): JwtPayload => ({
-			sub: userId,
+			sub: id,
 			email,
 			jti: randomUUID(),
 		});

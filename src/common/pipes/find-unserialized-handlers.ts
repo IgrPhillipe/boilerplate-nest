@@ -6,7 +6,13 @@ import { methodsOf } from "./controller-methods";
 
 type SerializeOptions = { schema?: unknown } | undefined;
 
-const hasResponseSchema = (controller: Type, handler: object) =>
+const hasResponseSchema = ({
+	controller,
+	handler,
+}: {
+	controller: Type;
+	handler: object;
+}) =>
 	[handler, controller].some(
 		(target) =>
 			(
@@ -35,7 +41,9 @@ export const findUnserializedHandlers = (controllers: Type[]): string[] =>
 				Reflect.getMetadata(HTTP_CODE_METADATA, handler) ===
 				HttpStatus.NO_CONTENT;
 
-			return isRoute && !isNoContent && !hasResponseSchema(controller, handler)
+			return isRoute &&
+				!isNoContent &&
+				!hasResponseSchema({ controller, handler })
 				? [`${controller.name}.${method}`]
 				: [];
 		}),

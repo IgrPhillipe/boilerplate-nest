@@ -19,7 +19,10 @@ export class PrismaExceptionFilter
 	extends BaseExceptionFilter
 	implements ExceptionFilter
 {
-	catch(error: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
+	override catch(
+		error: Prisma.PrismaClientKnownRequestError,
+		host: ArgumentsHost,
+	) {
 		const mapped = toHttpException(error);
 		super.catch(mapped ?? error, host);
 	}

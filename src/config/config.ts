@@ -97,10 +97,13 @@ const seedSchema = z.object({
 export type Env = z.output<typeof envSchema>;
 export type SeedEnv = z.output<typeof seedSchema>;
 
-const parse = <T extends z.ZodType>(
-	schema: T,
-	source: Record<string, unknown>,
-): z.output<T> => {
+const parse = <T extends z.ZodType>({
+	schema,
+	source,
+}: {
+	schema: T;
+	source: Record<string, unknown>;
+}): z.output<T> => {
 	const result = schema.safeParse(source);
 
 	if (!result.success) {
@@ -114,14 +117,17 @@ const parse = <T extends z.ZodType>(
 
 /** Validates the app environment. Passed to `ConfigModule.forRoot({ validate })`. */
 export const validateEnv = (source: Record<string, unknown>): Env =>
-	parse(envSchema, source);
+	parse({ schema: envSchema, source });
 
 /** Validates the variables the seed script needs. */
 export const validateSeedEnv = (
 	source: Record<string, unknown>,
 ): SeedEnv & { DATABASE_URL: string } => {
-	const db = parse(databaseSchema, source);
-	return { ...parse(seedSchema, source), DATABASE_URL: toDatabaseUrl(db) };
+	const db = parse({ schema: databaseSchema, source });
+	return {
+		...parse({ schema: seedSchema, source }),
+		DATABASE_URL: toDatabaseUrl(db),
+	};
 };
 
 /**

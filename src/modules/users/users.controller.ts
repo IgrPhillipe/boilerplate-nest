@@ -73,11 +73,7 @@ export class UsersController {
 	async findAll(
 		@Query({ schema: listUsersQuerySchema }) query: ListUsersQueryDto,
 	): Promise<UserPageDto> {
-		return await this.usersService.findAll(
-			query.page,
-			query.limit,
-			query.search ?? "",
-		);
+		return await this.usersService.findAll(query);
 	}
 
 	@Get(":id")
@@ -108,7 +104,7 @@ export class UsersController {
 		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,
 		@Body({ schema: updateUserSchema }) dto: UpdateUserDto,
 	): Promise<UserDto> {
-		return await this.usersService.update(actor, params.id, dto);
+		return await this.usersService.update({ actor, id: params.id, dto });
 	}
 
 	@Delete(":id")
@@ -123,6 +119,6 @@ export class UsersController {
 		@CurrentUser() actor: AuthenticatedUser,
 		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,
 	): Promise<void> {
-		await this.usersService.delete(actor, params.id);
+		await this.usersService.delete({ actor, id: params.id });
 	}
 }

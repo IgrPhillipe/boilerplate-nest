@@ -36,6 +36,11 @@
 			"sha256": "0128de9a1f9e4fce09c032c4153de4364bca4156880c5d1ac177b4b8e7a18120"
 		},
 		{
+			"path": "standards/migrations/0004-override-and-shared-files.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "fc687b9745e9ea70899ff4fd420241781d60ec479d897b725735b3c453b777f1"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
@@ -53,7 +58,7 @@
 		{
 			"path": "standards/biome.base.json",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "56a3c4d8eb18cd76fdcb3a249f27d77d0f092c757cbd20ea27a592ab68854179"
+			"sha256": "472155736996320ea68ae4a6dfc071e5c1a5f90083a3bd28849a1ef19b1d8fa1"
 		},
 		{
 			"path": "standards/prefer-const-arrow.grit",
@@ -63,7 +68,7 @@
 		{
 			"path": "standards/tsconfig.base.json",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "48eac5fda720445e3db50706fb81c8902526aeee22172bddc5c0098bdd00c176"
+			"sha256": "c0eb1a535f39488c6c9a4ca316d5ba240698cfa5b5664c4263bfbc34edf31cbd"
 		},
 		{
 			"path": "commitlint.config.mjs",
@@ -77,9 +82,14 @@
 			"sha256": "add6ef64ee661ee02b9fe0efcae81e1753c4ab1676e4c5eb8a74b93241286145"
 		},
 		{
+			"path": "CLAUDE.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+		},
+		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "cbd98193dd9ef76d3bc3c82ac122af15df2432c9d5a1d50a262d7899f6faaf4a"
+			"sha256": "064f58ae8b1c3b95963932e7c7bd1ea48201a4c664d47a4a960ec70918cc925c"
 		},
 		{
 			"path": "docs/testing.md",
@@ -97,9 +107,19 @@
 			"sha256": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c"
 		},
 		{
+			"path": ".gitignore",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "012f4604b643d07d22260eb65f8f2ca791a201af8ca1bee1275163d6d2bba923"
+		},
+		{
 			"path": ".nvmrc",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "20d2add851bf39edcc6b5e830930f962db7e19dffa2cab8610eed551eda6c302"
+		},
+		{
+			"path": ".vscode/settings.json",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "05538ee9ba364261c8e0a5bc9dc73ffe409d8179f7c563e882f3858385addb38"
 		},
 		{
 			"path": ".husky/pre-push",
@@ -184,7 +204,7 @@
 		{
 			"path": "src/features/shared/utils/formatters/toMask.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "cee14667f3fdcc12bf0df6a855f38085dc4ce4db4acfe8bd148083193c7e4bfe"
+			"sha256": "ac38d96a62e9b1fec103fd4d244a0e3f823a59f5768c159b92bf202d583b8aca"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toPercentage.spec.ts",

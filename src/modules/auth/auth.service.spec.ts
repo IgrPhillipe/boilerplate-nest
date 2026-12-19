@@ -43,7 +43,10 @@ describe("AuthService", () => {
 	test("verifies a hash when the email is unknown, so timing doesn't reveal it", async () => {
 		usersService.findByEmail.mockResolvedValue(null);
 
-		const user = await service.validateUser("nobody@example.com", "whatever");
+		const user = await service.validateUser({
+			email: "nobody@example.com",
+			password: "whatever",
+		});
 
 		expect(user).toBeNull();
 		expect(argon2.verify).toHaveBeenCalledOnce();
