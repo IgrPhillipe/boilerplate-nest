@@ -63,7 +63,7 @@
 		{
 			"path": "standards/tsconfig.base.json",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "48eac5fda720445e3db50706fb81c8902526aeee22172bddc5c0098bdd00c176"
+			"sha256": "c0eb1a535f39488c6c9a4ca316d5ba240698cfa5b5664c4263bfbc34edf31cbd"
 		},
 		{
 			"path": "commitlint.config.mjs",
