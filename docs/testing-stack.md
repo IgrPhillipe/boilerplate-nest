@@ -56,7 +56,7 @@ An app adds its own domain rules (prices, stock, grades) to this table and to th
 
 The e2e project sets `NODE_ENV=test`, a fixed `JWT_ACCESS_EXPIRES_IN` and a high `LOGIN_RATE_LIMIT`, so only the rate-limit tests meet the limit.
 
-**`createdAt` and the fake clock.** `createdAt` has `@default(now())`, so the Postgres clock fills it, not `Date`. A test never expects `createdAt` to equal `NOW`. Values the app sets with `Date`, such as `deletedAt`, start at `NOW` and tick forward, so a test checks them against a range from `NOW`.
+**Timestamps and the fake clock.** Prisma fills `createdAt` (`@default(now())`) and `updatedAt` (`@updatedAt`) in the client, from `Date`, like the `deletedAt` the app sets. All of them start at `NOW` and tick forward, so a test checks them against a range from `NOW`, never for equality. Only raw SQL or a `dbgenerated()` default uses the Postgres clock. `beforeAll` (booting the app, and any data built there) runs before the clock is fixed, on the real date.
 
 ## 5. Templates
 
