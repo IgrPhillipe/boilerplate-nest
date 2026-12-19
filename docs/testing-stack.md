@@ -152,20 +152,20 @@ CI (`.github/workflows/ci.yml`) has two jobs on every PR. `ci` runs type-check, 
 
 Items of section 11 of `testing.md`:
 
-| Item                                 | Rule or setting                                                                                                                             |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test`, never `it`                   | `vitest/consistent-test-it` (`fn: "test"`, `withinDescribe: "test"`), `eslint.config.mjs`                                                   |
-| Lowercase titles, no banned words    | `vitest/valid-title`: `mustMatch` `^[^A-Z]` on tests, and `disallowedWords` `should`, `works`, `correctly`, `properly`, `test`              |
-| No focused tests                     | `vitest/no-focused-tests`                                                                                                                   |
-| A skip needs a reason                | `vitest/no-disabled-tests` flags every skip, and `@eslint-community/eslint-comments/require-description` makes the disable comment say why  |
-| No conditions or `try` in a test     | `vitest/no-conditional-in-test`, and `no-restricted-syntax` for a `try` inside `test(...)`. Loops are left to review.                       |
-| No fixed waits                       | `no-restricted-globals` for `setTimeout` and `setInterval`; `no-restricted-imports` for `timers`, `timers/promises` and their `node:` forms |
-| Every test asserts                   | `vitest/expect-expect`                                                                                                                      |
-| Each runner picks only its own files | `unit` includes `src/**/*.spec.ts`; `e2e` includes `src/tests/e2e/*.e2e.ts`, so a nested folder isn't picked up                             |
-| No globals                           | Vitest `globals` is off (the default) and `tsconfig.json` has no `vitest/globals` types                                                     |
-| No retries                           | `retry: 0`                                                                                                                                  |
-| Runs in `TIME_ZONE`                  | `process.env.TZ` in `src/tests/setup.ts`, with `clock.spec.ts`                                                                              |
-| Coverage thresholds                  | `coverage.thresholds` with `perFile: true`, section 2                                                                                       |
+| Item                                 | Rule or setting                                                                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test`, never `it`                   | `vitest/consistent-test-it` (`fn: "test"`, `withinDescribe: "test"`), `eslint.config.mjs`                                                                                                                     |
+| Lowercase titles, no banned words    | `vitest/valid-title`: `mustMatch` `^[^A-Z]` on tests, and `disallowedWords` `should`, `works`, `correctly`, `properly`, `test`                                                                                |
+| No focused tests                     | `vitest/no-focused-tests`                                                                                                                                                                                     |
+| A skip needs a reason                | `vitest/no-disabled-tests` flags every skip, and `@eslint-community/eslint-comments/require-description` makes the disable comment say why                                                                    |
+| No conditions or `try` in a test     | `vitest/no-conditional-in-test`, and `no-restricted-syntax` for a `try` inside `test(...)`, `test.each(...)(...)` and `test.concurrent(...)`. Loops are left to review.                                       |
+| No fixed waits                       | `no-restricted-globals` for `setTimeout` and `setInterval`, `no-restricted-properties` for them on `window` and `globalThis`; `no-restricted-imports` for `timers`, `timers/promises` and their `node:` forms |
+| Every test asserts                   | `vitest/expect-expect`                                                                                                                                                                                        |
+| Each runner picks only its own files | `unit` includes `src/**/*.spec.ts`; `e2e` includes `src/tests/e2e/*.e2e.ts`, so a nested folder isn't picked up                                                                                               |
+| No globals                           | Vitest `globals` is off (the default) and `tsconfig.json` has no `vitest/globals` types                                                                                                                       |
+| No retries                           | `retry: 0`                                                                                                                                                                                                    |
+| Runs in `TIME_ZONE`                  | `process.env.TZ` in `src/tests/setup.ts`, with `clock.spec.ts`                                                                                                                                                |
+| Coverage thresholds                  | `coverage.thresholds` with `perFile: true`, section 2                                                                                                                                                         |
 
 The ESLint block covers `src/**/*.spec.ts` and `src/tests/**/*.ts`. The bans apply to test bodies only; helpers in `src/tests/` may loop.
 

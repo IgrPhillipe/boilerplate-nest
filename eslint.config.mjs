@@ -96,6 +96,16 @@ export default tseslint.config(
 					message: "Wait for an outcome, never a fixed time.",
 				},
 			],
+			"no-restricted-properties": [
+				"error",
+				...["window", "globalThis"].flatMap((object) =>
+					["setTimeout", "setInterval"].map((property) => ({
+						object,
+						property,
+						message: "Wait for an outcome, never a fixed time.",
+					})),
+				),
+			],
 			"no-restricted-imports": [
 				"error",
 				{
