@@ -6,6 +6,7 @@
 //   node standards/check-standards.mjs --update    rewrite this stack's hashes in the manifest
 //   node standards/check-standards.mjs --siblings  the other boilerplates have the same manifest
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,7 +15,23 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST_PATH = join(ROOT, "standards", "manifest.json");
 
-const readManifest = () => JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
+/** The manifest, after checking each entry names known stacks once. */
+const readManifest = () => {
+	const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
+	const stacks = Object.keys(manifest.repositories);
+	const seen = new Set();
+	for (const file of manifest.files) {
+		if (seen.has(file.path)) throw new Error(`listed twice: ${file.path}`);
+		seen.add(file.path);
+		const unknown = file.stacks.filter((stack) => !stacks.includes(stack));
+		if (file.stacks.length === 0 || unknown.length > 0) {
+			throw new Error(
+				`${file.path}: "stacks" must be some of ${stacks.join(", ")}`,
+			);
+		}
+	}
+	return manifest;
+};
 
 /**
  * The manifest as Biome formats it: arrays of plain values on one line,
@@ -109,32 +126,62 @@ const check = () => {
 const update = () => {
 	const manifest = readManifest();
 	const stack = readStack(manifest);
+	const missing = [];
+	const changed = [];
 	const files = manifest.files.map((file) => {
 		if (!file.stacks.includes(stack)) return file;
 		const sha256 = hashEntry(file);
-		if (sha256 === null) throw new Error(`missing: ${file.path}`);
-		return { ...file, sha256 };
+		if (sha256 === null) missing.push(file.path);
+		else if (sha256 !== file.sha256) changed.push(file.path);
+		return { ...file, sha256: sha256 ?? file.sha256 };
 	});
+	if (missing.length > 0) {
+		console.error(
+			[
+				"These shared files are missing, so the manifest wasn't updated:",
+				...missing.map((path) => `  ${path}`),
+				"Restore them, or remove their entries from standards/manifest.json in the three boilerplates.",
+			].join("\n"),
+		);
+		process.exit(1);
+	}
 	writeFileSync(MANIFEST_PATH, serialize({ ...manifest, files }));
 	console.log(
-		"standards: manifest updated. Copy the changed files and standards/manifest.json to the other boilerplates.",
+		changed.length === 0
+			? "standards: the manifest already matches."
+			: [
+					"standards: updated the hashes of",
+					...changed.map((path) => `  ${path}`),
+					"Copy these files and standards/manifest.json to the other boilerplates.",
+				].join("\n"),
 	);
 };
 
+/**
+ * The commit a branch of a repository points to, from git itself: unlike
+ * raw.githubusercontent.com it isn't cached, so a merge shows up at once.
+ */
+const headOf = (repository, ref) => {
+	const output = execFileSync(
+		"git",
+		["ls-remote", `https://github.com/${repository}.git`, `refs/heads/${ref}`],
+		{ encoding: "utf8", timeout: 30_000 },
+	);
+	return output.split("\t")[0] || null;
+};
+
+/** A sibling's manifest at the first of `refs` it has, read at that commit. */
 const fetchManifest = async (repository, refs) => {
 	for (const ref of refs) {
-		const path = `refs/heads/${ref}`
-			.split("/")
-			.map(encodeURIComponent)
-			.join("/");
-		const url = `https://raw.githubusercontent.com/${repository}/${path}/standards/manifest.json`;
-		const response = await fetch(url);
-		if (response.ok) return { ref, text: await response.text() };
-		if (response.status !== 404) {
-			throw new Error(`${url} answered ${response.status}`);
-		}
+		const sha = headOf(repository, ref);
+		if (sha === null) continue;
+		const url = `https://raw.githubusercontent.com/${repository}/${sha}/standards/manifest.json`;
+		const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+		if (response.status === 404) return { ref, text: null };
+		if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+		return { ref, text: await response.text() };
 	}
-	return null;
+	return { ref: refs.at(-1), text: null };
 };
 
 const siblings = async () => {
@@ -150,14 +197,25 @@ const siblings = async () => {
 		Object.entries(manifest.repositories)
 			.filter(([other]) => other !== stack)
 			.map(async ([other, repository]) => {
-				const found = await fetchManifest(repository, refs);
-				if (found === null) return `${repository}: no standards/manifest.json`;
-				// Compare the parsed manifests, so formatting alone never differs.
-				const same = serialize(JSON.parse(found.text)) === local;
-				return same ? null : `${repository}@${found.ref}: different manifest`;
+				const { ref, text } = await fetchManifest(repository, refs);
+				if (text === null) {
+					return {
+						ref,
+						problem: `${repository}@${ref}: no standards/manifest.json`,
+					};
+				}
+				// Compared as Biome formats it, so whitespace alone never differs;
+				// key order does, since --update keeps it.
+				const same = serialize(JSON.parse(text)) === local;
+				return {
+					ref,
+					problem: same ? null : `${repository}@${ref}: different manifest`,
+				};
 			}),
 	);
-	const problems = results.filter((result) => result !== null);
+	const problems = results
+		.map(({ problem }) => problem)
+		.filter((problem) => problem !== null);
 
 	if (problems.length > 0) {
 		console.error(
@@ -170,8 +228,9 @@ const siblings = async () => {
 		);
 		process.exit(1);
 	}
+	const compared = results.map(({ ref }) => ref).join(", ");
 	console.log(
-		`standards: ${stack} matches the other boilerplates (${refs[0]}).`,
+		`standards: ${stack} matches the other boilerplates (${compared}).`,
 	);
 };
 

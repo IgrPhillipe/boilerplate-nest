@@ -13,7 +13,7 @@
 		{
 			"path": "standards/check-standards.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "cd53e06f7a7136abbea8599f26a775e077db5492be54c0c9f0f63d2774a099f0"
+			"sha256": "8dd7fddbad6ffb15af1cf30e8db5378d41267c7a63849ee050b8c3d18a3aab33"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
