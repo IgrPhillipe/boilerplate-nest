@@ -31,6 +31,11 @@
 			"sha256": "9299175b90dcd3d0e73944b0426ab4994588e7cfd7ff7d9bbc9446e0b27cd66d"
 		},
 		{
+			"path": "standards/migrations/0003-better-auth.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "5e611eda0aa58925c2b6317f0807693873649a09b8c5d0b01c8fde5d170a050b"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
