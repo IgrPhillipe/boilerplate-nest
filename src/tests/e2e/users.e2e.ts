@@ -218,6 +218,34 @@ describe("Users", () => {
 			expect(response.status).toBe(403);
 		});
 
+		test.each(["josé@example.com", "a!b@example.com"])(
+			"creates the user when the email is %s",
+			async (email) => {
+				const response = await t
+					.api()
+					.post("/users")
+					.auth(admin.token, { type: "bearer" })
+					.send({ ...NEW_USER, email });
+
+				expect(response.status).toBe(201);
+				expect(response.body.email).toBe(email);
+			},
+		);
+
+		test("saves no name when the name is null", async () => {
+			const response = await t
+				.api()
+				.post("/users")
+				.auth(admin.token, { type: "bearer" })
+				.send({ ...NEW_USER, name: null });
+
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: response.body.id },
+			});
+			expect(response.status).toBe(201);
+			expect(row.name).toBeNull();
+		});
+
 		test("answers 409 when the email is taken", async () => {
 			const response = await t
 				.api()
@@ -391,6 +419,26 @@ describe("Users", () => {
 
 			expect(response.status).toBe(400);
 			expect(response.body.message).toEqual([message]);
+		});
+
+		test("clears the name when it is sent as null", async () => {
+			await t.prisma.user.update({
+				where: { id: user.id },
+				data: { name: "Named User" },
+			});
+
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" })
+				.send({ name: null });
+
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+			expect(response.status).toBe(200);
+			expect(response.body.name).toBeNull();
+			expect(row.name).toBeNull();
 		});
 
 		test("keeps the account as it was when no field is sent", async () => {

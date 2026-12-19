@@ -29,14 +29,14 @@ describe("Validation", () => {
 		const response = await t
 			.api()
 			.post("/auth/login")
-			.send({ email: "not-an-email", password: 12345678, role: "ADMIN" });
+			.send({ email: 42, password: 12345678, role: "ADMIN" });
 
 		expect(response.status).toBe(400);
 		expect(response.body).toEqual({
 			statusCode: 400,
 			error: "Bad Request",
 			message: [
-				"email: Invalid email address",
+				"email: Invalid input: expected string, received number",
 				"password: Invalid input: expected string, received number",
 				"role: Unrecognized key",
 			],

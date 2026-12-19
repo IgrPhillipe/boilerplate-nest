@@ -4,7 +4,7 @@ export type User = Omit<UserRecord, "password" | "refreshToken" | "deletedAt">;
 
 export type CreateUserData = {
 	email: string;
-	name?: string;
+	name?: string | null;
 	password: string;
 	role?: Role;
 };

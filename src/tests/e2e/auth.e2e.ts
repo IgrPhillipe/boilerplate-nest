@@ -85,14 +85,28 @@ describe("Auth", () => {
 			expect(unknownEmail.body).toEqual(wrongPassword.body);
 		});
 
-		test("answers 400 when the email is malformed", async () => {
+		test("answers 400 when the email is empty", async () => {
 			const response = await t
 				.api()
 				.post("/auth/login")
-				.send({ email: "not-an-email", password: TEST_PASSWORD });
+				.send({ email: "", password: TEST_PASSWORD });
 
 			expect(response.status).toBe(400);
 		});
+
+		test.each(["josé@example.com", "a!b@example.com"])(
+			"logs in a user whose stored email is %s",
+			async (email) => {
+				await createUser(t.prisma, { email });
+
+				const response = await t
+					.api()
+					.post("/auth/login")
+					.send({ email, password: TEST_PASSWORD });
+
+				expect(response.status).toBe(200);
+			},
+		);
 
 		test.each([
 			{
