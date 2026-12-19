@@ -145,14 +145,14 @@ Every route with a body or a query has a 400 case for an unknown field, a wrong 
 
 ## 7. Commands and CI
 
-| Command              | Runs here                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| `pnpm test`          | Rule tests (project `unit`, `src/**/*.spec.ts`). No database.                               |
-| `pnpm test:coverage` | Both projects with the coverage thresholds. Needs the database: run `pnpm db:up` first.     |
-| `pnpm test:e2e`      | Contract tests (project `e2e`, `src/tests/e2e/*.e2e.ts`). Needs the database: `pnpm db:up`. |
-| `pnpm check`         | `pnpm lint` (Biome and ESLint), `pnpm type-check` and `pnpm test` (the pre-push hook).      |
+| Command              | Runs here                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`          | Rule tests (project `unit`, `src/**/*.spec.ts`). No database.                                                           |
+| `pnpm test:coverage` | Both projects with the coverage thresholds. Needs the database: run `pnpm db:up` first.                                 |
+| `pnpm test:e2e`      | Contract tests (project `e2e`, `src/tests/e2e/*.e2e.ts`). Needs the database: `pnpm db:up`.                             |
+| `pnpm check`         | `pnpm standards` (shared files), `pnpm lint` (Biome and ESLint), `pnpm type-check` and `pnpm test` (the pre-push hook). |
 
-CI (`.github/workflows/ci.yml`) has two jobs on every PR. `ci` runs type-check, lint, `pnpm test` and the build. `e2e` starts a Postgres service and runs `pnpm test:coverage`.
+CI (`.github/workflows/ci.yml`) has two jobs on every PR. `ci` runs `pnpm standards`, type-check, lint, `pnpm test` and the build. `e2e` starts a Postgres service and runs `pnpm test:coverage`.
 
 ## 8. Enforcement
 
