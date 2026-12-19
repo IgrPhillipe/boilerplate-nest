@@ -3,6 +3,8 @@
 
 import vitest from "@vitest/eslint-plugin";
 
+import { IMPORT_PATTERNS } from "./eslint.base.mjs";
+
 const FIXED_WAIT = "Wait for an outcome, never a fixed time.";
 
 /** Words a test title never uses (docs/testing.md, section 3). */
@@ -50,6 +52,8 @@ export const commonTestRules = (files) => ({
 					"timers/promises",
 					"node:timers/promises",
 				].map((name) => ({ name, message: FIXED_WAIT })),
+				// The base rule's patterns: this entry replaces it for test files.
+				patterns: IMPORT_PATTERNS,
 			},
 		],
 	},

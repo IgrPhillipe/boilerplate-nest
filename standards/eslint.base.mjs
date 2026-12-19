@@ -18,6 +18,25 @@ export const SHARED_IGNORES = [
 ];
 
 /**
+ * Imports go through `@/*` (docs/standards.md, "Imports"): `./` stays for a
+ * barrel and a neighbour, `../` and a per-folder alias are errors. Spread it
+ * into any `no-restricted-imports` of your own: the last one wins in flat config.
+ */
+export const IMPORT_PATTERNS = [
+	{
+		regex: "^\\.\\.(/|$)",
+		message:
+			"Import through the @/ alias, not ../ (docs/standards.md, Imports).",
+	},
+	{
+		regex:
+			"^@(common|infra|modules|config|tests|lib|features|components|services|server|providers|styles|assets|routes|hooks)(/|$)",
+		message:
+			"The only alias is @/*: write @/<folder>/... (docs/standards.md, Imports).",
+	},
+];
+
+/**
  * Type-checked TypeScript, no unused code, arrow functions, and a reason on
  * every disable comment. `tsconfigRootDir` is the repository root
  * (`import.meta.dirname` in its eslint config).
@@ -43,6 +62,7 @@ export const baseRules = ({ tsconfigRootDir }) => [
 				{ argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
 			],
 			"unused-imports/no-unused-imports": "error",
+			"no-restricted-imports": ["error", { patterns: IMPORT_PATTERNS }],
 			"func-style": ["error", "expression", { allowArrowFunctions: true }],
 			// A disable comment says why: `// eslint-disable-next-line <rule> -- <reason>`.
 			"@eslint-community/eslint-comments/require-description": "error",
