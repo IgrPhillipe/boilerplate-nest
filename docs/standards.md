@@ -25,6 +25,7 @@ Everything in the repository is in English: code, comments, docs, commit message
 ## Code
 
 - TypeScript in strict mode, with the shared compiler options in `standards/tsconfig.base.json`.
+- Validation uses Zod: environment variables and the data that crosses a boundary (request input, API responses, forms) are Zod schemas, and the type comes from the schema.
 - Functions are arrow functions assigned to constants, except where a framework needs a declaration (generated UI components, decorators, classes).
 - No unused code: unused imports, variables and parameters fail the lint. Prefix a parameter you must accept but don't use with `_`.
 - A lint disable comment says why: `// eslint-disable-next-line <rule> -- <reason>`.

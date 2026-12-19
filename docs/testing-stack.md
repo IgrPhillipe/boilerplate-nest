@@ -19,7 +19,8 @@ Rule tests are only for these. Each file in them keeps 90% line and branch cover
 | ---------------------------- | -------------------------------------------------------------------- | ------------------------------------ |
 | Auth and permissions, tokens | `src/modules/auth/**` (service, guards, strategies, controller)      | `src/modules/auth/**`                |
 | Permission rules, hashing    | `src/modules/users/users.service.ts`                                 | `src/modules/users/users.service.ts` |
-| Input validation             | `src/config/config.ts` (environment schema)                          | none yet, see section 9              |
+| Input validation (requests)  | `src/common/pipes/**` (validation pipe, 400 format, schema guard)    | `src/common/pipes/**`                |
+| Input validation (env)       | `src/config/config.ts` (environment schema)                          | none yet, see section 9              |
 | Persistence errors           | `src/infra/prisma/prisma-exception.filter.ts` (Prisma error to HTTP) | none yet, see section 9              |
 | Rate limits                  | The login throttler in `src/modules/auth/auth.module.ts`             | covered by `auth/**`                 |
 
@@ -47,6 +48,7 @@ An app adds its own domain rules (prices, stock, grades) to this table and to th
 - `createLimitedTestApp(limit)` is `createTestApp` with the login throttler set to `limit` attempts. It reads the throttlers the app configures, changes only `login`, and keeps the window (`LOGIN_RATE_TTL_MS`) and the other throttlers.
 - `reset(t)` empties every table except `_prisma_migrations`, with its sequences, and clears the throttler hits and blocks. Table names come from the database, so a new model needs no change.
 - `login(t, email)` calls `POST /auth/login` and returns the token pair. `signIn(t, { email, role })` creates a user and logs them in; it returns `{ id, token }`.
+- `listControllers(t)` returns every controller the app registered. `validation.e2e.ts` runs `findUnvalidatedParams` and `findUnserializedHandlers` on them, so a `@Body`, `@Query` or `@Param` without a Zod schema (the global pipe would answer it with a 500), or a route that sends a body without `@SerializeOptions({ schema })`, fails the suite. A 204 route sends no body and needs no schema.
 
 `src/tests/fixtures/`:
 
@@ -121,21 +123,24 @@ describe("UsersService", () => {
 });
 ```
 
-A contract that saves data reads the row back with `t.prisma` and checks the response holds no password, hash or refresh token (`src/tests/e2e/users.e2e.ts`).
+A contract that saves data reads the row back with `t.prisma` and checks the response holds no password, hash or refresh token (`src/tests/e2e/users.e2e.ts`). `Users responses` in the same file replaces `UsersService` with one that returns whole stored rows, and checks the response schemas still keep the secrets out.
+
+Every route with a body or a query has a 400 case for an unknown field, a wrong type and a missing field (or a 200 where every field is optional). A matched route always gives `:id` as a non-empty string with no other key, so a param can't be invalid over HTTP; the guard checks that its schema is there.
 
 ## 6. Route table
 
-| Route                | Access               | Allowed case                                                         | Denied cases                                                                                                                            | Test                          |
-| -------------------- | -------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `GET /health`        | Public               | answers ok when no token is sent                                     | none: public route                                                                                                                      | `health.e2e.ts`               |
-| `POST /auth/login`   | Public, rate-limited | returns an access and a refresh token when the password is right     | 401 wrong password; unknown email answered like a wrong password; 400 malformed email; 429 over the limit                               | `auth.e2e.ts`                 |
-| `POST /auth/refresh` | Refresh token        | returns a new token pair when the refresh token is valid             | 401 no token; 401 access token instead; 401 token used a second time; 401 after logout                                                  | `auth.e2e.ts`                 |
-| `POST /auth/logout`  | Signed in            | clears the saved refresh token (204)                                 | 401 no token                                                                                                                            | `auth.e2e.ts`                 |
-| `GET /users`         | Signed in            | returns a page of users without their secrets                        | 401 no token; 401 refresh token, expired token, token signed with another secret, deleted user; 400 page size over 100                  | `users.e2e.ts`, `auth.e2e.ts` |
-| `GET /users/:id`     | Signed in            | returns the user when the id exists                                  | 401 no token; 404 unknown or deleted user                                                                                               | `users.e2e.ts`                |
-| `POST /users`        | Admin                | creates the user, with a hashed password, when an admin sends it     | 401 no token; 403 caller isn't an admin; 409 email taken                                                                                | `users.e2e.ts`                |
-| `PUT /users/:id`     | Owner or admin       | updates the user's own account; an admin changes another user's role | 401 no token; 403 another user's account; 403 a user changes an admin's password; 403 a user makes themselves an admin; 409 email taken | `users.e2e.ts`                |
-| `DELETE /users/:id`  | Owner or admin       | deletes the user's own account; an admin deletes another user        | 401 no token; 403 another user's account; 404 unknown id                                                                                | `users.e2e.ts`                |
+| Route                | Access               | Allowed case                                                         | Denied cases                                                                                                                                                                                      | Test                          |
+| -------------------- | -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `GET /health`        | Public               | answers ok when no token is sent                                     | none: public route                                                                                                                                                                                | `health.e2e.ts`               |
+| Every route          | —                    | every `@Body`, `@Query`, `@Param` and response body has a schema     | 400 body with one `<field>: <problem>` message per problem; 400 when the body isn't an object                                                                                                     | `validation.e2e.ts`           |
+| `POST /auth/login`   | Public, rate-limited | returns an access and a refresh token when the password is right     | 401 wrong password; unknown email answered like a wrong password; 400 empty email, unknown field, wrong type, missing field; logs in `josé@example.com` and `a!b@example.com`; 429 over the limit | `auth.e2e.ts`                 |
+| `POST /auth/refresh` | Refresh token        | returns a new token pair when the refresh token is valid             | 401 no token; 401 access token instead; 401 token used a second time; 401 after logout                                                                                                            | `auth.e2e.ts`                 |
+| `POST /auth/logout`  | Signed in            | clears the saved refresh token (204)                                 | 401 no token                                                                                                                                                                                      | `auth.e2e.ts`                 |
+| `GET /users`         | Signed in            | returns a page of users without their secrets                        | 401 no token; 401 refresh token, expired token, token signed with another secret, deleted user; 400 page size over 100, unknown parameter, page not a number                                      | `users.e2e.ts`, `auth.e2e.ts` |
+| `GET /users/:id`     | Signed in            | returns the user when the id exists                                  | 401 no token; 404 unknown or deleted user                                                                                                                                                         | `users.e2e.ts`                |
+| `POST /users`        | Admin                | creates the user, with a hashed password, when an admin sends it     | 401 no token; 403 caller isn't an admin; 409 email taken; 400 unknown field, wrong type, missing field; accepts Unicode emails and a null name                                                    | `users.e2e.ts`                |
+| `PUT /users/:id`     | Owner or admin       | updates the user's own account; an admin changes another user's role | 401 no token; 403 another user's account; 403 a user changes an admin's password; 403 a user makes themselves an admin; 409 email taken; 400 unknown field, wrong type; a null name clears it     | `users.e2e.ts`                |
+| `DELETE /users/:id`  | Owner or admin       | deletes the user's own account; an admin deletes another user        | 401 no token; 403 another user's account; 404 unknown id                                                                                                                                          | `users.e2e.ts`                |
 
 ## 7. Commands and CI
 

@@ -26,6 +26,11 @@
 			"sha256": "dc5162bd3fbe15509a8ba83b2e939ec45879b829369ebe181007532c65c8e3fb"
 		},
 		{
+			"path": "standards/migrations/0002-zod-validation.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "9299175b90dcd3d0e73944b0426ab4994588e7cfd7ff7d9bbc9446e0b27cd66d"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
@@ -69,7 +74,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "309a6b5283453f5ed33b2ef3ead5e8f9644aae0e5fbdb542d6f9dbe3a53fdc56"
+			"sha256": "cbd98193dd9ef76d3bc3c82ac122af15df2432c9d5a1d50a262d7899f6faaf4a"
 		},
 		{
 			"path": "docs/testing.md",

@@ -9,12 +9,12 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 - Users CRUD with pagination (`{ data, total }`, up to 100 per page) and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
 - Swagger UI at `/docs` with bearer auth (outside production), and a `GET /health` endpoint
 - Environment variables validated with Zod at startup (`src/config/config.ts`) and read through `ConfigService`
-- Global validation pipe with class-validator DTOs, Prisma errors mapped to 404/409, structured logging with pino and CORS from `CORS_ORIGINS`
+- Request validation and response serialization with Zod schemas (unknown fields rejected, secrets never sent), Prisma errors mapped to 404/409, structured logging with pino and CORS from `CORS_ORIGINS`
 - Prisma migrations, a seed script that creates an admin user, a multi-stage Dockerfile that runs as a non-root user with production dependencies only and a Docker Compose setup for the API and database
 
 ## Tech Stack
 
-- **Backend:** NestJS 12, TypeScript 6, Passport JWT, `@nestjs/throttler`, class-validator, Zod, pino
+- **Backend:** NestJS 12, TypeScript 6, Passport JWT, `@nestjs/throttler`, Zod, pino
 - **Database:** PostgreSQL 17, Prisma 7 with the `pg` driver adapter
 - **Testing:** Vitest, Supertest
 - **Tooling:** Biome, ESLint, Husky, EditorConfig, Docker, pnpm, GitHub Actions CI, Dependabot
@@ -79,10 +79,10 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 
 ```text
 src/
-  main.ts          Bootstrap; app.setup.ts holds CORS, validation pipe, Swagger
-  modules/         Domain modules: auth, users (controller, service, DTOs, repository contract)
+  main.ts          Bootstrap; app.setup.ts holds CORS, validation pipe, serializer, Swagger
+  modules/         Domain modules: auth, users (controller, service, Zod schemas, repository contract)
   infra/prisma/    PrismaService, schema, migrations, seed, repository implementations
-  common/          Decorators (@Public, @CurrentUser, @Roles)
+  common/          Decorators (@Public, @CurrentUser, @Roles), the validation pipe, shared schemas
   config/          Zod-validated environment variables
   tests/           Contract tests (e2e/), fixtures and the test setup
 docs/              Architecture, coding conventions and the test standard

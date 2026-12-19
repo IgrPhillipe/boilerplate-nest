@@ -8,7 +8,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { hash, verify } from "@node-rs/argon2";
 
-import type { TokenResponseDto } from "./dto/token-response.dto";
+import type { TokenResponseDto } from "./schemas";
 import type { JwtPayload } from "./strategies/jwt-access.strategy";
 
 @Injectable()

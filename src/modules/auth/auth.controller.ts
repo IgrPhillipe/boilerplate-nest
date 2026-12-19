@@ -5,6 +5,7 @@ import {
 	HttpCode,
 	HttpStatus,
 	Post,
+	SerializeOptions,
 	UnauthorizedException,
 	UseGuards,
 } from "@nestjs/common";
@@ -20,8 +21,8 @@ import {
 import { ThrottlerGuard } from "@nestjs/throttler";
 
 import { AuthService } from "./auth.service";
-import { LoginDto, TokenResponseDto } from "./dto";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
+import { type LoginDto, loginSchema, tokenResponseSchema } from "./schemas";
 import type { RefreshTokenUser } from "./strategies/jwt-refresh.strategy";
 
 @ApiTags("auth")
@@ -33,16 +34,17 @@ export class AuthController {
 	@UseGuards(ThrottlerGuard)
 	@Post("login")
 	@HttpCode(HttpStatus.OK)
+	@SerializeOptions({ schema: tokenResponseSchema })
 	@ApiOperation({ summary: "Login with email and password" })
 	@ApiResponse({
 		status: 200,
 		description: "Returns access and refresh tokens",
-		type: TokenResponseDto,
+		standardSchema: tokenResponseSchema,
 	})
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiUnauthorizedResponse({ description: "Invalid credentials" })
 	@ApiTooManyRequestsResponse({ description: "Too many login attempts" })
-	async login(@Body() dto: LoginDto) {
+	async login(@Body({ schema: loginSchema }) dto: LoginDto) {
 		const user = await this.authService.validateUser(dto.email, dto.password);
 		if (!user) throw new UnauthorizedException();
 		return this.authService.login(user);
@@ -54,11 +56,12 @@ export class AuthController {
 	@Post("refresh")
 	@HttpCode(HttpStatus.OK)
 	@ApiBearerAuth()
+	@SerializeOptions({ schema: tokenResponseSchema })
 	@ApiOperation({ summary: "Rotate refresh token and get new token pair" })
 	@ApiResponse({
 		status: 200,
 		description: "New token pair",
-		type: TokenResponseDto,
+		standardSchema: tokenResponseSchema,
 	})
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiUnauthorizedResponse({ description: "Invalid or expired refresh token" })

@@ -1,4 +1,7 @@
+import { UsersService } from "@modules/users/users.service";
+import { JwtService } from "@nestjs/jwt";
 import { NOW } from "@tests/fixtures/clock";
+import { buildUserRecord } from "@tests/fixtures/users";
 import {
 	afterAll,
 	beforeAll,
@@ -15,6 +18,7 @@ type SignedIn = { id: string; token: string };
 /** What a response never carries: the password, its hash or a refresh token. */
 const SECRETS = /password|argon2|refreshToken/i;
 const NEW_USER = { email: "new@example.com", password: "Fixture-password-2" };
+const USER_FIELDS = ["createdAt", "email", "id", "name", "role", "updatedAt"];
 
 describe("Users", () => {
 	let t: TestApp;
@@ -43,9 +47,7 @@ describe("Users", () => {
 			expect(response.status).toBe(200);
 			expect(response.body.total).toBe(3);
 			expect(response.body.data).toHaveLength(2);
-			expect(Object.keys(response.body.data[0]).sort()).toEqual(
-				["createdAt", "email", "id", "name", "role", "updatedAt"].sort(),
-			);
+			expect(Object.keys(response.body.data[0]).sort()).toEqual(USER_FIELDS);
 			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
 		});
 
@@ -63,6 +65,61 @@ describe("Users", () => {
 
 			expect(response.status).toBe(400);
 		});
+
+		test.each([
+			{
+				problem: "an unknown query parameter is sent",
+				query: "?role=ADMIN",
+				message: "role: Unrecognized key",
+			},
+			{
+				problem: "the page isn't a number",
+				query: "?page=first",
+				message: "page: Invalid input: expected number, received NaN",
+			},
+		])("answers 400 when $problem", async ({ query, message }) => {
+			const response = await t
+				.api()
+				.get(`/users${query}`)
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([message]);
+		});
+
+		test("answers 400 when the search has a control character", async () => {
+			const response = await t
+				.api()
+				.get("/users")
+				.query({ search: "user\u0000" })
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([
+				"search: Control characters are not allowed",
+			]);
+		});
+
+		test("returns the first page of up to 10 users when page and limit are missing", async () => {
+			const response = await t
+				.api()
+				.get("/users")
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(200);
+			expect(response.body.data).toHaveLength(3);
+		});
+
+		test("reads page and limit from the query string as numbers", async () => {
+			const response = await t
+				.api()
+				.get("/users?page=2&limit=2")
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(200);
+			expect(response.body).toMatchObject({ total: 3 });
+			expect(response.body.data).toHaveLength(1);
+		});
 	});
 
 	describe("GET /users/:id", () => {
@@ -78,6 +135,22 @@ describe("Users", () => {
 				email: "other@example.com",
 			});
 			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
+		});
+
+		test("sends the dates as ISO 8601 strings", async () => {
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: other.id },
+			});
+
+			const response = await t
+				.api()
+				.get(`/users/${other.id}`)
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.body).toMatchObject({
+				createdAt: row.createdAt.toISOString(),
+				updatedAt: row.updatedAt.toISOString(),
+			});
 		});
 
 		test("answers 401 when no token is sent", async () => {
@@ -158,6 +231,34 @@ describe("Users", () => {
 			expect(response.status).toBe(403);
 		});
 
+		test.each(["josé@example.com", "a!b@example.com"])(
+			"creates the user when the email is %s",
+			async (email) => {
+				const response = await t
+					.api()
+					.post("/users")
+					.auth(admin.token, { type: "bearer" })
+					.send({ ...NEW_USER, email });
+
+				expect(response.status).toBe(201);
+				expect(response.body.email).toBe(email);
+			},
+		);
+
+		test("saves no name when the name is null", async () => {
+			const response = await t
+				.api()
+				.post("/users")
+				.auth(admin.token, { type: "bearer" })
+				.send({ ...NEW_USER, name: null });
+
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: response.body.id },
+			});
+			expect(response.status).toBe(201);
+			expect(row.name).toBeNull();
+		});
+
 		test("answers 409 when the email is taken", async () => {
 			const response = await t
 				.api()
@@ -167,6 +268,64 @@ describe("Users", () => {
 
 			expect(response.status).toBe(409);
 		});
+
+		test.each([
+			{
+				problem: "an unknown field is sent",
+				body: { ...NEW_USER, isAdmin: true },
+				message: "isAdmin: Unrecognized key",
+			},
+			{
+				problem: "the password isn't a string",
+				body: { ...NEW_USER, password: 12345678 },
+				message: "password: Invalid input: expected string, received number",
+			},
+			{
+				problem: "the password is missing",
+				body: { email: NEW_USER.email },
+				message: "password: Invalid input: expected string, received undefined",
+			},
+		])("answers 400 when $problem", async ({ body, message }) => {
+			const response = await t
+				.api()
+				.post("/users")
+				.auth(admin.token, { type: "bearer" })
+				.send(body);
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([message]);
+		});
+
+		test.each([
+			{
+				problem: "the email has a control character",
+				body: { ...NEW_USER, email: "new\u0000@example.com" },
+				message: "email: Control characters are not allowed",
+			},
+			{
+				problem: "the email domain has no dot",
+				body: { ...NEW_USER, email: "new@example" },
+				message: "email: Invalid email address",
+			},
+			{
+				problem: "the name has a control character",
+				body: { ...NEW_USER, name: "New\u0000User" },
+				message: "name: Control characters are not allowed",
+			},
+		])(
+			"saves nothing and answers 400 when $problem",
+			async ({ body, message }) => {
+				const response = await t
+					.api()
+					.post("/users")
+					.auth(admin.token, { type: "bearer" })
+					.send(body);
+
+				expect(response.status).toBe(400);
+				expect(response.body.message).toEqual([message]);
+				expect(await t.prisma.user.count()).toBe(3);
+			},
+		);
 
 		test("accepts the email of a deleted user", async () => {
 			await t
@@ -284,6 +443,109 @@ describe("Users", () => {
 			expect(response.status).toBe(409);
 		});
 
+		test.each([
+			{
+				problem: "an unknown field is sent",
+				body: { nickname: "Renamed" },
+				message: "nickname: Unrecognized key",
+			},
+			{
+				problem: "the name isn't a string",
+				body: { name: 42 },
+				message: "name: Invalid input: expected string, received number",
+			},
+		])("answers 400 when $problem", async ({ body, message }) => {
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" })
+				.send(body);
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([message]);
+		});
+
+		test.each([
+			{
+				problem: "the email has a control character",
+				body: { email: "user\u0000@example.com" },
+				message: "email: Control characters are not allowed",
+			},
+			{
+				problem: "the email domain has no dot",
+				body: { email: "user@example" },
+				message: "email: Invalid email address",
+			},
+			{
+				problem: "the name has a control character",
+				body: { name: "Renamed\u0000User" },
+				message: "name: Control characters are not allowed",
+			},
+		])(
+			"changes nothing and answers 400 when $problem",
+			async ({ body, message }) => {
+				const before = await t.prisma.user.findUniqueOrThrow({
+					where: { id: user.id },
+				});
+
+				const response = await t
+					.api()
+					.put(`/users/${user.id}`)
+					.auth(user.token, { type: "bearer" })
+					.send(body);
+
+				const after = await t.prisma.user.findUniqueOrThrow({
+					where: { id: user.id },
+				});
+				expect(response.status).toBe(400);
+				expect(response.body.message).toEqual([message]);
+				expect(after).toEqual(before);
+			},
+		);
+
+		test("clears the name when it is sent as null", async () => {
+			await t.prisma.user.update({
+				where: { id: user.id },
+				data: { name: "Named User" },
+			});
+
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" })
+				.send({ name: null });
+
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+			expect(response.status).toBe(200);
+			expect(response.body.name).toBeNull();
+			expect(row.name).toBeNull();
+		});
+
+		test("keeps the account as it was when no field is sent", async () => {
+			const before = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" })
+				.send({});
+
+			const after = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+			expect(response.status).toBe(200);
+			expect(after).toMatchObject({
+				email: before.email,
+				name: before.name,
+				role: before.role,
+				password: before.password,
+			});
+		});
+
 		test("revokes existing refresh tokens when the password changes", async () => {
 			const tokens = await login(t, "user@example.com");
 			await t
@@ -357,5 +619,54 @@ describe("Users", () => {
 
 			expect(response.status).toBe(404);
 		});
+	});
+});
+
+describe("Users responses", () => {
+	/** A stored user, password hash and refresh token included. */
+	const record = buildUserRecord({ role: "ADMIN" });
+	let t: TestApp;
+	let token: string;
+
+	beforeAll(async () => {
+		// A service that hands back the stored row, as a mapping bug would.
+		t = await createTestApp({
+			override: [
+				{
+					provide: UsersService,
+					useValue: {
+						findByIdForAuth: () => Promise.resolve(record),
+						findOne: () => Promise.resolve(record),
+						findAll: () => Promise.resolve({ data: [record], total: 1 }),
+					},
+				},
+			],
+		});
+		token = await t.app
+			.get(JwtService, { strict: false })
+			.signAsync({ sub: record.id, email: record.email, jti: "fixture" });
+	});
+	afterAll(() => t.close());
+
+	test("leave out the password and refresh token when a handler returns a stored user", async () => {
+		const response = await t
+			.api()
+			.get(`/users/${record.id}`)
+			.auth(token, { type: "bearer" });
+
+		expect(response.status).toBe(200);
+		expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
+		expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
+	});
+
+	test("leave out the secrets of every user when a handler returns stored users in a page", async () => {
+		const response = await t
+			.api()
+			.get("/users")
+			.auth(token, { type: "bearer" });
+
+		expect(response.status).toBe(200);
+		expect(Object.keys(response.body.data[0]).sort()).toEqual(USER_FIELDS);
+		expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
 	});
 });

@@ -14,8 +14,8 @@ import {
 } from "@nestjs/common";
 import { hash } from "@node-rs/argon2";
 
-import { CreateUserDto, UpdateUserDto } from "./dto";
 import { UserMapper } from "./mappers";
+import type { CreateUserDto, UpdateUserDto } from "./schemas";
 
 @Injectable()
 export class UsersService {

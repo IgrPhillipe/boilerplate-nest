@@ -85,13 +85,62 @@ describe("Auth", () => {
 			expect(unknownEmail.body).toEqual(wrongPassword.body);
 		});
 
-		test("answers 400 when the email is malformed", async () => {
+		test("answers 400 when the email is empty", async () => {
 			const response = await t
 				.api()
 				.post("/auth/login")
-				.send({ email: "not-an-email", password: TEST_PASSWORD });
+				.send({ email: "", password: TEST_PASSWORD });
 
 			expect(response.status).toBe(400);
+		});
+
+		test.each(["josé@example.com", "a!b@example.com"])(
+			"logs in a user whose stored email is %s",
+			async (email) => {
+				await createUser(t.prisma, { email });
+
+				const response = await t
+					.api()
+					.post("/auth/login")
+					.send({ email, password: TEST_PASSWORD });
+
+				expect(response.status).toBe(200);
+			},
+		);
+
+		test.each([
+			{
+				problem: "an unknown field is sent",
+				body: { email: EMAIL, password: TEST_PASSWORD, role: "ADMIN" },
+				message: "role: Unrecognized key",
+			},
+			{
+				problem: "the password isn't a string",
+				body: { email: EMAIL, password: 12345678 },
+				message: "password: Invalid input: expected string, received number",
+			},
+			{
+				problem: "the password is missing",
+				body: { email: EMAIL },
+				message: "password: Invalid input: expected string, received undefined",
+			},
+		])("answers 400 when $problem", async ({ body, message }) => {
+			const response = await t.api().post("/auth/login").send(body);
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([message]);
+		});
+
+		test("answers 400 when the email has a control character", async () => {
+			const response = await t
+				.api()
+				.post("/auth/login")
+				.send({ email: "user\u0000@example.com", password: TEST_PASSWORD });
+
+			expect(response.status).toBe(400);
+			expect(response.body.message).toEqual([
+				"email: Control characters are not allowed",
+			]);
 		});
 	});
 
