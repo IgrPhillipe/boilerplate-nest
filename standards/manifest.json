@@ -77,6 +77,11 @@
 			"sha256": "add6ef64ee661ee02b9fe0efcae81e1753c4ab1676e4c5eb8a74b93241286145"
 		},
 		{
+			"path": "CLAUDE.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+		},
+		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "cbd98193dd9ef76d3bc3c82ac122af15df2432c9d5a1d50a262d7899f6faaf4a"
