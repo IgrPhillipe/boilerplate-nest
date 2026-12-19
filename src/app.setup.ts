@@ -1,6 +1,11 @@
+import { SchemaValidationPipe } from "@common/pipes";
 import { DEV_CORS_ORIGINS, type Env } from "@config";
-import { type INestApplication, ValidationPipe } from "@nestjs/common";
+import {
+	type INestApplication,
+	StandardSchemaSerializerInterceptor,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Reflector } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 
@@ -21,13 +26,11 @@ export const configureApp = <T extends INestApplication>(app: T): T => {
 		allowedHeaders: ["Content-Type", "Authorization"],
 	});
 
-	app.useGlobalPipes(
-		new ValidationPipe({
-			whitelist: true,
-			forbidNonWhitelisted: true,
-			transform: true,
-			transformOptions: { enableImplicitConversion: true },
-		}),
+	// Every @Body, @Query and @Param is checked against its schema; a response
+	// keeps only the fields of the schema in its @SerializeOptions.
+	app.useGlobalPipes(new SchemaValidationPipe());
+	app.useGlobalInterceptors(
+		new StandardSchemaSerializerInterceptor(app.get(Reflector)),
 	);
 
 	if (nodeEnv !== "production") {
