@@ -1,5 +1,3 @@
-import { ROLES_KEY } from "@common/decorators";
-import type { AuthenticatedUser } from "@modules/auth/types";
 import {
 	type CanActivate,
 	type ExecutionContext,
@@ -8,6 +6,9 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
+
+import { ROLES_KEY } from "@/common/decorators";
+import type { AuthenticatedUser } from "@/modules/auth/types";
 
 /** Registered globally after JwtAuthGuard; enforces `@Roles(...)`. */
 @Injectable()

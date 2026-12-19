@@ -1,5 +1,4 @@
 import { ServiceUnavailableException } from "@nestjs/common";
-import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
 import {
 	afterAll,
 	beforeAll,
@@ -9,7 +8,9 @@ import {
 	test,
 } from "vitest";
 
-import { AppService } from "../../app.service";
+import { AppService } from "@/app.service";
+import { createUser, TEST_PASSWORD } from "@/tests/fixtures/users";
+
 import {
 	createLimitedTestApp,
 	createTestApp,

@@ -1,12 +1,3 @@
-import type { AuthenticatedUser } from "@modules/auth/types";
-import {
-	Role,
-	type UpdateRefreshTokenData,
-	USERS_REPOSITORY,
-	type User,
-	type UserRecord,
-	type UsersRepository,
-} from "@modules/users/repositories";
 import {
 	ForbiddenException,
 	Inject,
@@ -14,6 +5,16 @@ import {
 	NotFoundException,
 } from "@nestjs/common";
 import { hash } from "@node-rs/argon2";
+
+import type { AuthenticatedUser } from "@/modules/auth/types";
+import {
+	Role,
+	type UpdateRefreshTokenData,
+	USERS_REPOSITORY,
+	type User,
+	type UserRecord,
+	type UsersRepository,
+} from "@/modules/users/repositories";
 
 import { UserMapper } from "./mappers";
 import type {

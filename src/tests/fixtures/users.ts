@@ -1,7 +1,8 @@
-import type { PrismaService } from "@infra/prisma/prisma.service";
-import type { AuthenticatedUser } from "@modules/auth/types";
-import type { Role, UserRecord } from "@modules/users/repositories";
 import { hash } from "@node-rs/argon2";
+
+import type { PrismaService } from "@/infra/prisma/prisma.service";
+import type { AuthenticatedUser } from "@/modules/auth/types";
+import type { Role, UserRecord } from "@/modules/users/repositories";
 
 import { NOW } from "./clock";
 

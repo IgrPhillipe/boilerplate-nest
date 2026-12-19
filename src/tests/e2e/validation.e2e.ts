@@ -1,9 +1,13 @@
-import { findUnserializedHandlers, findUnvalidatedParams } from "@common/pipes";
-import { AuthController } from "@modules/auth/auth.controller";
-import { UsersController } from "@modules/users/users.controller";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { AppController } from "../../app.controller";
+import { AppController } from "@/app.controller";
+import {
+	findUnserializedHandlers,
+	findUnvalidatedParams,
+} from "@/common/pipes";
+import { AuthController } from "@/modules/auth/auth.controller";
+import { UsersController } from "@/modules/users/users.controller";
+
 import { createTestApp, listControllers, type TestApp } from "./app";
 
 describe("Validation", () => {

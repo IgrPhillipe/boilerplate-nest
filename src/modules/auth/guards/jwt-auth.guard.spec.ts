@@ -1,8 +1,9 @@
-import { Public } from "@common/decorators";
 import type { ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { AuthGuard } from "@nestjs/passport";
 import { afterEach, describe, expect, test, vi } from "vitest";
+
+import { Public } from "@/common/decorators";
 
 import { JwtAuthGuard } from "./jwt-auth.guard";
 

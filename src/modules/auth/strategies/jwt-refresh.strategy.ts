@@ -1,9 +1,10 @@
-import type { Env } from "@config";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PassportStrategy } from "@nestjs/passport";
 import type { Request } from "express";
 import { ExtractJwt, Strategy } from "passport-jwt";
+
+import type { Env } from "@/config";
 
 import type { JwtPayload } from "./jwt-access.strategy";
 

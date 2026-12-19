@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import type { Env } from "@config";
-import type { UserRecord } from "@modules/users/repositories";
-import { UsersService } from "@modules/users/users.service";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { hash, verify } from "@node-rs/argon2";
+
+import type { Env } from "@/config";
+import type { UserRecord } from "@/modules/users/repositories";
+import { UsersService } from "@/modules/users/users.service";
 
 import type { LoginDto, TokenResponseDto } from "./schemas";
 import type { JwtPayload } from "./strategies/jwt-access.strategy";

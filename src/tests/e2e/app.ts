@@ -1,4 +1,3 @@
-import { PrismaService } from "@infra/prisma/prisma.service";
 import type { INestApplication, InjectionToken, Type } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -8,12 +7,13 @@ import {
 	type ThrottlerOptions,
 	type ThrottlerStorageService,
 } from "@nestjs/throttler";
-import { createUser, TEST_PASSWORD } from "@tests/fixtures/users";
 import request from "supertest";
 import type { App } from "supertest/types";
 
-import { AppModule } from "../../app.module";
-import { configureApp } from "../../app.setup";
+import { AppModule } from "@/app.module";
+import { configureApp } from "@/app.setup";
+import { PrismaService } from "@/infra/prisma/prisma.service";
+import { createUser, TEST_PASSWORD } from "@/tests/fixtures/users";
 
 type TestAppOptions = {
 	/** Providers to replace, such as the client of an outside service. */

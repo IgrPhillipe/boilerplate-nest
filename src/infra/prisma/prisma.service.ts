@@ -1,4 +1,3 @@
-import type { Env } from "@config";
 import {
 	Injectable,
 	type OnModuleDestroy,
@@ -6,6 +5,8 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PrismaPg } from "@prisma/adapter-pg";
+
+import type { Env } from "@/config";
 
 import { PrismaClient } from "./generated/client";
 

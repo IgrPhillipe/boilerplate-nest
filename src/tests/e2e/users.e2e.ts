@@ -1,7 +1,4 @@
-import { UsersService } from "@modules/users/users.service";
 import { JwtService } from "@nestjs/jwt";
-import { NOW } from "@tests/fixtures/clock";
-import { buildUserRecord } from "@tests/fixtures/users";
 import {
 	afterAll,
 	beforeAll,
@@ -10,6 +7,10 @@ import {
 	expect,
 	test,
 } from "vitest";
+
+import { UsersService } from "@/modules/users/users.service";
+import { NOW } from "@/tests/fixtures/clock";
+import { buildUserRecord } from "@/tests/fixtures/users";
 
 import { createTestApp, login, reset, signIn, type TestApp } from "./app";
 

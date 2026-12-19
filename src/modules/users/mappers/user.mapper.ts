@@ -3,9 +3,8 @@ import type {
 	UpdateUserData,
 	User,
 	UserRecord,
-} from "@modules/users/repositories";
-
-import type { CreateUserDto, UpdateUserDto } from "../schemas";
+} from "@/modules/users/repositories";
+import type { CreateUserDto, UpdateUserDto } from "@/modules/users/schemas";
 
 export const UserMapper = {
 	toDomain(record: UserRecord): User {

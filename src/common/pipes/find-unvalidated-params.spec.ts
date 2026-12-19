@@ -1,7 +1,8 @@
-import { CurrentUser } from "@common/decorators";
 import { Body, Param, Query, Req } from "@nestjs/common";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+
+import { CurrentUser } from "@/common/decorators";
 
 import { findUnvalidatedParams } from "./find-unvalidated-params";
 

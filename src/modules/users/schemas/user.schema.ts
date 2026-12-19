@@ -1,6 +1,7 @@
-import { dateTimeSchema } from "@common/schemas";
-import { Role } from "@modules/users/repositories";
 import { z } from "zod";
+
+import { dateTimeSchema } from "@/common/schemas";
+import { Role } from "@/modules/users/repositories";
 
 /**
  * A user as the API sends it. The serializer keeps only these fields, so a

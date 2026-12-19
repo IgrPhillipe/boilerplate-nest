@@ -1,12 +1,13 @@
-import {
-	USERS_REPOSITORY,
-	type UsersRepository,
-} from "@modules/users/repositories";
 import { ForbiddenException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { verify } from "@node-rs/argon2";
-import { buildActor, buildUserRecord } from "@tests/fixtures/users";
 import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
+
+import {
+	USERS_REPOSITORY,
+	type UsersRepository,
+} from "@/modules/users/repositories";
+import { buildActor, buildUserRecord } from "@/tests/fixtures/users";
 
 import { UsersService } from "./users.service";
 

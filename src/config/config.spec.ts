@@ -1,5 +1,6 @@
-import { buildEnv } from "@tests/fixtures/env";
 import { describe, expect, test } from "vitest";
+
+import { buildEnv } from "@/tests/fixtures/env";
 
 import { databaseUrlFrom, validateEnv, validateSeedEnv } from "./config";
 

@@ -1,5 +1,6 @@
-import type { Env } from "@config";
 import type { Options } from "pino-http";
+
+import type { Env } from "@/config";
 
 /** pino-pretty is a dev dependency, so the production Docker image does not ship it. */
 const prettyTransport = () => {

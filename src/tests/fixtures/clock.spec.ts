@@ -1,5 +1,6 @@
-import { NOW, TIME_ZONE } from "@tests/fixtures/clock";
 import { describe, expect, test, vi } from "vitest";
+
+import { NOW, TIME_ZONE } from "@/tests/fixtures/clock";
 
 describe("Clock", () => {
 	test("starts at NOW and ticks forward when a spec begins", async () => {

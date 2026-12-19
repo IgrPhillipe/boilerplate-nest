@@ -1,4 +1,6 @@
-import { PrismaService } from "@infra/prisma/prisma.service";
+import { Injectable } from "@nestjs/common";
+
+import { PrismaService } from "@/infra/prisma/prisma.service";
 import type {
 	CreateUserData,
 	FindByEmailParams,
@@ -8,8 +10,7 @@ import type {
 	User,
 	UserRecord,
 	UsersRepository,
-} from "@modules/users/repositories";
-import { Injectable } from "@nestjs/common";
+} from "@/modules/users/repositories";
 
 @Injectable()
 export class UsersPrismaRepository implements UsersRepository {

@@ -14,11 +14,7 @@
 		"outDir": "./dist",
 		"incremental": true,
 		"paths": {
-			"@config": ["./src/config"],
-			"@common/*": ["./src/common/*"],
-			"@infra/*": ["./src/infra/*"],
-			"@modules/*": ["./src/modules/*"],
-			"@tests/*": ["./src/tests/*"]
+			"@/*": ["./src/*"]
 		},
 		"types": ["node"]
 	}
