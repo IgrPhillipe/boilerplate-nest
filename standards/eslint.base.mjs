@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 
 export const TS_FILES = ["**/*.{ts,tsx,mts,cts}"];
 
-/** Agent and editor tooling, and the shared configs (Biome checks those). */
+/** Agent and editor tooling, and the shared configs (Biome formats those). */
 export const SHARED_IGNORES = [
 	".claude/**",
 	".cursor/**",

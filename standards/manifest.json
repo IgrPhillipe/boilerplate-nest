@@ -18,7 +18,7 @@
 		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "6c3bdbe7a397b286a7e16b56eedce102c6670c13c4bc6920353a489b9de54cb2"
+			"sha256": "6ba515babfcbd4656921a67d379299e05c0ddc9cad51e960b8e0a53e8288ea5d"
 		},
 		{
 			"path": "standards/eslint.tests.mjs",
@@ -33,12 +33,12 @@
 		{
 			"path": "standards/biome.base.json",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "d0ec05342b5934de0caec3d22361decc78b31de090dd4f3b74a1d408102f1157"
+			"sha256": "56a3c4d8eb18cd76fdcb3a249f27d77d0f092c757cbd20ea27a592ab68854179"
 		},
 		{
 			"path": "standards/prefer-const-arrow.grit",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "06dbe1b28fcbffd3698b72a7b9421b04ac5e8e2617bd2e97b0a20e3037ef32c5"
+			"sha256": "8bb48a631812fac835d62e7ea0c6adb0c5f58011c457ae49603a06c80c46cf79"
 		},
 		{
 			"path": "standards/tsconfig.base.json",
