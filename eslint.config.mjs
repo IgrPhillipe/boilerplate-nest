@@ -80,7 +80,8 @@ export default tseslint.config(
 			"no-restricted-syntax": [
 				"error",
 				{
-					selector: "CallExpression[callee.name='test'] TryStatement",
+					selector:
+						"CallExpression:matches([callee.name='test'], [callee.object.name='test'], [callee.callee.object.name='test']) TryStatement",
 					message: "No try in a test body: assert on the outcome.",
 				},
 			],
