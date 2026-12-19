@@ -1,6 +1,7 @@
 FROM node:26-alpine AS base
 WORKDIR /app
-RUN corepack enable
+# Node 25+ no longer ships corepack; it reads the pnpm version from `packageManager`.
+RUN npm install --global corepack@latest && corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 FROM base AS builder
