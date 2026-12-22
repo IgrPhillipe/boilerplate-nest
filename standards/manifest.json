@@ -187,11 +187,6 @@
 			"sha256": "7bdb08fb4f9a87cde78f34cf7adb46ce4a244e663d0828af421734fcf388b646"
 		},
 		{
-			"path": "src/tests/standards.spec.ts",
-			"stacks": ["nest", "next", "vite"],
-			"sha256": "d55590cf95192afbbf4a7047465002819bc1f49d9b9a55245e9baa3669395085"
-		},
-		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",
 			"stacks": ["next", "vite"],
 			"sha256": "ccd3888039d01406999d4ce5a25de0b65d192df9c196dda03c82d65c597b6075"
