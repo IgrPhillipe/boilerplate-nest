@@ -1,6 +1,6 @@
 import {
 	Injectable,
-	type OnModuleDestroy,
+	type OnApplicationShutdown,
 	type OnModuleInit,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -14,7 +14,7 @@ import { PrismaClient } from "./generated/client";
 @Injectable()
 export class PrismaService
 	extends PrismaClient
-	implements OnModuleInit, OnModuleDestroy
+	implements OnModuleInit, OnApplicationShutdown
 {
 	private readonly pool: Pool;
 
@@ -29,7 +29,10 @@ export class PrismaService
 		await this.$connect();
 	}
 
-	async onModuleDestroy() {
+	// Not before: Nest closes the HTTP server, and waits for its requests, between
+	// `onModuleDestroy` and this hook. A query sent after `$disconnect` opens a
+	// new pool, which nothing would close.
+	async onApplicationShutdown() {
 		await this.$disconnect();
 	}
 
