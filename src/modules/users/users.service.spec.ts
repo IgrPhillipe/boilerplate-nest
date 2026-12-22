@@ -55,6 +55,16 @@ describe("UsersService", () => {
 		});
 	});
 
+	describe("findByEmail", () => {
+		test("looks for the stored form of the email", async () => {
+			await service.findByEmail(" User@Example.com ");
+
+			expect(repository.byEmail).toHaveBeenCalledWith({
+				email: "user@example.com",
+			});
+		});
+	});
+
 	describe("create", () => {
 		test("saves a hash of the password instead of the password", async () => {
 			await service.create({

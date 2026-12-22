@@ -248,6 +248,48 @@ describe("Users", () => {
 			},
 		);
 
+		test("saves the email without outer spaces and in lower case", async () => {
+			const response = await t
+				.api()
+				.post("/users")
+				.auth(admin.token, { type: "bearer" })
+				.send({ ...NEW_USER, email: "  Mixed.Case@Example.COM " });
+
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: response.body.id },
+			});
+			expect(response.status).toBe(201);
+			expect(response.body.email).toBe("mixed.case@example.com");
+			expect(row.email).toBe("mixed.case@example.com");
+		});
+
+		test("creates one user when two requests at once differ only in the case of the email", async () => {
+			const create = (email: string) =>
+				t
+					.api()
+					.post("/users")
+					.auth(admin.token, { type: "bearer" })
+					.send({ ...NEW_USER, email });
+
+			const responses = await Promise.all([
+				create("same@example.com"),
+				create("SAME@Example.com"),
+			]);
+
+			const statuses = responses.map(({ status }) => status).sort();
+			const refused = responses.find(({ status }) => status === 409);
+			expect(statuses).toEqual([201, 409]);
+			expect(refused?.body).toEqual({
+				statusCode: 409,
+				code: "CONFLICT",
+				message: "This email is already in use",
+				details: { field: "email" },
+			});
+			expect(
+				await t.prisma.user.count({ where: { email: "same@example.com" } }),
+			).toBe(1);
+		});
+
 		test("saves no name when the name is null", async () => {
 			const response = await t
 				.api()
@@ -440,6 +482,30 @@ describe("Users", () => {
 				.send({ role: "ADMIN" });
 
 			expect(response.status).toBe(403);
+		});
+
+		test("saves the new email without outer spaces and in lower case", async () => {
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" })
+				.send({ email: " Renamed@Example.com " });
+
+			const row = await t.prisma.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+			expect(response.status).toBe(200);
+			expect(row.email).toBe("renamed@example.com");
+		});
+
+		test("answers 409 when the new email is taken in another case", async () => {
+			const response = await t
+				.api()
+				.put(`/users/${user.id}`)
+				.auth(user.token, { type: "bearer" })
+				.send({ email: "OTHER@example.com" });
+
+			expect(response.status).toBe(409);
 		});
 
 		test("answers 409 when the new email is taken", async () => {
