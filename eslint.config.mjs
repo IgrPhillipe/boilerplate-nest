@@ -34,4 +34,19 @@ export default tseslint.config(
 			"@typescript-eslint/no-unsafe-member-access": "off",
 		},
 	},
+	{
+		// Over the limit of docs/testing.md before it existed. This list only
+		// shrinks: take a file out when it is rewritten, and never add one.
+		files: [
+			"src/common/errors/field-issues.spec.ts",
+			"src/common/filters/all-exceptions.filter.spec.ts",
+			"src/config/config.spec.ts",
+			"src/modules/users/users.service.spec.ts",
+			"src/tests/e2e/auth.e2e.ts",
+			"src/tests/e2e/login-limit.e2e.ts",
+			"src/tests/e2e/user-credentials.e2e.ts",
+			"src/tests/e2e/users.e2e.ts",
+		],
+		rules: { "max-lines": "off" },
+	},
 );

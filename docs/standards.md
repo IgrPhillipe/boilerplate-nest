@@ -65,7 +65,7 @@ Files follow each framework's generator:
 - nest: kebab-case, then `.` and the type, as `nest generate` writes them: `users.service.ts`, `jwt-auth.guard.ts`, `create-user.schema.ts`.
 - next and vite: a file is named after what it exports, in the case of the export: `HomePage.tsx`, `useZodForm.ts`, `parseCents.ts`.
 
-A file has one main export, named like the file. A file that holds a small pair or group of related functions is named after what they share, not after one of them: `storedValue.ts` (next, vite) holds `readStoredValue` and `writeStoredValue`. A role file is named for what it holds in its folder instead, and may export several things. These are the role names in use:
+A file has one main export, named like the file. A file that holds a small pair or group of related functions is named after what they share, not after one of them. A role file is named for what it holds in its folder instead, and may export several things. These are the role names in use:
 
 | Role file                                                                                        | Holds                                                                                                                                                                           | Stacks           |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
@@ -124,7 +124,7 @@ Biome's `useFilenamingConvention` checks the case of every file name: kebab-case
 
 ## Testing
 
-What to test and how to write a test is in `docs/testing.md`, the same in every boilerplate. How this stack meets it (runners, the sensitive list, the test app, commands) is in `docs/testing-stack.md`.
+What to test and how to write a test is in `docs/testing.md`, the same in every boilerplate. How this stack meets it (runners, the test app, commands) is in `docs/testing-stack.md`.
 
 ## CI
 

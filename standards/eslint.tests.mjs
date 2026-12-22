@@ -7,7 +7,7 @@ import { IMPORT_PATTERNS, IMPORT_SYNTAX } from "./eslint.base.mjs";
 
 const FIXED_WAIT = "Wait for an outcome, never a fixed time.";
 
-/** Words a test title never uses (docs/testing.md, section 3). */
+/** Words a test title never uses (docs/testing.md, section 2). */
 export const DISALLOWED_TITLE_WORDS = [
 	"should",
 	"works",
@@ -20,6 +20,10 @@ export const DISALLOWED_TITLE_WORDS = [
 export const commonTestRules = (files) => ({
 	files,
 	rules: {
+		"max-lines": [
+			"error",
+			{ max: 200, skipBlankLines: true, skipComments: true },
+		],
 		"no-restricted-syntax": [
 			"error",
 			{

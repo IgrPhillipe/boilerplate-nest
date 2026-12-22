@@ -10,6 +10,7 @@ NestJS 12 API with Prisma 7 and JWT auth. Structure and conventions: `docs/archi
 - Never add a `Co-authored-by` trailer or a "Generated with" line, in commits or in pull requests.
 - Before you say a change is done, run `pnpm check`, and `pnpm test:e2e` when it touches a journey or an API contract.
 - Tests follow `docs/testing.md`; how this stack meets it is in `docs/testing-stack.md`.
+- Add a test only when the table in `docs/testing.md` asks for it, and stay within its limit.
 - The project-wide conventions are in `docs/standards.md`; the ones of this stack in `docs/conventions.md` and `docs/architecture.md`.
 - A file listed in `standards/manifest.json` is shared by the three boilerplates: change it in all three together, never in one, and add a migration (`standards/migrations/README.md`).
 - A project made from a boilerplate takes a newer standard with the `sync-boilerplate` skill.

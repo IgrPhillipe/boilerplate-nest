@@ -210,7 +210,7 @@ The seed script normalizes `ADMIN_EMAIL` like any other email and validates it a
 
 ## Tests
 
-Contract tests exercise each route from request to database; rule tests cover only the sensitive list (auth, tokens and secrets, persistence, validation, rate limits). The standard is [docs/testing.md](testing.md), and the route table is in [docs/testing-stack.md](testing-stack.md).
+Contract tests go from request to database; a test is added only when the table in [docs/testing.md](testing.md) asks for it. How to run them is in [docs/testing-stack.md](testing-stack.md).
 
 ```
 src/
@@ -229,4 +229,4 @@ The contract tests boot the real `AppModule` with `configureApp`, and use their 
 | -------- | --------------------- | -------------------- |
 | Rule     | Vitest project `unit` | `pnpm test`          |
 | Contract | Vitest project `e2e`  | `pnpm test:e2e`      |
-| Coverage | Both, with thresholds | `pnpm test:coverage` |
+| Coverage | Both, report only     | `pnpm test:coverage` |
