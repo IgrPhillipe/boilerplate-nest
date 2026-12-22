@@ -53,7 +53,7 @@
 		{
 			"path": "standards/migrations/0007-project-exclusions.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "a6aa795fffc78a389f6be00effc1644d5b8e29d4d713b9adf3fd84bcd4d2aadb"
+			"sha256": "9daa32af01f130c13a0d0ac287e6e7d8fa87801cd1ec837c2d49273eadee2951"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
