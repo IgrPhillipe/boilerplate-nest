@@ -168,7 +168,7 @@ JWT-based auth with access + refresh token flow in `src/modules/auth/`:
 
 `LoginAttempts` (`login-attempts.service.ts`) runs a password check, of the login or of a change to your own password or email, and counts its failures twice, in windows of 15 minutes that start at the first failure:
 
-- **Per email and address:** 10 failures (`LOGIN_FAILURE_LIMIT`). A success clears them. The email is in its stored form, so its case and the spaces around it don't start a new count
+- **Per email and address:** 10 failures (`LOGIN_FAILURE_LIMIT`). A success clears them. The email is in its stored form, so its case and the spaces around it don't start a new count. The count belongs to the email used, so it doesn't follow an account whose email changes
 - **Per address, over every email:** `LOGIN_FAILURE_LIMIT_PER_IP`, 100 by default. A success doesn't clear them, or one valid account would reset the limit
 
 Past either one, the answer is 429 `TOO_MANY_REQUESTS` with `Retry-After`, even for the right password.
