@@ -90,6 +90,50 @@ describe("validateEnv", () => {
 	});
 });
 
+describe("a database URL that can't be parsed", () => {
+	const password = "s3cret-password";
+
+	test.each([
+		["DB_PORT", "70000"],
+		["DB_HOST", "bad host"],
+		["DB_HOST", "/var/run/postgresql"],
+		["DB_HOST", "db.example.com/other"],
+		["DB_HOST", "db.example.com:6543"],
+		["DB_HOST", "one,two"],
+		["DB_HOST", "[::1]"],
+		["DB_HOST", "fe80::1%en0"],
+	])("names %s, without the password, when it is %j", (name, value) => {
+		const source = buildEnv({ DB_PASSWORD: password, [name]: value });
+
+		for (const resolveEnv of [validateEnv, databaseUrlFrom]) {
+			expect(() => resolveEnv(source)).toThrow(new RegExp(`${name} must`));
+			expect(() => resolveEnv(source)).not.toThrow(password);
+		}
+	});
+
+	test.each([
+		`postgresql://app:${password}@db.example.com:70000/app`,
+		`postgresql://app:${password}@bad host/app`,
+		`postgresql://app:${password}@one:5432,two:5432/app`,
+		`postgresql://app:${password}@one,two/app`,
+		`postgresql://app:${password}@/app?host=/var/run/postgresql`,
+		`postgresql://app:${password}@db.example.com/app#1`,
+	])("names DATABASE_URL, without the password, when it is %j", (url) => {
+		const source = withoutParts({ DATABASE_URL: url });
+
+		for (const resolveEnv of [validateEnv, databaseUrlFrom]) {
+			expect(() => resolveEnv(source)).toThrow(/DATABASE_URL must be/);
+			expect(() => resolveEnv(source)).not.toThrow(password);
+		}
+	});
+
+	test("accepts an IPv6 address in DB_HOST, in brackets in the URL", () => {
+		const env = validateEnv(buildEnv({ DB_HOST: "::1" }));
+
+		expect(new URL(env.DATABASE_URL).host).toBe("[::1]:5432");
+	});
+});
+
 const LIFETIMES = ["JWT_ACCESS_EXPIRES_IN", "JWT_REFRESH_EXPIRES_IN"] as const;
 
 /** `buildEnv` without any `DB_*` variable. */

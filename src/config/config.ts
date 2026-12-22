@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { isIPv6 } from "node:net";
 import { resolve } from "node:path";
 
 import { z } from "zod";
@@ -9,11 +10,22 @@ const required = (name: string) =>
 		.trim()
 		.min(1, `${name} is required`);
 
-const port = (name: string) =>
-	z.coerce
-		.number({ error: `${name} must be a port number` })
-		.int(`${name} must be a port number`)
-		.positive(`${name} must be a port number`);
+const port = (name: string) => {
+	const error = `${name} must be a port number`;
+	return z.coerce
+		.number({ error })
+		.int(error)
+		.positive(error)
+		.max(65_535, error);
+};
+
+/** A host as a URL writes it: an IPv6 address goes in brackets. */
+const urlHost = (host: string) => (isIPv6(host) ? `[${host}]` : host);
+
+/** One host name or IP address: not a socket path, a list or `host:port`. */
+const isHost = (host: string) =>
+	(isIPv6(host) || !/[/\\?#@:,%[\]]/.test(host)) &&
+	URL.canParse(`postgresql://user@${urlHost(host)}`);
 
 /** Secrets that look copied from `.env.example` or docs. Rejected in production. */
 const PLACEHOLDER_SECRET = /change[-_ ]?me|your[-_ ]|placeholder|example/i;
@@ -64,9 +76,14 @@ const duration = (name: string) =>
 const isSet = (value: unknown) =>
 	typeof value === "string" && value.trim() !== "";
 
-const isPostgresUrl = (value: string) =>
-	URL.canParse(value) &&
-	["postgres:", "postgresql:"].includes(new URL(value).protocol);
+const isPostgresUrl = (value: string) => {
+	if (!URL.canParse(value) || value.includes("#")) return false;
+
+	const { protocol, hostname } = new URL(value);
+	return (
+		["postgres:", "postgresql:"].includes(protocol) && !hostname.includes(",")
+	);
+};
 
 const sslSchema = z.object({
 	DB_SSL_MODE: optional.pipe(
@@ -91,7 +108,7 @@ const urlSchema = sslSchema.extend({
 		.trim()
 		.refine(
 			isPostgresUrl,
-			"DATABASE_URL must be a postgresql:// URL, with special characters in the user and password percent-encoded",
+			'DATABASE_URL must be a postgresql:// URL with one host, no "#", and special characters in the user and password percent-encoded; host lists and unix sockets written with an empty host are not supported',
 		),
 });
 
@@ -104,7 +121,10 @@ const PART_NAMES = [
 ] as const;
 
 const partsSchema = sslSchema.extend({
-	DB_HOST: required("DB_HOST"),
+	DB_HOST: required("DB_HOST").refine(
+		isHost,
+		"DB_HOST must be one host name or IP address; unix sockets and host lists are not supported",
+	),
 	DB_PORT: port("DB_PORT"),
 	DB_USER: required("DB_USER"),
 	DB_PASSWORD: required("DB_PASSWORD"),
@@ -112,7 +132,7 @@ const partsSchema = sslSchema.extend({
 });
 
 const toDatabaseUrl = (db: z.output<typeof partsSchema>) =>
-	`postgresql://${encodeURIComponent(db.DB_USER)}:${encodeURIComponent(db.DB_PASSWORD)}@${db.DB_HOST}:${db.DB_PORT}/${db.DB_NAME}?schema=public`;
+	`postgresql://${encodeURIComponent(db.DB_USER)}:${encodeURIComponent(db.DB_PASSWORD)}@${urlHost(db.DB_HOST)}:${db.DB_PORT}/${db.DB_NAME}?schema=public`;
 
 /** Whether the SSL settings of a URL ask `pg` to connect with SSL. */
 const asksForSsl = (params: URLSearchParams) =>
