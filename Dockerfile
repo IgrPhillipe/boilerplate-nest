@@ -31,5 +31,6 @@ COPY --from=builder --chown=node:node /app/src/infra/prisma/schema.prisma ./src/
 COPY --from=builder --chown=node:node /app/src/infra/prisma/migrations ./src/infra/prisma/migrations
 COPY --from=builder --chown=node:node /app/src/config/config.ts ./src/config/config.ts
 COPY --from=builder --chown=node:node /app/prisma.config.ts /app/package.json ./
+COPY --from=builder --chown=node:node /app/scripts/docker-start.sh ./scripts/docker-start.sh
 USER node
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "scripts/docker-start.sh"]
