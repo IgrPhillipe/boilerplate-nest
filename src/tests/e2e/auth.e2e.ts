@@ -113,23 +113,26 @@ describe("Auth", () => {
 			{
 				problem: "an unknown field is sent",
 				body: { email: EMAIL, password: TEST_PASSWORD, role: "ADMIN" },
-				message: "role: Unrecognized key",
+				field: "role",
+				error: "Unrecognized key",
 			},
 			{
 				problem: "the password isn't a string",
 				body: { email: EMAIL, password: 12345678 },
-				message: "password: Invalid input: expected string, received number",
+				field: "password",
+				error: "Invalid input: expected string, received number",
 			},
 			{
 				problem: "the password is missing",
 				body: { email: EMAIL },
-				message: "password: Invalid input: expected string, received undefined",
+				field: "password",
+				error: "Invalid input: expected string, received undefined",
 			},
-		])("answers 400 when $problem", async ({ body, message }) => {
+		])("answers 400 when $problem", async ({ body, field, error }) => {
 			const response = await t.api().post("/auth/login").send(body);
 
 			expect(response.status).toBe(400);
-			expect(response.body.message).toEqual([message]);
+			expect(response.body.details.fields).toEqual({ [field]: [error] });
 		});
 
 		test("answers 400 when the email has a control character", async () => {
@@ -139,9 +142,9 @@ describe("Auth", () => {
 				.send({ email: "user\u0000@example.com", password: TEST_PASSWORD });
 
 			expect(response.status).toBe(400);
-			expect(response.body.message).toEqual([
-				"email: Control characters are not allowed",
-			]);
+			expect(response.body.details.fields).toEqual({
+				email: ["Control characters are not allowed"],
+			});
 		});
 	});
 
@@ -323,6 +326,10 @@ describe("Login rate limit", () => {
 		const response = await failLogin();
 
 		expect(response.status).toBe(429);
+		expect(response.body).toMatchObject({
+			statusCode: 429,
+			code: "TOO_MANY_REQUESTS",
+		});
 	});
 
 	test("leaves other routes open when the login limit is used up", async () => {

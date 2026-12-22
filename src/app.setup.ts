@@ -7,6 +7,7 @@ import { Reflector } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 
+import { AllExceptionsFilter } from "@/common/filters";
 import { SchemaValidationPipe } from "@/common/pipes";
 import { DEV_CORS_ORIGINS, type Env } from "@/config";
 
@@ -33,6 +34,8 @@ export const configureApp = <T extends INestApplication>(app: T): T => {
 	app.useGlobalInterceptors(
 		new StandardSchemaSerializerInterceptor(app.get(Reflector)),
 	);
+
+	app.useGlobalFilters(new AllExceptionsFilter());
 
 	if (nodeEnv !== "production") {
 		const swaggerConfig = new DocumentBuilder()
