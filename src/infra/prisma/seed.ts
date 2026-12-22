@@ -23,7 +23,10 @@ const main = async () => {
 			where: { id: existing.id },
 			data: { role: "ADMIN" },
 		});
-		console.log(`Seed: ${email} already exists, made sure it is an admin`);
+		console.log(
+			"Seed: the admin already exists, made sure it has the ADMIN role",
+		);
+		return;
 		return;
 	}
 
@@ -35,12 +38,13 @@ const main = async () => {
 			role: "ADMIN",
 		},
 	});
-	console.log(`Seed: created admin ${email} (password from ADMIN_PASSWORD)`);
+	console.log("Seed: created the admin from ADMIN_EMAIL and ADMIN_PASSWORD");
 };
 
 main()
 	.catch((error: unknown) => {
-		console.error(error);
+		// A Prisma error can quote the query, and the logs must not keep the email.
+		console.error(String(error).replaceAll(env.ADMIN_EMAIL, "[ADMIN_EMAIL]"));
 		process.exitCode = 1;
 	})
 	.finally(() => prisma.$disconnect());

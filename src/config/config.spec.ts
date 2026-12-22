@@ -1,9 +1,17 @@
+import { readFileSync } from "node:fs";
+
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
+import { parse } from "dotenv";
 import { describe, expect, test } from "vitest";
 
 import { buildEnv } from "@/tests/fixtures/env";
 
-import { databaseUrlFrom, validateEnv, validateSeedEnv } from "./config";
+import {
+	databaseUrlFrom,
+	EXAMPLE_ADMIN_PASSWORD,
+	validateEnv,
+	validateSeedEnv,
+} from "./config";
 
 const PLACEHOLDER_SECRETS = {
 	JWT_ACCESS_SECRET: "change-me-access-secret-at-least-32-characters",
@@ -159,6 +167,60 @@ describe("API variables", () => {
 });
 
 describe("validateSeedEnv", () => {
+	const seedEnv = (overrides: Record<string, string>) =>
+		buildEnv({
+			ADMIN_EMAIL: "admin@example.com",
+			ADMIN_PASSWORD: EXAMPLE_ADMIN_PASSWORD,
+			...overrides,
+		});
+
+	test("knows the admin password of .env.example", () => {
+		const example = parse(readFileSync(".env.example"));
+
+		expect(example.ADMIN_PASSWORD).toBe(EXAMPLE_ADMIN_PASSWORD);
+	});
+
+	test.each(["production", ""])(
+		"refuses the example password when NODE_ENV is %j",
+		(NODE_ENV) => {
+			const env = seedEnv({ NODE_ENV });
+
+			expect(() => validateSeedEnv(env)).toThrow(
+				/ADMIN_PASSWORD is the one in .env.example/,
+			);
+		},
+	);
+
+	test("refuses the example password when NODE_ENV is missing", () => {
+		const { NODE_ENV: _, ...env } = seedEnv({});
+
+		expect(() => validateSeedEnv(env)).toThrow(/ADMIN_PASSWORD/);
+	});
+
+	test.each(["development", "test"])(
+		"accepts the example password when NODE_ENV is %s",
+		(NODE_ENV) => {
+			const env = seedEnv({ NODE_ENV });
+
+			expect(() => validateSeedEnv(env)).not.toThrow();
+		},
+	);
+
+	test("accepts another password in production", () => {
+		const env = seedEnv({
+			NODE_ENV: "production",
+			ADMIN_PASSWORD: "a-real-password",
+		});
+
+		expect(() => validateSeedEnv(env)).not.toThrow();
+	});
+
+	test("names NODE_ENV when it is none of the three", () => {
+		const env = seedEnv({ NODE_ENV: "prod" });
+
+		expect(() => validateSeedEnv(env)).toThrow(/NODE_ENV must be/);
+	});
+
 	test("names both variables when the admin email and password are invalid", () => {
 		const env = buildEnv({ ADMIN_EMAIL: "nope", ADMIN_PASSWORD: "x" });
 

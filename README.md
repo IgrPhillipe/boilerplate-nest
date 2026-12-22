@@ -64,7 +64,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. `pnpm db:seed` creates the `ADMIN` user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Other scripts:
+The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. `pnpm db:seed` creates the `ADMIN` user from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. It refuses the password of `.env.example` unless `NODE_ENV` is `development` or `test`; an unset `NODE_ENV` counts as production. Other scripts:
 
 - `pnpm build` / `pnpm start:prod`: build and run the compiled app
 - `pnpm db:up`: start the Docker Postgres

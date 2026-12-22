@@ -131,12 +131,37 @@ const envSchema = databaseSchema
 		DATABASE_URL: toDatabaseUrl(env),
 	}));
 
-const seedSchema = z.object({
-	ADMIN_EMAIL: z.email({ error: "ADMIN_EMAIL must be an email address" }),
-	ADMIN_PASSWORD: z
-		.string({ error: "ADMIN_PASSWORD is required" })
-		.min(8, "ADMIN_PASSWORD must be at least 8 characters"),
-});
+/** The admin password of `.env.example`, which anyone can read. */
+export const EXAMPLE_ADMIN_PASSWORD = "Admin@123456";
+
+const seedSchema = z
+	.object({
+		// An unset NODE_ENV counts as production: the strict side.
+		NODE_ENV: optional.pipe(
+			z
+				.enum(["development", "production", "test"], {
+					error: "NODE_ENV must be development, production or test",
+				})
+				.default("production"),
+		),
+		ADMIN_EMAIL: z.email({ error: "ADMIN_EMAIL must be an email address" }),
+		ADMIN_PASSWORD: z
+			.string({ error: "ADMIN_PASSWORD is required" })
+			.min(8, "ADMIN_PASSWORD must be at least 8 characters"),
+	})
+	.superRefine((env, ctx) => {
+		if (
+			env.NODE_ENV === "production" &&
+			env.ADMIN_PASSWORD.trim() === EXAMPLE_ADMIN_PASSWORD
+		) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["ADMIN_PASSWORD"],
+				message:
+					"ADMIN_PASSWORD is the one in .env.example; set your own, or NODE_ENV=development on your machine",
+			});
+		}
+	});
 
 export type Env = z.output<typeof envSchema>;
 export type SeedEnv = z.output<typeof seedSchema>;
