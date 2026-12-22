@@ -9,7 +9,6 @@ import { AppModule } from "@/app.module";
 import { configureApp } from "@/app.setup";
 import { type Env, validateEnv } from "@/config";
 import { PrismaService } from "@/infra/prisma/prisma.service";
-import { LoginAttempts } from "@/modules/auth/login-attempts.service";
 import { createUser, TEST_PASSWORD } from "@/tests/fixtures/users";
 
 type TestAppOptions = {
@@ -51,10 +50,6 @@ export const createTestApp = async ({
 
 export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
 
-/** A test app that allows `limit` failed logins per client address. */
-export const createLimitedTestApp = (limit: number) =>
-	createTestApp({ env: { LOGIN_FAILURE_LIMIT_PER_IP: limit } });
-
 /** Every controller the app registered, from every module, as Nest routes them. */
 export const listControllers = (t: TestApp): Type[] =>
 	[...t.app.get(ModulesContainer).values()].flatMap((module) =>
@@ -69,13 +64,12 @@ const listTables = async (t: TestApp) => {
 	return rows.map(({ tablename }) => `"${tablename.replaceAll('"', '""')}"`);
 };
 
-/** Empties every table and the failed-login counts, so each test starts clean. */
+/** Empties every table, so each test starts clean. */
 export const reset = async (t: TestApp) => {
 	const tables = await listTables(t);
 	await t.prisma.$executeRawUnsafe(
 		`TRUNCATE ${tables.join(", ")} RESTART IDENTITY CASCADE`,
 	);
-	t.app.get(LoginAttempts).clear();
 };
 
 export type TokenPair = { accessToken: string; refreshToken: string };

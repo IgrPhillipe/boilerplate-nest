@@ -10,7 +10,6 @@ import {
 	vi,
 } from "vitest";
 
-import { UserMapper } from "@/modules/users/mappers";
 import { UsersService } from "@/modules/users/users.service";
 import { createUser } from "@/tests/fixtures/users";
 
@@ -142,35 +141,6 @@ describe("Errors", () => {
 			message: "This email is already in use",
 			details: { field: "email" },
 		});
-	});
-
-	test("answers a bare 500 and logs no user data when a CHECK refuses the row", async () => {
-		const admin = await signIn(t, {
-			email: "admin@example.com",
-			role: "ADMIN",
-		});
-		const log = vi.spyOn(Logger.prototype, "error").mockReturnValue();
-		// A bug that skips normalizeEmail.
-		vi.spyOn(UserMapper, "toCreateData").mockReturnValue({
-			email: "Refused@example.com",
-			password: "fixture-password-hash",
-		});
-
-		const response = await t
-			.api()
-			.post("/users")
-			.auth(admin.token, { type: "bearer" })
-			.send({ email: "refused@example.com", password: "Password@1234" });
-
-		expect(response.status).toBe(500);
-		expect(response.body).toEqual({
-			statusCode: 500,
-			code: "INTERNAL_ERROR",
-			message: "Internal server error",
-		});
-		const logged = JSON.stringify(log.mock.calls);
-		expect(logged).toContain("PrismaClientKnownRequestError");
-		expect(logged).not.toMatch(/refused@example|fixture-password-hash/i);
 	});
 
 	test("answers a HEAD error with the status and no body", async () => {

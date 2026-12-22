@@ -58,7 +58,7 @@ export default defineConfig({
 						DB_SSL_CA: "",
 						// Fixed so token expiry tests don't depend on the local .env.
 						JWT_ACCESS_EXPIRES_IN: "15m",
-						// High enough for the suites; login-limit.e2e.ts lowers it.
+						// High enough for the suites; auth.e2e.ts lowers it.
 						LOGIN_FAILURE_LIMIT_PER_IP: "1000",
 						TRUST_PROXY_HOPS: "0",
 					},
