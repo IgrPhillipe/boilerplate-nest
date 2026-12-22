@@ -240,6 +240,26 @@ describe("UsersService", () => {
 		});
 	});
 
+	describe("setEmail", () => {
+		const dto = { email: "renamed@example.com" };
+
+		test("saves the email and leaves the refresh token alone", async () => {
+			await service.setEmail({ actor: admin, id: record.id, dto });
+
+			expect(repository.update).toHaveBeenCalledExactlyOnceWith({
+				id: record.id,
+				data: { email: dto.email },
+			});
+		});
+
+		test("refuses the admin's own account", async () => {
+			const change = service.setEmail({ actor: admin, id: admin.userId, dto });
+
+			await expect(change).rejects.toBeInstanceOf(ForbiddenException);
+			expect(repository.update).not.toHaveBeenCalled();
+		});
+	});
+
 	describe("delete", () => {
 		test("deletes the account when users delete their own", async () => {
 			await service.delete({ actor: self, id: record.id });
