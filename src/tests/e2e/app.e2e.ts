@@ -73,19 +73,18 @@ describe("App helpers", () => {
 			expect(Number(migrations[0].count)).toBeGreaterThan(0);
 		});
 
-		test("clears the login rate-limit counters when it runs", async () => {
+		test("clears the failed-login counts when it runs", async () => {
 			await createUser(t.prisma, { email: EMAIL });
-			const attempt = () =>
-				t
-					.api()
-					.post("/auth/login")
-					.send({ email: EMAIL, password: TEST_PASSWORD });
-			await attempt();
+			const attempt = (password: string) =>
+				t.api().post("/auth/login").send({ email: EMAIL, password });
+			await attempt("Wrong-password-1");
+			const blocked = await attempt(TEST_PASSWORD);
 			await reset(t);
 			await createUser(t.prisma, { email: EMAIL });
 
-			const response = await attempt();
+			const response = await attempt(TEST_PASSWORD);
 
+			expect(blocked.status).toBe(429);
 			expect(response.status).toBe(200);
 		});
 	});

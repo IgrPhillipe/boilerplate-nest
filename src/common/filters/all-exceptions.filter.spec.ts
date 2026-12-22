@@ -4,6 +4,7 @@ import {
 	BadRequestException,
 	ConflictException,
 	ForbiddenException,
+	HttpException,
 	InternalServerErrorException,
 	Logger,
 	NotFoundException,
@@ -12,7 +13,6 @@ import {
 	UnauthorizedException,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { ThrottlerException } from "@nestjs/throttler";
 import { LoggerModule, Logger as PinoNestLogger } from "nestjs-pino";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -77,7 +77,7 @@ describe("toErrorResponse", () => {
 		[new UnauthorizedException(), 401, "UNAUTHORIZED", "Unauthorized"],
 		[new ForbiddenException(), 403, "FORBIDDEN", "Forbidden"],
 		[new NotFoundException("Gone"), 404, "NOT_FOUND", "Gone"],
-		[new ThrottlerException("Slow"), 429, "TOO_MANY_REQUESTS", "Slow"],
+		[new HttpException("Slow", 429), 429, "TOO_MANY_REQUESTS", "Slow"],
 		[new NotImplementedException(), 501, "NOT_IMPLEMENTED", "Not Implemented"],
 		[
 			new BadGatewayException("db-1 down"),

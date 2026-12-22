@@ -1,30 +1,37 @@
 import type { INestApplication, InjectionToken, Type } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import {
-	getOptionsToken,
-	getStorageToken,
-	type ThrottlerOptions,
-	type ThrottlerStorageService,
-} from "@nestjs/throttler";
 import request from "supertest";
 import type { App } from "supertest/types";
 
 import { AppModule } from "@/app.module";
 import { configureApp } from "@/app.setup";
+import { type Env, validateEnv } from "@/config";
 import { PrismaService } from "@/infra/prisma/prisma.service";
+import { LoginAttempts } from "@/modules/auth/login-attempts.service";
 import { createUser, TEST_PASSWORD } from "@/tests/fixtures/users";
 
 type TestAppOptions = {
 	/** Providers to replace, such as the client of an outside service. */
 	override?: { provide: InjectionToken; useValue: unknown }[];
+	/** Variables to change, as the app reads them once validated. */
+	env?: Partial<Env>;
 };
 
 /** Boots the real AppModule, with the same setup as `main.ts`, against the test database. */
-export const createTestApp = async ({ override = [] }: TestAppOptions = {}) => {
+export const createTestApp = async ({
+	override = [],
+	env,
+}: TestAppOptions = {}) => {
 	const builder = Test.createTestingModule({ imports: [AppModule] });
 	for (const { provide, useValue } of override) {
 		builder.overrideProvider(provide).useValue(useValue);
+	}
+	if (env) {
+		// `process.env` already has the `.env` file, which AppModule loads on import.
+		const config = new ConfigService({ ...validateEnv(process.env), ...env });
+		builder.overrideProvider(ConfigService).useValue(config);
 	}
 	const moduleRef = await builder.compile();
 
@@ -44,30 +51,9 @@ export const createTestApp = async ({ override = [] }: TestAppOptions = {}) => {
 
 export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
 
-/**
- * A test app whose login throttler allows `limit` attempts per window. The other
- * throttlers and the window (`LOGIN_RATE_TTL_MS`) stay as the app configures them.
- */
-export const createLimitedTestApp = async (limit: number) => {
-	const configured = await Test.createTestingModule({
-		imports: [AppModule],
-	}).compile();
-	const throttlers = configured.get<ThrottlerOptions[]>(getOptionsToken(), {
-		strict: false,
-	});
-	await configured.close();
-
-	return createTestApp({
-		override: [
-			{
-				provide: getOptionsToken(),
-				useValue: throttlers.map((throttler) =>
-					throttler.name === "login" ? { ...throttler, limit } : throttler,
-				),
-			},
-		],
-	});
-};
+/** A test app that allows `limit` failed logins per client address. */
+export const createLimitedTestApp = (limit: number) =>
+	createTestApp({ env: { LOGIN_FAILURE_LIMIT_PER_IP: limit } });
 
 /** Every controller the app registered, from every module, as Nest routes them. */
 export const listControllers = (t: TestApp): Type[] =>
@@ -83,14 +69,13 @@ const listTables = async (t: TestApp) => {
 	return rows.map(({ tablename }) => `"${tablename.replaceAll('"', '""')}"`);
 };
 
-/** Empties every table and the rate-limit counters, so each test starts clean. */
+/** Empties every table and the failed-login counts, so each test starts clean. */
 export const reset = async (t: TestApp) => {
 	const tables = await listTables(t);
 	await t.prisma.$executeRawUnsafe(
 		`TRUNCATE ${tables.join(", ")} RESTART IDENTITY CASCADE`,
 	);
-	// Clears the hits and the blocks, and stops the sweep timer, which restarts on the next hit.
-	t.app.get<ThrottlerStorageService>(getStorageToken()).onApplicationShutdown();
+	t.app.get(LoginAttempts).clear();
 };
 
 export type TokenPair = { accessToken: string; refreshToken: string };

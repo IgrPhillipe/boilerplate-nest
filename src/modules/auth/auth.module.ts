@@ -3,7 +3,6 @@ import { ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule, type JwtSignOptions } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
-import { ThrottlerModule } from "@nestjs/throttler";
 
 import type { Env } from "@/config";
 import { UsersModule } from "@/modules/users/users.module";
@@ -12,6 +11,7 @@ import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
+import { LoginAttemptsModule } from "./login-attempts.module";
 import { JwtAccessStrategy } from "./strategies/jwt-access.strategy";
 import { JwtRefreshStrategy } from "./strategies/jwt-refresh.strategy";
 
@@ -29,17 +29,7 @@ import { JwtRefreshStrategy } from "./strategies/jwt-refresh.strategy";
 				},
 			}),
 		}),
-		// Applied only where ThrottlerGuard is used (POST /auth/login).
-		ThrottlerModule.forRootAsync({
-			inject: [ConfigService],
-			useFactory: (config: ConfigService<Env, true>) => [
-				{
-					name: "login",
-					ttl: config.get("LOGIN_RATE_TTL_MS", { infer: true }),
-					limit: config.get("LOGIN_RATE_LIMIT", { infer: true }),
-				},
-			],
-		}),
+		LoginAttemptsModule,
 		UsersModule,
 	],
 	controllers: [AuthController],

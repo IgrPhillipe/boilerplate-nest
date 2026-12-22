@@ -12,13 +12,7 @@ import {
 import { NOW } from "@/tests/fixtures/clock";
 import { createUser, TEST_PASSWORD } from "@/tests/fixtures/users";
 
-import {
-	createLimitedTestApp,
-	createTestApp,
-	login,
-	reset,
-	type TestApp,
-} from "./app";
+import { createTestApp, login, reset, type TestApp } from "./app";
 
 /** `JWT_ACCESS_EXPIRES_IN` of the e2e project (`vitest.config.mts`). */
 const ACCESS_TOKEN_LIFETIME_MS = 15 * 60_000;
@@ -330,49 +324,5 @@ describe("Auth", () => {
 
 			expect(response.status).toBe(401);
 		});
-	});
-});
-
-describe("Login rate limit", () => {
-	const LIMIT = 3;
-	let t: TestApp;
-
-	const failLogin = () =>
-		t
-			.api()
-			.post("/auth/login")
-			.send({ email: EMAIL, password: WRONG_PASSWORD });
-
-	const useUpTheLimit = async () => {
-		for (let attempt = 0; attempt < LIMIT; attempt++) await failLogin();
-	};
-
-	beforeAll(async () => {
-		t = await createLimitedTestApp(LIMIT);
-	});
-	beforeEach(async () => {
-		await reset(t);
-		await createUser(t.prisma, { email: EMAIL });
-	});
-	afterAll(() => t.close());
-
-	test("answers 429 when an IP goes over the limit", async () => {
-		await useUpTheLimit();
-
-		const response = await failLogin();
-
-		expect(response.status).toBe(429);
-		expect(response.body).toMatchObject({
-			statusCode: 429,
-			code: "TOO_MANY_REQUESTS",
-		});
-	});
-
-	test("leaves other routes open when the login limit is used up", async () => {
-		await useUpTheLimit();
-
-		const response = await t.api().get("/health");
-
-		expect(response.status).toBe(200);
 	});
 });

@@ -39,6 +39,17 @@ const optional = z
 	.optional()
 	.transform((value) => value?.trim() || undefined);
 
+/** An optional whole number of at least `min`; empty or unset gives `fallback`. */
+const wholeNumber = (
+	name: string,
+	{ min, fallback }: { min: number; fallback: number },
+) => {
+	const error = `${name} must be a whole number, ${min} or more`;
+	return optional
+		.transform((value) => Number(value ?? fallback))
+		.pipe(z.number({ error }).int(error).min(min, error));
+};
+
 const DURATION =
 	/^(\d*\.?\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)$/i;
 
@@ -310,16 +321,11 @@ const envSchema = z
 					.map((origin) => origin.trim())
 					.filter(Boolean),
 			),
-		LOGIN_RATE_LIMIT: z.coerce
-			.number({ error: "LOGIN_RATE_LIMIT must be a number" })
-			.int()
-			.positive()
-			.default(5),
-		LOGIN_RATE_TTL_MS: z.coerce
-			.number({ error: "LOGIN_RATE_TTL_MS must be a number" })
-			.int()
-			.positive()
-			.default(60_000),
+		TRUST_PROXY_HOPS: wholeNumber("TRUST_PROXY_HOPS", { min: 0, fallback: 0 }),
+		LOGIN_FAILURE_LIMIT_PER_IP: wholeNumber("LOGIN_FAILURE_LIMIT_PER_IP", {
+			min: 1,
+			fallback: 100,
+		}),
 		API_TITLE: optional.transform((value) => value ?? "API"),
 		API_VERSION: optional.transform((value) => value ?? "1.0"),
 		API_DESCRIPTION: optional.transform((value) => value ?? "API description"),

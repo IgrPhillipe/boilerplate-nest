@@ -27,7 +27,49 @@
             }
           }
         },
-        "summary": "Health check",
+        "summary": "Health check, without the database",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "app_getReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Service and database are ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is down or too slow to answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Readiness check, with a database query",
         "tags": [
           "health"
         ]
@@ -498,7 +540,15 @@
             }
           },
           "429": {
-            "description": "Too many login attempts",
+            "description": "Too many failed logins, for this email or this address",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before another attempt",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

@@ -7,6 +7,8 @@ type DomainError = {
 	code: ErrorCode;
 	message: string;
 	details?: Record<string, unknown>;
+	/** Response headers, such as `Retry-After`. */
+	headers?: Record<string, string>;
 };
 
 /**
@@ -16,10 +18,12 @@ type DomainError = {
 export class DomainException extends HttpException {
 	readonly code: ErrorCode;
 	readonly details?: Record<string, unknown>;
+	readonly headers?: Record<string, string>;
 
-	constructor({ status, code, message, details }: DomainError) {
+	constructor({ status, code, message, details, headers }: DomainError) {
 		super({ statusCode: status, code, message, details }, status);
 		this.code = code;
 		this.details = details;
+		this.headers = headers;
 	}
 }
