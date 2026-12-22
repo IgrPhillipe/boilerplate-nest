@@ -548,6 +548,161 @@ describe("User credentials", () => {
 		});
 	});
 
+	describe("PATCH /users/:id/email", () => {
+		const body = { email: "renamed@example.com" };
+		const pathOf = ({ id }: Account) => `/users/${id}/email`;
+
+		test("moves the other person's login to the new email when an admin sends it", async () => {
+			const response = await patch(t, { path: pathOf(user), by: admin, body });
+
+			expect(response.status).toBe(200);
+			expect(response.body).toMatchObject({
+				id: user.id,
+				email: "renamed@example.com",
+				role: "USER",
+			});
+			expect(JSON.stringify(response.body)).not.toMatch(
+				/password|argon2|refreshToken/i,
+			);
+			expect(await statusOfLogin(t, "user@example.com", TEST_PASSWORD)).toBe(
+				401,
+			);
+			expect(await statusOfLogin(t, "renamed@example.com", TEST_PASSWORD)).toBe(
+				200,
+			);
+		});
+
+		test("keeps the other person's session open", async () => {
+			await patch(t, { path: pathOf(user), by: admin, body }).expect(200);
+
+			expect(await statusOfRefresh(t, user)).toBe(200);
+		});
+
+		test("saves the email without outer spaces and in lower case", async () => {
+			const response = await patch(t, {
+				path: pathOf(user),
+				by: admin,
+				body: { email: "  Renamed@Example.COM " },
+			});
+
+			expect(response.status).toBe(200);
+			expect(response.body.email).toBe("renamed@example.com");
+			expect((await stored(t, user)).email).toBe("renamed@example.com");
+		});
+
+		test.each(["other@example.com", " OTHER@example.com "])(
+			"answers 409 and keeps the email when %j is taken",
+			async (email) => {
+				const response = await patch(t, {
+					path: pathOf(user),
+					by: admin,
+					body: { email },
+				});
+
+				expect(response.status).toBe(409);
+				expect(response.body).toEqual({
+					statusCode: 409,
+					code: "CONFLICT",
+					message: "This email is already in use",
+					details: { field: "email" },
+				});
+				expect((await stored(t, user)).email).toBe("user@example.com");
+			},
+		);
+
+		test("answers 403 and changes nothing when admins send their own id", async () => {
+			const before = await stored(t, admin);
+
+			const response = await patch(t, { path: pathOf(admin), by: admin, body });
+
+			expect(response.status).toBe(403);
+			expect(response.body.message).toBe(
+				"Change your own email with PATCH /users/me/email",
+			);
+			expect(await stored(t, admin)).toEqual(before);
+		});
+
+		test.each([
+			{ whose: "their own", target: () => user },
+			{ whose: "another user's", target: () => other },
+			{ whose: "an admin's", target: () => admin },
+		])(
+			"answers 403 and changes nothing when a user sets $whose email",
+			async ({ target }) => {
+				const before = await stored(t, target());
+
+				const response = await patch(t, {
+					path: pathOf(target()),
+					by: user,
+					body,
+				});
+
+				expect(response.status).toBe(403);
+				expect(await stored(t, target())).toEqual(before);
+			},
+		);
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().patch(pathOf(user)).send(body);
+
+			expect(response.status).toBe(401);
+		});
+
+		test("answers 401 when the admin was deleted", async () => {
+			await softDelete(admin);
+
+			const response = await patch(t, { path: pathOf(user), by: admin, body });
+
+			expect(response.status).toBe(401);
+			expect((await stored(t, user)).email).toBe("user@example.com");
+		});
+
+		test("answers 404 when the user was deleted or never existed", async () => {
+			await softDelete(user);
+
+			const deleted = await patch(t, { path: pathOf(user), by: admin, body });
+			const missing = await patch(t, {
+				path: "/users/missing/email",
+				by: admin,
+				body,
+			});
+
+			expect(deleted.status).toBe(404);
+			expect(deleted.body.message).toBe("User not found");
+			expect(missing.status).toBe(404);
+			expect(missing.body.message).toBe("User not found");
+			expect((await stored(t, user)).email).toBe("user@example.com");
+		});
+
+		test.each([
+			{
+				problem: "the email domain has no dot",
+				invalid: { email: "renamed@example" },
+				field: "email",
+			},
+			{
+				problem: "the email isn't a string",
+				invalid: { email: 12345678 },
+				field: "email",
+			},
+			{ problem: "the email is missing", invalid: {}, field: "email" },
+			{
+				problem: "an unknown field is sent",
+				invalid: { ...body, currentPassword: TEST_PASSWORD },
+				field: "currentPassword",
+			},
+		])("answers 400 when $problem", async ({ invalid, field }) => {
+			const response = await patch(t, {
+				path: pathOf(user),
+				by: admin,
+				body: invalid,
+			});
+
+			expect(response.status).toBe(400);
+			expect(Object.keys(response.body.details.fields)).toEqual([field]);
+		});
+	});
+
 	describe("a session opened during a change", () => {
 		const sessions = [
 			{

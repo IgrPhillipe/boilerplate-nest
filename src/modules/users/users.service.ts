@@ -26,6 +26,7 @@ import type {
 	ChangePasswordDto,
 	CreateUserDto,
 	ListUsersQueryDto,
+	SetEmailDto,
 	SetPasswordDto,
 	UpdateUserDto,
 } from "./schemas";
@@ -185,6 +186,26 @@ export class UsersService {
 			id,
 			data: { password: await hash(dto.password), refreshToken: null },
 		});
+	}
+
+	/** For admins, on another person's account. Their own changes in `changeOwnEmail`. */
+	async setEmail({
+		actor,
+		id,
+		dto,
+	}: ManageUser & { dto: SetEmailDto }): Promise<User> {
+		if (actor.userId === id) {
+			throw new ForbiddenException(
+				"Change your own email with PATCH /users/me/email",
+			);
+		}
+
+		await this.getActive(id);
+		const record = await this.usersRepository.update({
+			id,
+			data: { email: dto.email },
+		});
+		return UserMapper.toDomain(record);
 	}
 
 	/** Admins delete anyone; users delete only themselves. */

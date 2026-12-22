@@ -569,7 +569,7 @@
         ]
       },
       "put": {
-        "description": "Takes no `email` or `password`: they change with `PATCH /users/me/email`, `PATCH /users/me/password` and `PATCH /users/:id/password`.",
+        "description": "Takes no `email` or `password`: they change with `PATCH /users/me/email`, `PATCH /users/me/password`, `PATCH /users/:id/email` and `PATCH /users/:id/password`.",
         "operationId": "users_update",
         "parameters": [
           {
@@ -835,6 +835,116 @@
           }
         ],
         "summary": "Set another person's password (admins only)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/{id}/email": {
+      "patch": {
+        "description": "That person's session stays open.",
+        "operationId": "users_setEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "User ID (cuid)",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "User ID (cuid)"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not an admin, or sent their own ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set another person's email (admins only)",
         "tags": [
           "users"
         ]
@@ -1220,6 +1330,21 @@
         },
         "required": [
           "password"
+        ],
+        "additionalProperties": false
+      },
+      "SetEmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^ *[^\\s@\"]{1,64}@(?=[^\\s@]{1,255} *$)[^\\s@.]+(?:\\.[^\\s@.]+)+ *$",
+            "description": "User email. Saved without spaces around it and with A to Z in lower case."
+          }
+        },
+        "required": [
+          "email"
         ],
         "additionalProperties": false
       },

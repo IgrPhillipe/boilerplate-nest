@@ -41,7 +41,9 @@ import {
 	createUserSchema,
 	type ListUsersQueryDto,
 	listUsersQuerySchema,
+	type SetEmailDto,
 	type SetPasswordDto,
+	setEmailSchema,
 	setPasswordSchema,
 	type UpdateUserDto,
 	type UserDto,
@@ -160,7 +162,7 @@ export class UsersController {
 	@ApiOperation({
 		summary: "Update user by ID (admins: anyone; users: themselves)",
 		description:
-			"Takes no `email` or `password`: they change with `PATCH /users/me/email`, `PATCH /users/me/password` and `PATCH /users/:id/password`.",
+			"Takes no `email` or `password`: they change with `PATCH /users/me/email`, `PATCH /users/me/password`, `PATCH /users/:id/email` and `PATCH /users/:id/password`.",
 	})
 	@SerializeOptions({ schema: userSchema })
 	@ApiOkResponse({ standardSchema: userSchema })
@@ -197,6 +199,28 @@ export class UsersController {
 		@Body({ schema: setPasswordSchema }) dto: SetPasswordDto,
 	): Promise<void> {
 		await this.usersService.setPassword({ actor, id: params.id, dto });
+	}
+
+	@Patch(":id/email")
+	@Roles(Role.ADMIN)
+	@ApiOperation({
+		summary: "Set another person's email (admins only)",
+		description: "That person's session stays open.",
+	})
+	@SerializeOptions({ schema: userSchema })
+	@ApiOkResponse({ standardSchema: userSchema })
+	@ApiBadRequestResponse({ description: "Validation error" })
+	@ApiForbiddenResponse({
+		description: "Caller is not an admin, or sent their own ID",
+	})
+	@ApiNotFoundResponse({ description: "User not found" })
+	@ApiConflictResponse({ description: "Email already in use" })
+	async setEmail(
+		@CurrentUser() actor: AuthenticatedUser,
+		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,
+		@Body({ schema: setEmailSchema }) dto: SetEmailDto,
+	): Promise<UserDto> {
+		return await this.usersService.setEmail({ actor, id: params.id, dto });
 	}
 
 	@Delete(":id")

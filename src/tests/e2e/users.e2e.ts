@@ -727,6 +727,12 @@ describe("Users", () => {
 				body: { password: "Fixture-password-2" },
 			},
 			{
+				route: "PATCH /users/:id/email",
+				method: "patch",
+				path: () => `/users/${user.id}%00/email`,
+				body: { email: "renamed@example.com" },
+			},
+			{
 				route: "DELETE /users/:id",
 				method: "delete",
 				path: () => `/users/${user.id}%00`,
