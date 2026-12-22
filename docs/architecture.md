@@ -118,7 +118,7 @@ Emails are stored without spaces around them and with `A` to `Z` in lower case (
 A database that stops answering without closing its connections would hold the pool (10 connections) forever. These limits, in `timeouts.ts`, give it back, so the app recovers by itself:
 
 - **`CONNECT_TIMEOUT_MS`, 5 seconds:** how long a request waits for a connection, whether a new one is opening or the pool is full. Past it, the request gets a 500
-- **`SILENCE_TIMEOUT_MS`, 30 seconds:** how long a connection may pass no data before the app closes it. This also cuts a slow query that sends nothing back for that long, such as a heavy report, and a transaction left idle: the request gets a 500 and Postgres rolls the transaction back. **Raise it when a query needs longer.** The Prisma CLI has its own connection, so migrations aren't cut
+- **`SILENCE_TIMEOUT_MS`, 30 seconds:** how long a connection may pass no data before the app closes it. This also cuts a slow query that sends nothing back for that long, such as a heavy report, and a transaction left idle, and the request gets a 500. Postgres rolls an open `$transaction` back, but **a single write may still finish and be saved after the 500**: closing the connection doesn't stop it, so check before sending it again. **Raise the limit when a query needs longer.** The Prisma CLI has its own connection, so migrations aren't cut
 - **`READINESS_TIMEOUT_MS`, 2 seconds:** how long `GET /health/ready` waits. Requests share one check, on one connection of the app's pool, and a check that hangs closes that connection
 
 Stopping the app waits for the queries that are running, so during an outage it can take up to 30 seconds after SIGTERM.
