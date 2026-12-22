@@ -29,7 +29,13 @@ export type SchemaIssue = Parameters<
 
 type ZodIssue = z.core.$ZodIssue;
 
-type Problem = { path: PropertyKey[]; message: string; issue: FieldIssue };
+type Problem = {
+	path: PropertyKey[];
+	message: string;
+	issue: FieldIssue;
+	/** Whether it is about an element, reported on its array. */
+	ofElement?: boolean;
+};
 
 /** `invalid_type`, by the type the schema expected. */
 const CODE_BY_TYPE: Record<string, FieldIssueCode> = {
@@ -208,6 +214,7 @@ const problemsOf = (issue: SchemaIssue): Problem[] => {
 				? NOT_EMPTY_MESSAGE
 				: issue.message,
 		issue: fieldIssue,
+		ofElement: onArray,
 	}));
 };
 
@@ -248,8 +255,11 @@ export const toFieldIssueDetails = (
 	for (const problem of issues.flatMap(problemsOf)) {
 		const path = problem.path.map(String).join(".");
 		const found = byPath.get(path) ?? new Map<string, Problem>();
-		// The same problem in several elements of an array is listed once.
-		found.set(JSON.stringify([problem.message, problem.issue]), problem);
+		// Elements of an array that fail the same rule are listed once, even if
+		// their messages differ, as `class-validator` does.
+		const { message, issue, ofElement } = problem;
+		const key = JSON.stringify(ofElement ? [issue] : [message, issue]);
+		if (!found.has(key)) found.set(key, problem);
 		byPath.set(path, found);
 	}
 

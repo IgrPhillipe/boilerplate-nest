@@ -302,6 +302,15 @@ describe("toFieldIssueDetails", () => {
 		expect(details.issues).toEqual({ tags: [{ code: "isString" }] });
 	});
 
+	test("lists a code once when elements fail it with different messages", async () => {
+		const details = await detailsOf(z.object({ ids: z.array(z.uuid()) }), {
+			ids: [1, "a"],
+		});
+
+		expect(details.fields.ids).toHaveLength(1);
+		expect(details.issues).toEqual({ ids: [{ code: "isUuid" }] });
+	});
+
 	test("gives each unknown key its own field, at any depth", async () => {
 		const schema = z.strictObject({
 			items: z.array(z.strictObject({})),
