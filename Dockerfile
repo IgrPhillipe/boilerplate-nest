@@ -15,11 +15,16 @@ RUN pnpm run build
 
 FROM base AS deps
 # Production dependencies only; `prepare` (husky) is a dev-only script.
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+# `--ignore-scripts` also skips the download of Prisma's schema engine, which
+# `migrate deploy` runs, so that one script is run after.
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
+  && pnpm rebuild @prisma/engines
 
 FROM node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+# The Prisma CLI would ask its servers for a newer version on every start.
+ENV CHECKPOINT_DISABLE=1
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/src/infra/prisma/schema.prisma ./src/infra/prisma/schema.prisma
