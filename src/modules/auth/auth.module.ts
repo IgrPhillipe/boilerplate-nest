@@ -11,7 +11,7 @@ import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
-import { LoginAttemptsModule } from "./login-attempts.module";
+import { LoginAttempts } from "./login-attempts.service";
 import { JwtAccessStrategy } from "./strategies/jwt-access.strategy";
 import { JwtRefreshStrategy } from "./strategies/jwt-refresh.strategy";
 
@@ -29,12 +29,12 @@ import { JwtRefreshStrategy } from "./strategies/jwt-refresh.strategy";
 				},
 			}),
 		}),
-		LoginAttemptsModule,
 		UsersModule,
 	],
 	controllers: [AuthController],
 	providers: [
 		AuthService,
+		LoginAttempts,
 		JwtAccessStrategy,
 		JwtRefreshStrategy,
 		// Order matters: authenticate first, then check roles.
