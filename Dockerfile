@@ -16,9 +16,11 @@ RUN pnpm run build
 FROM base AS deps
 # Production dependencies only; `prepare` (husky) is a dev-only script.
 # `--ignore-scripts` also skips the download of Prisma's schema engine, which
-# `migrate deploy` runs, so that one script is run after.
+# `migrate deploy` runs, so that one script is run after. It hides a failed
+# download, so `ls` fails the build when the engine isn't there.
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
-  && pnpm rebuild @prisma/engines
+  && pnpm rebuild @prisma/engines \
+  && ls node_modules/.pnpm/@prisma+engines@*/node_modules/@prisma/engines/schema-engine-*
 
 FROM node:26-alpine AS runner
 WORKDIR /app
