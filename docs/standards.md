@@ -143,8 +143,11 @@ What to test and how to write a test is in `docs/testing.md`, the same in every 
 
 A project records in `package.json` where it stands: `standards.migration` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard:
 
-1. Read the migrations in `standards/migrations/` of the boilerplate of its stack that come after `standards.migration`, and apply them in order, skipping those whose `stacks` don't include it.
-2. Copy the shared files (every path in `standards/manifest.json` for its stack) and the manifest itself from that boilerplate.
-3. Set `standards.migration` to the last migration applied and `standards.base` to the boilerplate commit, then run `pnpm check`.
+1. List the files the project owns in `standards.exclude`, before copying anything: the copy would overwrite them. `standards.base` has to be set for this (`standards/README.md`).
+2. Read the migrations in `standards/migrations/` of the boilerplate of its stack that come after `standards.migration`, and apply them in order, skipping those whose `stacks` don't include it.
+3. Copy the shared files (every path in `standards/manifest.json` for its stack, except the excluded ones) and the manifest itself from that boilerplate. From an entry with `"block": true`, copy only its shared block.
+4. Set `standards.migration` to the last migration applied and `standards.base` to the boilerplate commit, then run `pnpm check`.
 
-A `pnpm standards:pull` script that does steps 2 and 3 is planned; until then, copy by hand.
+A project with a stack of its own, one with no boilerplate, takes them from any of the three: it copies only the files whose `stacks` include `nest`, `next` and `vite`, and applies only the migrations whose `stacks` include all three.
+
+A `pnpm standards:pull` script that does steps 3 and 4 is planned; until then, copy by hand.

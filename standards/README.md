@@ -24,7 +24,7 @@ Every file listed in `manifest.json`: this folder (the check script and the shar
 
 ## In an app made from a boilerplate
 
-The app keeps `pnpm standards`, so it knows when it drifts from the standard it was made from. `standards.migration` in its `package.json` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard, apply the migrations after `standards.migration` in order, copying the shared files and the manifest from the boilerplate of its stack, except the files it excludes.
+The app keeps `pnpm standards`, so it knows when it drifts from the standard it was made from. `standards.migration` in its `package.json` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard, first make sure every file the app owns is in `standards.exclude`, then apply the migrations after `standards.migration` in order, copying the shared files and the manifest from the boilerplate of its stack, except the excluded files (`docs/standards.md`, "Updating a project made from a boilerplate"). From an entry with `"block": true`, copy only its shared block.
 
 Both fields below are for apps. A boilerplate has `"base": null`, and the check refuses it with exclusions or with another stack, so set `standards.base` in an app before using them.
 
