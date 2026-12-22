@@ -4,11 +4,14 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
-import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 
+import { AllExceptionsFilter } from "@/common/filters";
 import { SchemaValidationPipe } from "@/common/pipes";
 import { DEV_CORS_ORIGINS, type Env } from "@/config";
+
+import { createOpenApiDocument } from "./openapi";
 
 /** Global app setup shared by `main.ts` and the e2e tests. */
 export const configureApp = <T extends INestApplication>(app: T): T => {
@@ -34,22 +37,21 @@ export const configureApp = <T extends INestApplication>(app: T): T => {
 		new StandardSchemaSerializerInterceptor(app.get(Reflector)),
 	);
 
-	if (nodeEnv !== "production") {
-		const swaggerConfig = new DocumentBuilder()
-			.setTitle(config.get("API_TITLE", { infer: true }))
-			.setVersion(config.get("API_VERSION", { infer: true }))
-			.setDescription(config.get("API_DESCRIPTION", { infer: true }))
-			.addServer(
-				config.get("API_SERVER_URL", { infer: true }),
-				config.get("API_SERVER_TITLE", { infer: true }),
-			)
-			.addBearerAuth()
-			.build();
+	app.useGlobalFilters(new AllExceptionsFilter());
 
+	if (nodeEnv !== "production") {
 		SwaggerModule.setup(
 			"/docs",
 			app,
-			SwaggerModule.createDocument(app, swaggerConfig),
+			createOpenApiDocument(app, {
+				title: config.get("API_TITLE", { infer: true }),
+				version: config.get("API_VERSION", { infer: true }),
+				description: config.get("API_DESCRIPTION", { infer: true }),
+				server: {
+					url: config.get("API_SERVER_URL", { infer: true }),
+					title: config.get("API_SERVER_TITLE", { infer: true }),
+				},
+			}),
 		);
 	}
 

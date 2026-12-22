@@ -71,21 +71,23 @@ describe("Users", () => {
 			{
 				problem: "an unknown query parameter is sent",
 				query: "?role=ADMIN",
-				message: "role: Unrecognized key",
+				field: "role",
+				error: "Unrecognized key",
 			},
 			{
 				problem: "the page isn't a number",
 				query: "?page=first",
-				message: "page: Invalid input: expected number, received NaN",
+				field: "page",
+				error: "Invalid input: expected number, received NaN",
 			},
-		])("answers 400 when $problem", async ({ query, message }) => {
+		])("answers 400 when $problem", async ({ query, field, error }) => {
 			const response = await t
 				.api()
 				.get(`/users${query}`)
 				.auth(user.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
-			expect(response.body.message).toEqual([message]);
+			expect(response.body.details.fields).toEqual({ [field]: [error] });
 		});
 
 		test("answers 400 when the search has a control character", async () => {
@@ -96,9 +98,9 @@ describe("Users", () => {
 				.auth(user.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
-			expect(response.body.message).toEqual([
-				"search: Control characters are not allowed",
-			]);
+			expect(response.body.details.fields).toEqual({
+				search: ["Control characters are not allowed"],
+			});
 		});
 
 		test("returns the first page of up to 10 users when page and limit are missing", async () => {
@@ -274,19 +276,22 @@ describe("Users", () => {
 			{
 				problem: "an unknown field is sent",
 				body: { ...NEW_USER, isAdmin: true },
-				message: "isAdmin: Unrecognized key",
+				field: "isAdmin",
+				error: "Unrecognized key",
 			},
 			{
 				problem: "the password isn't a string",
 				body: { ...NEW_USER, password: 12345678 },
-				message: "password: Invalid input: expected string, received number",
+				field: "password",
+				error: "Invalid input: expected string, received number",
 			},
 			{
 				problem: "the password is missing",
 				body: { email: NEW_USER.email },
-				message: "password: Invalid input: expected string, received undefined",
+				field: "password",
+				error: "Invalid input: expected string, received undefined",
 			},
-		])("answers 400 when $problem", async ({ body, message }) => {
+		])("answers 400 when $problem", async ({ body, field, error }) => {
 			const response = await t
 				.api()
 				.post("/users")
@@ -294,28 +299,31 @@ describe("Users", () => {
 				.send(body);
 
 			expect(response.status).toBe(400);
-			expect(response.body.message).toEqual([message]);
+			expect(response.body.details.fields).toEqual({ [field]: [error] });
 		});
 
 		test.each([
 			{
 				problem: "the email has a control character",
 				body: { ...NEW_USER, email: "new\u0000@example.com" },
-				message: "email: Control characters are not allowed",
+				field: "email",
+				error: "Control characters are not allowed",
 			},
 			{
 				problem: "the email domain has no dot",
 				body: { ...NEW_USER, email: "new@example" },
-				message: "email: Invalid email address",
+				field: "email",
+				error: "Invalid email address",
 			},
 			{
 				problem: "the name has a control character",
 				body: { ...NEW_USER, name: "New\u0000User" },
-				message: "name: Control characters are not allowed",
+				field: "name",
+				error: "Control characters are not allowed",
 			},
 		])(
 			"saves nothing and answers 400 when $problem",
-			async ({ body, message }) => {
+			async ({ body, field, error }) => {
 				const response = await t
 					.api()
 					.post("/users")
@@ -323,7 +331,7 @@ describe("Users", () => {
 					.send(body);
 
 				expect(response.status).toBe(400);
-				expect(response.body.message).toEqual([message]);
+				expect(response.body.details.fields).toEqual({ [field]: [error] });
 				expect(await t.prisma.user.count()).toBe(3);
 			},
 		);
@@ -448,14 +456,16 @@ describe("Users", () => {
 			{
 				problem: "an unknown field is sent",
 				body: { nickname: "Renamed" },
-				message: "nickname: Unrecognized key",
+				field: "nickname",
+				error: "Unrecognized key",
 			},
 			{
 				problem: "the name isn't a string",
 				body: { name: 42 },
-				message: "name: Invalid input: expected string, received number",
+				field: "name",
+				error: "Invalid input: expected string, received number",
 			},
-		])("answers 400 when $problem", async ({ body, message }) => {
+		])("answers 400 when $problem", async ({ body, field, error }) => {
 			const response = await t
 				.api()
 				.put(`/users/${user.id}`)
@@ -463,28 +473,31 @@ describe("Users", () => {
 				.send(body);
 
 			expect(response.status).toBe(400);
-			expect(response.body.message).toEqual([message]);
+			expect(response.body.details.fields).toEqual({ [field]: [error] });
 		});
 
 		test.each([
 			{
 				problem: "the email has a control character",
 				body: { email: "user\u0000@example.com" },
-				message: "email: Control characters are not allowed",
+				field: "email",
+				error: "Control characters are not allowed",
 			},
 			{
 				problem: "the email domain has no dot",
 				body: { email: "user@example" },
-				message: "email: Invalid email address",
+				field: "email",
+				error: "Invalid email address",
 			},
 			{
 				problem: "the name has a control character",
 				body: { name: "Renamed\u0000User" },
-				message: "name: Control characters are not allowed",
+				field: "name",
+				error: "Control characters are not allowed",
 			},
 		])(
 			"changes nothing and answers 400 when $problem",
-			async ({ body, message }) => {
+			async ({ body, field, error }) => {
 				const before = await t.prisma.user.findUniqueOrThrow({
 					where: { id: user.id },
 				});
@@ -499,7 +512,7 @@ describe("Users", () => {
 					where: { id: user.id },
 				});
 				expect(response.status).toBe(400);
-				expect(response.body.message).toEqual([message]);
+				expect(response.body.details.fields).toEqual({ [field]: [error] });
 				expect(after).toEqual(before);
 			},
 		);

@@ -22,6 +22,8 @@
 		"type-check": "tsc --noEmit",
 		"check": "pnpm standards && pnpm lint && pnpm type-check && pnpm test",
 		"validate": "pnpm format && pnpm lint:fix && pnpm type-check",
+		"openapi:export": "nest build && node dist/export-openapi.js",
+		"openapi:check": "nest build && node dist/export-openapi.js --check",
 		"start": "nest start",
 		"dev": "nest start --watch",
 		"start:debug": "nest start --debug --watch",

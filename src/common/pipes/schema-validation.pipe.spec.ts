@@ -1,6 +1,8 @@
-import { type ArgumentMetadata, BadRequestException } from "@nestjs/common";
+import { type ArgumentMetadata } from "@nestjs/common";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+
+import { DomainException } from "@/common/errors";
 
 import { SchemaValidationPipe } from "./schema-validation.pipe";
 
@@ -22,19 +24,39 @@ describe("SchemaValidationPipe", () => {
 		expect(value).toEqual({ page: 3 });
 	});
 
-	test("answers 400 with a message per problem when the input doesn't match", async () => {
+	test("answers 400 with the errors of each field when the input doesn't match", async () => {
 		const error = await pipe
 			.transform({ page: "first", sort: "name" }, metadata())
 			.catch((thrown: unknown) => thrown);
 
-		expect(error).toBeInstanceOf(BadRequestException);
-		expect((error as BadRequestException).getResponse()).toEqual({
-			statusCode: 400,
-			error: "Bad Request",
-			message: [
-				"page: Invalid input: expected number, received NaN",
-				"sort: Unrecognized key",
-			],
+		expect(error).toBeInstanceOf(DomainException);
+		expect((error as DomainException).details).toEqual({
+			fields: {
+				page: ["Invalid input: expected number, received NaN"],
+				sort: ["Unrecognized key"],
+			},
+			issues: {
+				page: [{ code: "isInt" }],
+				sort: [{ code: "whitelistValidation" }],
+			},
+		});
+	});
+
+	test("validates a Standard Schema that isn't Zod's", async () => {
+		const schema: ArgumentMetadata["schema"] = {
+			"~standard": {
+				version: 1,
+				vendor: "other",
+				validate: () => ({ issues: [{ message: "No", path: ["page"] }] }),
+			},
+		};
+
+		const error = await pipe
+			.transform({}, metadata({ schema }))
+			.catch((thrown: unknown) => thrown);
+
+		expect((error as DomainException).details).toMatchObject({
+			fields: { page: ["No"] },
 		});
 	});
 

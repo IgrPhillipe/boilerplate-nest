@@ -44,12 +44,20 @@ describe("Validation", () => {
 		expect(response.status).toBe(400);
 		expect(response.body).toEqual({
 			statusCode: 400,
-			error: "Bad Request",
-			message: [
-				"email: Invalid input: expected string, received number",
-				"password: Invalid input: expected string, received number",
-				"role: Unrecognized key",
-			],
+			code: "VALIDATION_ERROR",
+			message: "Validation failed",
+			details: {
+				fields: {
+					email: ["Invalid input: expected string, received number"],
+					password: ["Invalid input: expected string, received number"],
+					role: ["Unrecognized key"],
+				},
+				issues: {
+					email: [{ code: "isString" }],
+					password: [{ code: "isString" }],
+					role: [{ code: "whitelistValidation" }],
+				},
+			},
 		});
 	});
 
@@ -60,8 +68,9 @@ describe("Validation", () => {
 			.send([{ email: "user@example.com" }]);
 
 		expect(response.status).toBe(400);
-		expect(response.body.message).toEqual([
-			"Invalid input: expected object, received array",
-		]);
+		expect(response.body.details).toEqual({
+			fields: { "": ["Invalid input: expected object, received array"] },
+			issues: { "": [{ code: "nestedValidation" }] },
+		});
 	});
 });

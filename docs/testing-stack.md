@@ -15,15 +15,15 @@ A contract test boots the real `AppModule` with the same setup as `main.ts` (`co
 
 Rule tests are only for these. Each file in them keeps 90% line and branch coverage on its own (`perFile: true` in `vitest.config.mts`).
 
-| Area                         | Paths                                                                | Threshold glob                       |
-| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------ |
-| Auth and permissions, tokens | `src/modules/auth/**` (service, guards, strategies, controller)      | `src/modules/auth/**`                |
-| Permission rules, hashing    | `src/modules/users/users.service.ts`                                 | `src/modules/users/users.service.ts` |
-| Input validation (requests)  | `src/common/pipes/**` (validation pipe, 400 format, schema guard)    | `src/common/pipes/**`                |
-| Input validation (env)       | `src/config/config.ts` (environment schema)                          | none yet, see section 9              |
-| Persistence errors           | `src/infra/prisma/prisma-exception.filter.ts` (Prisma error to HTTP) | none yet, see section 9              |
-| Rate limits                  | The login throttler in `src/modules/auth/auth.module.ts`             | covered by `auth/**`                 |
-| Secrets in logs              | `src/app.logger.ts` (credential headers redacted)                    | none yet, see section 9              |
+| Area                         | Paths                                                                                       | Threshold glob                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Auth and permissions, tokens | `src/modules/auth/**` (service, guards, strategies, controller)                             | `src/modules/auth/**`                |
+| Permission rules, hashing    | `src/modules/users/users.service.ts`                                                        | `src/modules/users/users.service.ts` |
+| Input validation (requests)  | `src/common/pipes/**` (validation pipe, schema guard), `src/common/errors/**` (field codes) | the same two globs                   |
+| Input validation (env)       | `src/config/config.ts` (environment schema)                                                 | none yet, see section 9              |
+| Error responses              | `src/common/filters/**` (error body, masked 500, log, Prisma error to HTTP)                 | `src/common/filters/**`              |
+| Rate limits                  | The login throttler in `src/modules/auth/auth.module.ts`                                    | covered by `auth/**`                 |
+| Secrets in logs              | `src/app.logger.ts` (credential headers redacted)                                           | none yet, see section 9              |
 
 An app adds its own domain rules (prices, stock, grades) to this table and to the thresholds in the same PR.
 
@@ -135,7 +135,8 @@ Every route with a body or a query has a 400 case for an unknown field, a wrong 
 | Route                | Access               | Allowed case                                                         | Denied cases                                                                                                                                                                                      | Test                          |
 | -------------------- | -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | `GET /health`        | Public               | answers ok when no token is sent                                     | none: public route                                                                                                                                                                                | `health.e2e.ts`               |
-| Every route          | —                    | every `@Body`, `@Query`, `@Param` and response body has a schema     | 400 body with one `<field>: <problem>` message per problem; 400 when the body isn't an object                                                                                                     | `validation.e2e.ts`           |
+| Every route          | —                    | every `@Body`, `@Query`, `@Param` and response body has a schema     | 400 with the messages and codes of each field; 400 when the body isn't an object                                                                                                                  | `validation.e2e.ts`           |
+| Any request          | —                    | every error has the same body                                        | 400 field codes and malformed JSON; 413; 401; 403; 404 unknown route; 409 duplicate; 500 without internal detail; `HEAD`                                                                          | `errors.e2e.ts`               |
 | `POST /auth/login`   | Public, rate-limited | returns an access and a refresh token when the password is right     | 401 wrong password; unknown email answered like a wrong password; 400 empty email, unknown field, wrong type, missing field; logs in `josé@example.com` and `a!b@example.com`; 429 over the limit | `auth.e2e.ts`                 |
 | `POST /auth/refresh` | Refresh token        | returns a new token pair when the refresh token is valid             | 401 no token; 401 access token instead; 401 token used a second time; 401 after logout                                                                                                            | `auth.e2e.ts`                 |
 | `POST /auth/logout`  | Signed in            | clears the saved refresh token (204)                                 | 401 no token                                                                                                                                                                                      | `auth.e2e.ts`                 |
@@ -154,7 +155,7 @@ Every route with a body or a query has a 400 case for an unknown field, a wrong 
 | `pnpm test:e2e`      | Contract tests (project `e2e`, `src/tests/e2e/*.e2e.ts`). Needs the database: `pnpm db:up`.                             |
 | `pnpm check`         | `pnpm standards` (shared files), `pnpm lint` (Biome and ESLint), `pnpm type-check` and `pnpm test` (the pre-push hook). |
 
-CI (`.github/workflows/ci.yml`) has two jobs on every PR. `ci` runs `pnpm standards`, type-check, lint, `pnpm test` and the build. `e2e` starts a Postgres service and runs `pnpm test:coverage`.
+CI (`.github/workflows/ci.yml`) has two jobs on every PR. `ci` runs `pnpm standards`, type-check, lint, `pnpm test`, the build and `pnpm openapi:check`. `e2e` starts a Postgres service and runs `pnpm test:coverage`.
 
 ## 8. Enforcement
 
@@ -179,7 +180,7 @@ The ESLint block covers `src/**/*.spec.ts` and `src/tests/**/*.ts`. The bans app
 
 ## 9. Not in place yet
 
-- **Coverage floors on three sensitive files.** `src/config/config.ts` has about 83% branch coverage and `src/infra/prisma/prisma-exception.filter.ts` about 50%, so neither is in the thresholds yet. `src/app.logger.ts` has a rule test for the redaction, but its pino-pretty fallback only runs in development, so it has no floor either.
+- **Coverage floors on two sensitive files.** `src/config/config.ts` has no floor yet. `src/app.logger.ts` has a rule test for the redaction, but its pino-pretty fallback only runs in development, so it has no floor either.
 - **User text as data.** No test sends markup or injection text to a route.
 - **Concurrency.** No test fires parallel requests, for example two refreshes with the same token.
 - **The seed.** `src/infra/prisma/seed.ts` has no content test and is outside coverage.

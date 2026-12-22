@@ -1,1 +1,1 @@
-// Add exception filters here (e.g. global HTTP exception mapper).
+export * from "./all-exceptions.filter";
