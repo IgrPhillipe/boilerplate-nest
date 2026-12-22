@@ -54,14 +54,13 @@ export class UsersService {
 		});
 	}
 
-	async findOne(id: string): Promise<User> {
-		const record = await this.usersRepository.detail(id);
-
-		if (!record) {
-			throw new NotFoundException("User not found");
-		}
-
-		return UserMapper.toDomain(record);
+	/**
+	 * Admins read anyone; users read only themselves. The refusal comes before
+	 * the lookup, so it doesn't tell whether the id exists.
+	 */
+	async findOne({ actor, id }: ManageUser): Promise<User> {
+		this.assertCanManage({ actor, id });
+		return UserMapper.toDomain(await this.getActive(id));
 	}
 
 	findByIdForAuth(id: string): Promise<UserRecord | null> {
@@ -88,7 +87,7 @@ export class UsersService {
 			throw new ForbiddenException("Only admins can change roles");
 		}
 
-		await this.findOne(id);
+		await this.getActive(id);
 		const data = UserMapper.toUpdateData(dto);
 		if (dto.password) {
 			data.password = await hash(dto.password);
@@ -102,8 +101,14 @@ export class UsersService {
 	/** Admins delete anyone; users delete only themselves. */
 	async delete({ actor, id }: ManageUser): Promise<void> {
 		this.assertCanManage({ actor, id });
-		await this.findOne(id);
+		await this.getActive(id);
 		await this.usersRepository.delete(id);
+	}
+
+	private async getActive(id: string): Promise<UserRecord> {
+		const record = await this.usersRepository.detail(id);
+		if (!record) throw new NotFoundException("User not found");
+		return record;
 	}
 
 	private assertCanManage({ actor, id }: ManageUser) {

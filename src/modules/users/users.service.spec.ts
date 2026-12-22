@@ -47,11 +47,18 @@ describe("UsersService", () => {
 
 	describe("findOne", () => {
 		test("leaves the password and refresh token out of the user it returns", async () => {
-			const user = await service.findOne(record.id);
+			const user = await service.findOne({ actor: self, id: record.id });
 
 			expect(user).not.toHaveProperty("password");
 			expect(user).not.toHaveProperty("refreshToken");
 			expect(user).not.toHaveProperty("deletedAt");
+		});
+
+		test("refuses someone else's account without looking it up", async () => {
+			const read = service.findOne({ actor: other, id: record.id });
+
+			await expect(read).rejects.toBeInstanceOf(ForbiddenException);
+			expect(repository.detail).not.toHaveBeenCalled();
 		});
 	});
 

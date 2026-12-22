@@ -226,6 +226,16 @@
               }
             }
           },
+          "403": {
+            "description": "Caller is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Any other error",
             "content": {
@@ -242,7 +252,54 @@
             "bearer": []
           }
         ],
-        "summary": "List users",
+        "summary": "List users (admins only)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me": {
+      "get": {
+        "operationId": "users_findMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get your own account",
         "tags": [
           "users"
         ]
@@ -285,8 +342,18 @@
               }
             }
           },
+          "403": {
+            "description": "Not your account, whether or not the ID exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "User not found",
+            "description": "User not found (admins only)",
             "content": {
               "application/json": {
                 "schema": {
@@ -311,7 +378,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get user by ID",
+        "summary": "Get user by ID (admins: anyone; users: themselves)",
         "tags": [
           "users"
         ]

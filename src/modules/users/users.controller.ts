@@ -67,25 +67,42 @@ export class UsersController {
 	}
 
 	@Get()
-	@ApiOperation({ summary: "List users" })
+	@Roles(Role.ADMIN)
+	@ApiOperation({ summary: "List users (admins only)" })
 	@SerializeOptions({ schema: userPageSchema })
 	@ApiOkResponse({ standardSchema: userPageSchema })
 	@ApiBadRequestResponse({ description: "Invalid query parameters" })
+	@ApiForbiddenResponse({ description: "Caller is not an admin" })
 	async findAll(
 		@Query({ schema: listUsersQuerySchema }) query: ListUsersQueryDto,
 	): Promise<UserPageDto> {
 		return await this.usersService.findAll(query);
 	}
 
-	@Get(":id")
-	@ApiOperation({ summary: "Get user by ID" })
+	// The "me" routes come before the ":id" ones, which would take "me" as an id.
+	@Get("me")
+	@ApiOperation({ summary: "Get your own account" })
 	@SerializeOptions({ schema: userSchema })
 	@ApiOkResponse({ standardSchema: userSchema })
-	@ApiNotFoundResponse({ description: "User not found" })
+	async findMe(@CurrentUser() actor: AuthenticatedUser): Promise<UserDto> {
+		return await this.usersService.findOne({ actor, id: actor.userId });
+	}
+
+	@Get(":id")
+	@ApiOperation({
+		summary: "Get user by ID (admins: anyone; users: themselves)",
+	})
+	@SerializeOptions({ schema: userSchema })
+	@ApiOkResponse({ standardSchema: userSchema })
+	@ApiForbiddenResponse({
+		description: "Not your account, whether or not the ID exists",
+	})
+	@ApiNotFoundResponse({ description: "User not found (admins only)" })
 	async findOne(
+		@CurrentUser() actor: AuthenticatedUser,
 		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,
 	): Promise<UserDto> {
-		return await this.usersService.findOne(params.id);
+		return await this.usersService.findOne({ actor, id: params.id });
 	}
 
 	@Put(":id")

@@ -10,7 +10,7 @@ import {
 
 import { UsersService } from "@/modules/users/users.service";
 import { NOW } from "@/tests/fixtures/clock";
-import { buildUserRecord } from "@/tests/fixtures/users";
+import { buildUserRecord, createUser } from "@/tests/fixtures/users";
 
 import { createTestApp, login, reset, signIn, type TestApp } from "./app";
 
@@ -38,12 +38,16 @@ describe("Users", () => {
 	});
 	afterAll(() => t.close());
 
+	/** Deletes the row alone, so a token signed before stays valid. */
+	const softDelete = (id: string) =>
+		t.prisma.user.update({ where: { id }, data: { deletedAt: NOW } });
+
 	describe("GET /users", () => {
 		test("returns a page of users without their secrets", async () => {
 			const response = await t
 				.api()
 				.get("/users?limit=2")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body.total).toBe(3);
@@ -58,11 +62,21 @@ describe("Users", () => {
 			expect(response.status).toBe(401);
 		});
 
+		test("answers 403 when the caller isn't an admin", async () => {
+			const response = await t
+				.api()
+				.get("/users")
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(403);
+			expect(response.body).not.toHaveProperty("data");
+		});
+
 		test("answers 400 when the page size is over 100", async () => {
 			const response = await t
 				.api()
 				.get("/users?limit=101")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
 		});
@@ -84,7 +98,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get(`/users${query}`)
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
 			expect(response.body.details.fields).toEqual({ [field]: [error] });
@@ -95,7 +109,7 @@ describe("Users", () => {
 				.api()
 				.get("/users")
 				.query({ search: "user\u0000" })
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
 			expect(response.body.details.fields).toEqual({
@@ -107,7 +121,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get("/users")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body.data).toHaveLength(3);
@@ -117,7 +131,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get("/users?page=2&limit=2")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body).toMatchObject({ total: 3 });
@@ -125,19 +139,80 @@ describe("Users", () => {
 		});
 	});
 
-	describe("GET /users/:id", () => {
-		test("returns the user when the id exists", async () => {
+	describe("GET /users/me", () => {
+		test.each([
+			{ role: "USER", caller: () => user, email: "user@example.com" },
+			{ role: "ADMIN", caller: () => admin, email: "admin@example.com" },
+		])(
+			"returns the caller's own account when their role is $role",
+			async ({ role, caller, email }) => {
+				const response = await t
+					.api()
+					.get("/users/me")
+					.auth(caller().token, { type: "bearer" });
+
+				expect(response.status).toBe(200);
+				expect(response.body).toMatchObject({ id: caller().id, email, role });
+				expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
+			},
+		);
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().get("/users/me");
+
+			expect(response.status).toBe(401);
+		});
+
+		test("answers 401 when the caller was deleted", async () => {
+			await softDelete(user.id);
+
 			const response = await t
 				.api()
-				.get(`/users/${other.id}`)
+				.get("/users/me")
 				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+	});
+
+	describe("GET /users/:id", () => {
+		test.each([
+			{ who: "the caller owns the account", caller: () => user },
+			{ who: "the caller is an admin", caller: () => admin },
+		])("returns the user when $who", async ({ caller }) => {
+			const response = await t
+				.api()
+				.get(`/users/${user.id}`)
+				.auth(caller().token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body).toMatchObject({
-				id: other.id,
-				email: "other@example.com",
+				id: user.id,
+				email: "user@example.com",
 			});
 			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
+		});
+
+		test("answers the same 403 when a user reads another account, a deleted one or an unknown id", async () => {
+			const read = (id: string) =>
+				t.api().get(`/users/${id}`).auth(user.token, { type: "bearer" });
+			const deleted = await createUser(t.prisma, { email: "gone@example.com" });
+			await softDelete(deleted.id);
+
+			const responses = [
+				await read(other.id),
+				await read(deleted.id),
+				await read("missing"),
+			];
+
+			for (const response of responses) {
+				expect(response.status).toBe(403);
+				expect(response.body).toEqual({
+					statusCode: 403,
+					code: "FORBIDDEN",
+					message: "You can only manage your own account",
+				});
+			}
 		});
 
 		test("sends the dates as ISO 8601 strings", async () => {
@@ -148,7 +223,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get(`/users/${other.id}`)
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.body).toMatchObject({
 				createdAt: row.createdAt.toISOString(),
@@ -166,21 +241,18 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get("/users/missing")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(404);
 		});
 
 		test("answers 404 when the user was deleted", async () => {
-			await t
-				.api()
-				.delete(`/users/${other.id}`)
-				.auth(other.token, { type: "bearer" });
+			await softDelete(other.id);
 
 			const response = await t
 				.api()
 				.get(`/users/${other.id}`)
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(404);
 		});
@@ -728,16 +800,16 @@ describe("Users responses", () => {
 	});
 	afterAll(() => t.close());
 
-	test("leave out the password and refresh token when a handler returns a stored user", async () => {
-		const response = await t
-			.api()
-			.get(`/users/${record.id}`)
-			.auth(token, { type: "bearer" });
+	test.each(["/users/me", `/users/${record.id}`])(
+		"leave out the password and refresh token when GET %s returns a stored user",
+		async (path) => {
+			const response = await t.api().get(path).auth(token, { type: "bearer" });
 
-		expect(response.status).toBe(200);
-		expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
-		expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
-	});
+			expect(response.status).toBe(200);
+			expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
+			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
+		},
+	);
 
 	test("leave out the secrets of every user when a handler returns stored users in a page", async () => {
 		const response = await t

@@ -259,7 +259,7 @@ describe("Auth", () => {
 
 			const response = await t
 				.api()
-				.get("/users")
+				.get("/users/me")
 				.auth(refreshToken, { type: "bearer" });
 
 			expect(response.status).toBe(401);
@@ -271,7 +271,7 @@ describe("Auth", () => {
 
 			const response = await t
 				.api()
-				.get("/users")
+				.get("/users/me")
 				.auth(accessToken, { type: "bearer" });
 
 			expect(response.status).toBe(401);
@@ -286,7 +286,7 @@ describe("Auth", () => {
 
 			const response = await t
 				.api()
-				.get("/users")
+				.get("/users/me")
 				.auth(forged, { type: "bearer" });
 
 			expect(response.status).toBe(401);
@@ -319,7 +319,7 @@ describe("Auth", () => {
 
 			const response = await t
 				.api()
-				.get("/users")
+				.get("/users/me")
 				.auth(accessToken, { type: "bearer" });
 
 			expect(response.status).toBe(401);
