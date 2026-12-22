@@ -80,9 +80,8 @@ describe("Health without a database", () => {
 		},
 	);
 
-	test("sends one query when many readiness requests wait for it", async () => {
+	test("holds one connection when many readiness requests wait for the database", async () => {
 		await t.app.listen(0);
-		const query = vi.spyOn(t.prisma, "$queryRaw");
 		database.hang();
 
 		const responses = await Promise.all(
@@ -92,6 +91,6 @@ describe("Health without a database", () => {
 		expect(new Set(responses.map(({ status }) => status))).toEqual(
 			new Set([503]),
 		);
-		expect(query).toHaveBeenCalledTimes(1);
+		expect(database.connections().accepted).toBe(1);
 	});
 });

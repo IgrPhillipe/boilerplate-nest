@@ -14,8 +14,15 @@ export const startPostgresProxy = async (databaseUrl: string) => {
 	const target = new URL(databaseUrl);
 	const sockets = new Set<Socket>();
 	let isHanging = false;
+	let accepted = 0;
+	let open = 0;
 
 	const server: Server = createServer((client) => {
+		accepted += 1;
+		open += 1;
+		client.on("close", () => {
+			open -= 1;
+		});
 		const upstream = connect(Number(target.port), target.hostname);
 		for (const [from, to] of [
 			[client, upstream],
@@ -44,6 +51,15 @@ export const startPostgresProxy = async (databaseUrl: string) => {
 		hang: () => {
 			isHanging = true;
 		},
+		/**
+		 * Passes data on again. What was sent meanwhile stays lost, so a query or a
+		 * connection that was waiting for an answer never gets it.
+		 */
+		resume: () => {
+			isHanging = false;
+		},
+		/** How many connections were ever accepted, and how many are open now. */
+		connections: () => ({ accepted, open }),
 		/** Closes every connection and refuses new ones. */
 		stop: async () => {
 			if (!server.listening) return;

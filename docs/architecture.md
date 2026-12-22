@@ -95,7 +95,8 @@ infra/
     ├── prisma.module.ts         # global PrismaModule
     ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/OnModuleDestroy)
     ├── schema.prisma            # Prisma schema
-    ├── adapter.ts               # driver adapter of a database URL
+    ├── adapter.ts               # connection pool and driver adapter of a database URL
+    ├── timeouts.ts              # how long to wait for the database
     ├── seed.ts                  # pnpm db:seed: creates the admin user
     ├── migrations/              # Prisma migration files
     ├── generated/               # Prisma client (pnpm db:generate, gitignored)
@@ -111,6 +112,16 @@ Tables and columns keep the Prisma model and field names (`User`, `createdAt`), 
 Users are soft-deleted (`deletedAt`). Email uniqueness is a partial unique index (`WHERE "deletedAt" IS NULL`, Prisma's `partialIndexes` preview), so a deleted user's email can be registered again.
 
 Emails are stored without spaces around them and with `A` to `Z` in lower case (`normalizeEmail`, `src/common/utils/`), so that index also refuses two emails that differ only in that. The `CHECK` constraint `User_email_normalized_check` has the same rule in SQL and stops a write that skips the function. Prisma can't declare a `CHECK`, so it is only in the migration; `prisma migrate diff` ignores it, while an index on `lower(email)` would show as drift.
+
+### Database timeouts
+
+A database that stops answering without closing its connections would hold the pool (10 connections) forever. These limits, in `timeouts.ts`, give it back, so the app recovers by itself:
+
+- **`CONNECT_TIMEOUT_MS`, 5 seconds:** how long a request waits for a connection, whether a new one is opening or the pool is full. Past it, the request gets a 500
+- **`SILENCE_TIMEOUT_MS`, 30 seconds:** how long a connection may pass no data before the app closes it. This also cuts a slow query that sends nothing back for that long, such as a heavy report, and a transaction left idle: the request gets a 500 and Postgres rolls the transaction back. **Raise it when a query needs longer.** The Prisma CLI has its own connection, so migrations aren't cut
+- **`READINESS_TIMEOUT_MS`, 2 seconds:** how long `GET /health/ready` waits. Requests share one check, on one connection of the app's pool, and a check that hangs closes that connection
+
+Stopping the app waits for the queries that are running, so during an outage it can take up to 30 seconds after SIGTERM.
 
 ---
 
