@@ -67,7 +67,7 @@ The app, the seed and the Prisma CLI connect to the same database: `DATABASE_URL
 | `disable`     | No SSL                                                                                                                   |
 | unset         | The SSL settings of `DATABASE_URL` (`sslmode=require` checks the certificate); without any, the app connects without SSL |
 
-`pnpm db:studio` follows these settings too; with `--url`, Studio takes that URL as it is instead. With `verify-full`, `DB_SSL_CA` is the path of the CA certificate of a server signed by a private one, as several hosted databases are. In Docker, mount that file into the container.
+`pnpm db:studio` follows these settings too, but ignores `?host=` in `DATABASE_URL`; with `--url`, Studio takes that URL as it is instead. With `verify-full`, `DB_SSL_CA` is the path of the CA certificate of a server signed by a private one, as several hosted databases are. In Docker, mount that file into the container.
 
 ### Running
 
@@ -83,7 +83,7 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 
 - `pnpm build` / `pnpm start:prod`: build and run the compiled app
 - `pnpm db:up`: start the Docker Postgres
-- `pnpm docker:up`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
+- `pnpm docker:up`: build and run the API and database in Docker (the API applies pending migrations on start, see "Docker"; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
 - `pnpm db:down`: stop the Docker containers, the database and the API
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
 - `pnpm openapi:export`: write `openapi.json`, the API contract; `pnpm openapi:check` fails when it is stale. Neither needs a database or `.env`
@@ -96,7 +96,14 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 
 ### Duplicate emails
 
-The migration `20261222120000_normalize_user_emails` saves every email without spaces around it and with `A` to `Z` in lower case. If two or more active accounts would end up with the same email, it changes nothing and fails, saying how many accounts they are. To fix it, list them:
+The migration `20261222120000_normalize_user_emails` saves every email without spaces around it and with `A` to `Z` in lower case. If two or more active accounts would end up with the same email, it changes nothing and fails, saying how many accounts they are. The Docker image applies migrations on start, so there such a conflict stops the API from starting.
+
+Before you apply it to a database in use:
+
+- It locks the `User` table while it runs, about 6 seconds for a million rows, and it sets no `lock_timeout`.
+- During a rolling deploy, an instance of the old version answers 500 when it saves an email with capitals, and 401 when a migrated account signs in with its old capitals.
+
+To fix a conflict, list the accounts:
 
 ```sql
 SELECT "id", "email", "role", "createdAt"
@@ -115,13 +122,14 @@ WHERE "normalized" IN (
 ORDER BY "normalized" COLLATE "C", "createdAt";
 ```
 
-For each email, keep one account and change the email of the others, or delete them as the API does:
+For each email, keep one account and change the email of the others, or delete them as the API does (it also sets `updatedAt`):
 
 ```sql
 UPDATE "User" SET "email" = 'new-address@example.com' WHERE "id" = '<id>';
 
 UPDATE "User"
-SET "deletedAt" = now() AT TIME ZONE 'utc', "refreshToken" = NULL
+SET "deletedAt" = now() AT TIME ZONE 'utc', "updatedAt" = now() AT TIME ZONE 'utc',
+    "refreshToken" = NULL
 WHERE "id" = '<id>';
 ```
 
@@ -130,6 +138,13 @@ Then tell Prisma the failed migration was rolled back, and apply it again:
 ```bash
 pnpm exec prisma migrate resolve --rolled-back 20261222120000_normalize_user_emails
 pnpm db:migrate:deploy
+```
+
+The image has no pnpm: there the CLI is `./node_modules/.bin/prisma`. A container that stopped can't be entered, so run the commands in a new one, which doesn't start the API. With Docker Compose:
+
+```bash
+docker compose run --rm api ./node_modules/.bin/prisma migrate resolve --rolled-back 20261222120000_normalize_user_emails
+docker compose run --rm api ./node_modules/.bin/prisma migrate deploy
 ```
 
 ### Login limit variables that changed
@@ -152,6 +167,28 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 The app must also be reachable only through those proxies: a client that connects straight to it skips the hops you counted.
 
 The limit is 10 failures per email and address, and `LOGIN_FAILURE_LIMIT_PER_IP` (default 100) per address over every email, in 15 minutes. The counts live in the memory of one instance: several instances each keep their own, and a restart forgets them. See [docs/architecture.md](docs/architecture.md), "Failed login limit".
+
+## Docker
+
+The image starts with `scripts/docker-start.sh`: it applies the pending migrations, then becomes the API. A migration that fails stops the start with a non-zero exit code. The image has Prisma's schema engine, so starting needs no network but the database.
+
+### `MIGRATE_ON_START`
+
+`true` (the default) or `false`; anything else stops the start. With several instances, or a migration that needs care (a long one, or one that locks a table), apply it as a step of its own and set `MIGRATE_ON_START=false` on the instances:
+
+```bash
+docker run --rm --env-file <file> <image> ./node_modules/.bin/prisma migrate deploy
+```
+
+### Stopping
+
+On `SIGTERM` the API closes the server, answers the requests still running, closes the database connections and exits with code 0. That is quick, except during a database outage, when it takes over 30 seconds (see "Health checks"). Docker kills a container after 10 seconds by default, so `docker-compose.yml` sets `stop_grace_period: 40s`. Give it 40 seconds elsewhere too: `docker run --stop-timeout 40`, `terminationGracePeriodSeconds` on Kubernetes (default 30) or `stopTimeout` on Amazon ECS (default 30). Where it can't be raised, the process is killed during an outage and its running requests are lost.
+
+A stop during a migration lets it finish, and then doesn't start the API. If the time runs out first, the container is killed, but **Postgres may still finish and commit the migration while Prisma has it as failed**, and the next start refuses to go on (`P3009`). Check what it changed in the database, then run `./node_modules/.bin/prisma migrate resolve` with `--applied <migration>` or `--rolled-back <migration>`.
+
+### Container health check
+
+The image's `HEALTHCHECK` calls `GET /health`, so a database outage doesn't get the API restarted. It allows about two and a half minutes to start: an orchestrator that replaces unhealthy containers, such as Docker Swarm, would kill a longer migration. Kubernetes ignores it: point the liveness probe at `/health` and the readiness probe at `/health/ready`.
 
 ## Health checks
 
