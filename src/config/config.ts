@@ -126,11 +126,24 @@ const partsSchema = z
 		DATABASE_URL: `postgresql://${encodeURIComponent(db.DB_USER)}:${encodeURIComponent(db.DB_PASSWORD)}@${db.DB_HOST}:${db.DB_PORT}/${encodeURIComponent(db.DB_NAME)}?schema=public`,
 	}));
 
+/** Refused rather than ignored: an old `.env` would connect without SSL. */
+const removedSsl = (name: string) =>
+	z
+		.string()
+		.trim()
+		.max(0, `${name} was removed: set SSL in DATABASE_URL (see docs/deploy.md)`)
+		.optional();
+
+const removedSslSchema = z.object({
+	DB_SSL_MODE: removedSsl("DB_SSL_MODE"),
+	DB_SSL_CA: removedSsl("DB_SSL_CA"),
+});
+
 type Source = Record<string, unknown>;
 
 /** `DATABASE_URL` when it is set, the `DB_*` variables otherwise. */
 const databaseSchema = (source: Source) =>
-	source.DATABASE_URL ? urlSchema : partsSchema;
+	removedSslSchema.and(source.DATABASE_URL ? urlSchema : partsSchema);
 
 /** Its error names each problem, never the value of a variable. */
 const parse = <T>(schema: z.ZodType<T>, source: Source): T => {

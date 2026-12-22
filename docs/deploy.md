@@ -31,6 +31,15 @@ DATABASE_URL=postgresql://user:password@host:5432/database?sslmode=require&sslac
 - With `sslmode=require` the app logs a warning at the first connection: **version 9 of `pg` will stop checking the certificate for it**. Before that upgrade, give the app `sslmode=verify-full`, and the CLI, in a step of its own (`MIGRATE_ON_START=false`), the value above.
 - For a server whose certificate a private CA signed, add the path of the CA certificate twice: `&sslrootcert=<path>` for the app and `&sslcert=<path>` for the CLI. In Docker, mount the file into the container.
 
+### SSL variables that changed
+
+`DB_SSL_MODE` and `DB_SSL_CA` are gone, and the app, the seed and the Prisma CLI refuse to start while either has a value: delete them from your `.env` and your deployment, and set SSL in `DATABASE_URL`, in place of the `DB_*` variables.
+
+- `DB_SSL_MODE=verify-full`: end the URL with `?sslmode=require&sslaccept=strict`.
+- `DB_SSL_MODE=no-verify`: `?sslmode=no-verify` for the app. The Prisma CLI would connect without SSL with it, so run the migrations in a step of its own (`MIGRATE_ON_START=false`) with `?sslmode=require`.
+- `DB_SSL_MODE=disable`: nothing to write, since `DB_*` connect without SSL.
+- `DB_SSL_CA=<path>` (a private CA): add `&sslrootcert=<path>&sslcert=<path>` to the `verify-full` value.
+
 ## Behind a proxy
 
 The failed login limit counts by client address, so the app must know which address is the client's. Set `TRUST_PROXY_HOPS` to the number of reverse proxies between the internet and the app, each of which adds the address it saw to `X-Forwarded-For`: `0` (the default) when clients connect straight to the app, `1` behind one load balancer or nginx, `2` behind a CDN and a load balancer.
