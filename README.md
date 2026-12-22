@@ -155,7 +155,22 @@ The limit is 10 failures per email and address, and `LOGIN_FAILURE_LIMIT_PER_IP`
 ## Health checks
 
 - `GET /health` answers 200 while the process runs, and never asks the database. Use it for liveness: restarting the app doesn't fix a database that is down.
-- `GET /health/ready` runs a cheap query, and answers 503 when the database is down or takes over 2 seconds. Use it for readiness, to stop sending traffic to an instance. The answer never says why; the log does.
+- `GET /health/ready` runs a cheap query, and answers 503 when the database is down or takes over 2 seconds. Use it for readiness, to stop sending traffic to an instance. The answer never says why; the log does, as a code in `error.cause.message` and never with the host, user or database:
+
+| Code                | Meaning                                              |
+| ------------------- | ---------------------------------------------------- |
+| `ECONNREFUSED`      | Nothing listens on that host and port                |
+| `ENOTFOUND`         | The host name doesn't exist                          |
+| `TIMEOUT`           | No answer in time, or no free connection in the pool |
+| `28P01`             | Wrong user or password                               |
+| `3D000`             | The database doesn't exist                           |
+| `SSL_NOT_SUPPORTED` | `DB_SSL_MODE` asks for SSL and the server has none   |
+| `CONNECTION_CLOSED` | The database closed the connection                   |
+| `UNKNOWN`           | Any failure that comes without a code                |
+
+Other codes come as they are from Node, or from Postgres ([SQLSTATE](https://www.postgresql.org/docs/17/errcodes-appendix.html)).
+
+After an outage the app recovers by itself, within about half a minute. For that, a query that sends nothing for 30 seconds is cut: see [docs/architecture.md](docs/architecture.md), "Database timeouts".
 
 ## Project Structure
 

@@ -21,6 +21,16 @@ const UNAVAILABLE = {
 	message: "Service Unavailable",
 };
 
+/** What the log keeps of a failed check: why, as a code alone. */
+const loggedFailure = (code: string) => ({
+	error: {
+		type: "ServiceUnavailableException",
+		message: "The database isn't ready",
+		stack: expect.any(String),
+		cause: { message: code },
+	},
+});
+
 describe("Health", () => {
 	let t: TestApp;
 
@@ -56,9 +66,12 @@ describe("Health without a database", () => {
 		await t.close();
 	});
 
-	test.each(["stop", "hang"] as const)(
-		"answers ok on /health and 503 on /health/ready when the database %ss",
-		async (failure) => {
+	test.each([
+		["stop", "ECONNREFUSED"],
+		["hang", "TIMEOUT"],
+	] as const)(
+		"answers ok on /health and 503 on /health/ready when the database %ss, and logs %s",
+		async (failure, code) => {
 			const log = vi.spyOn(Logger.prototype, "error");
 			await database[failure]();
 
@@ -69,12 +82,7 @@ describe("Health without a database", () => {
 			expect(ready.status).toBe(503);
 			expect(ready.body).toEqual(UNAVAILABLE);
 			expect(log).toHaveBeenCalledWith(
-				{
-					error: expect.objectContaining({
-						message: "The database isn't ready",
-						cause: expect.any(Object),
-					}),
-				},
+				loggedFailure(code),
 				"Request failed with an error",
 			);
 		},
@@ -93,4 +101,38 @@ describe("Health without a database", () => {
 		);
 		expect(database.connections().accepted).toBe(1);
 	});
+});
+
+describe("Health with a database that refuses the app", () => {
+	let t: TestApp | undefined;
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await t?.close();
+	});
+
+	test.each([
+		["28P01", { username: "stranger", password: "wrong-password" }],
+		["3D000", { pathname: "/missing_database" }],
+	])(
+		"logs %s, and not the host, user or database, when the URL has %j",
+		async (code, wrong) => {
+			const url = new URL(validateEnv(process.env).DATABASE_URL);
+			const { href } = Object.assign(url, wrong);
+			t = await createTestApp({ env: { DATABASE_URL: href } });
+			const log = vi.spyOn(Logger.prototype, "error");
+
+			const ready = await t.api().get("/health/ready");
+
+			expect(ready.status).toBe(503);
+			expect(ready.body).toEqual(UNAVAILABLE);
+			expect(log).toHaveBeenCalledWith(
+				loggedFailure(code),
+				"Request failed with an error",
+			);
+			expect(JSON.stringify(log.mock.calls)).not.toMatch(
+				/stranger|wrong-password|missing_database/,
+			);
+		},
+	);
 });
