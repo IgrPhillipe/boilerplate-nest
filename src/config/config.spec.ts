@@ -344,7 +344,7 @@ describe("database SSL", () => {
 		["DATABASE_URL", withoutParts({ DATABASE_URL: URL_FROM_ENV })],
 		["DB_*", buildEnv()],
 	])(
-		"checks the certificate with DB_SSL_MODE=verify-full the certificate, with %s",
+		"checks the certificate with DB_SSL_MODE=verify-full, with %s",
 		(_, base) => {
 			const source = { ...base, DB_SSL_MODE: "verify-full" };
 
