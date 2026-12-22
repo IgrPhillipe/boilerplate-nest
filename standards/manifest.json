@@ -8,12 +8,12 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "9d983af34156de01963f41c5933f1cdf22b3a5c7a3152ecfd1149bf5f454498c"
+			"sha256": "fc3c85075a13a30a7e96670d1e51a193cc9b69d23af780b2042ba91de656a717"
 		},
 		{
 			"path": "standards/check-standards.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "0e33c79826f7b760cf64c96a232b3d1723b2132a6e52a8938ce37c31b5c90733"
+			"sha256": "64752e3f1d80d38aadf094b5bf5f49326f6bf40ce786077ce1114ecd14d2c355"
 		},
 		{
 			"path": "standards/migrations/README.md",
@@ -49,6 +49,11 @@
 			"path": "standards/migrations/0006-import-aliases.md",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "64b3ce76d832bfdd2e2fc03b6e445049ebd32edb94f0f211c601b1d698a6c17a"
+		},
+		{
+			"path": "standards/migrations/0007-project-exclusions.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "ef684223af87abc77e060b9179b0c2aa3d562dee2db1dcfb74f98528b71efdd2"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
@@ -150,6 +155,11 @@
 			"path": ".github/dependabot.yml",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "7bdb08fb4f9a87cde78f34cf7adb46ce4a244e663d0828af421734fcf388b646"
+		},
+		{
+			"path": "src/tests/standards.spec.ts",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "5f0aed276803fcef8bed483b6651ea95fe4d0d24908e89b5c768fba67d826f09"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",

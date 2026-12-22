@@ -1,0 +1,255 @@
+// @vitest-environment node
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { devNull, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { afterEach, describe, expect, test } from "vitest";
+
+const SCRIPT = "standards/check-standards.mjs";
+const MIGRATION = "standards/migrations/0001-first.md";
+const ALL = ["nest", "next", "vite"];
+
+/** The shared files of the small project, with their stacks and content. */
+const FILES = [
+	{ path: SCRIPT, stacks: ALL },
+	{
+		path: "standards/migrations/README.md",
+		stacks: ALL,
+		text: "# Migrations\n",
+	},
+	{
+		path: MIGRATION,
+		stacks: ALL,
+		text: "---\ntitle: First\nstacks: [nest, next, vite]\nbreaking: false\n---\n",
+	},
+	{ path: "common.txt", stacks: ALL, text: "common\n" },
+	{ path: "web.txt", stacks: ["next", "vite"], text: "web\n" },
+];
+
+const folders: string[] = [];
+
+afterEach(() => {
+	folders
+		.splice(0)
+		.forEach((folder) => rmSync(folder, { recursive: true, force: true }));
+});
+
+// A git hook exports GIT_DIR and friends, which would point git at this repository.
+const env = {
+	...Object.fromEntries(
+		Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+	),
+	GIT_CONFIG_GLOBAL: devNull,
+	GIT_CONFIG_NOSYSTEM: "1",
+	GIT_AUTHOR_NAME: "Fixture",
+	GIT_AUTHOR_EMAIL: "fixture@example.com",
+	GIT_COMMITTER_NAME: "Fixture",
+	GIT_COMMITTER_EMAIL: "fixture@example.com",
+	// Next types require it.
+	NODE_ENV: "test" as const,
+};
+
+const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** A project in a temporary folder that matches its manifest. */
+const createProject = (standards: Record<string, unknown>) => {
+	const root = mkdtempSync(join(tmpdir(), "standards-"));
+	folders.push(root);
+	const write = (path: string, text: string) => {
+		mkdirSync(dirname(join(root, path)), { recursive: true });
+		writeFileSync(join(root, path), text);
+	};
+	const read = (path: string) => readFileSync(join(root, path), "utf8");
+
+	mkdirSync(join(root, "standards"));
+	// The test runners start at the repository root.
+	copyFileSync(SCRIPT, join(root, SCRIPT));
+	const files = FILES.map(({ path, stacks, text }) => {
+		if (text !== undefined) write(path, text);
+		return { path, stacks, sha256: hash(read(path)) };
+	});
+	const repositories = Object.fromEntries(
+		ALL.map((stack) => [stack, `example/boilerplate-${stack}`]),
+	);
+	write("standards/manifest.json", JSON.stringify({ repositories, files }));
+	write(
+		"package.json",
+		JSON.stringify({
+			standards: { migration: "0001", base: "abc123", ...standards },
+		}),
+	);
+
+	const run = (...args: string[]) => {
+		const result = spawnSync(process.execPath, [join(root, SCRIPT), ...args], {
+			encoding: "utf8",
+			env,
+		});
+		return { status: result.status, output: result.stdout + result.stderr };
+	};
+	const git = (...args: string[]) =>
+		execFileSync("git", args, { cwd: root, env, encoding: "utf8" }).trim();
+	const hashOf = (path: string) => {
+		const manifest = JSON.parse(read("standards/manifest.json")) as {
+			files: { path: string; sha256: string }[];
+		};
+		return manifest.files.find((file) => file.path === path)?.sha256;
+	};
+	const remove = (path: string) => rmSync(join(root, path));
+	return { run, git, write, remove, hashOf };
+};
+
+/** Commits the project as it is and returns the commit, a base to compare with. */
+const commitBase = ({ git }: ReturnType<typeof createProject>) => {
+	git("init", "--quiet");
+	git("add", ".");
+	git("commit", "--quiet", "--message", "base");
+	return git("rev-parse", "HEAD");
+};
+
+describe("check-standards", () => {
+	test("passes a boilerplate stack whose shared files match the manifest", () => {
+		const project = createProject({ stack: "next" });
+
+		const result = project.run();
+
+		expect(result).toEqual({
+			status: 0,
+			output: "standards: next, every shared file matches the manifest.\n",
+		});
+	});
+
+	test("fails when a shared file of the stack differs from the manifest", () => {
+		const project = createProject({ stack: "next" });
+		project.write("web.txt", "edited\n");
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("changed: web.txt");
+	});
+
+	test("skips and lists the excluded files, edited or deleted", () => {
+		const project = createProject({
+			stack: "next",
+			exclude: ["common.txt", "web.txt"],
+		});
+		project.write("common.txt", "edited\n");
+		project.remove("web.txt");
+
+		const result = project.run();
+
+		expect(result.status).toBe(0);
+		expect(result.output).toContain("  common.txt\n  web.txt\n");
+		expect(result.output).toContain("every checked file matches");
+	});
+
+	test("leaves the hashes of excluded files alone on --update", () => {
+		const project = createProject({
+			stack: "next",
+			exclude: ["common.txt", "web.txt"],
+		});
+		project.write("common.txt", "edited\n");
+		project.remove("web.txt");
+
+		const result = project.run("--update");
+
+		expect(result.status).toBe(0);
+		expect(project.hashOf("common.txt")).toBe(hash("common\n"));
+		expect(project.hashOf("web.txt")).toBe(hash("web\n"));
+	});
+
+	test.each([
+		["missing.txt", "not in the manifest: missing.txt"],
+		["web.txt", "not checked for nest anyway: web.txt"],
+		[SCRIPT, `can't be excluded: ${SCRIPT}`],
+		[MIGRATION, `can't be excluded: ${MIGRATION}`],
+	])("refuses to exclude %s", (path, message) => {
+		const project = createProject({ stack: "nest", exclude: [path] });
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain(message);
+	});
+
+	test("refuses a path excluded twice", () => {
+		const project = createProject({
+			stack: "nest",
+			exclude: ["common.txt", "common.txt"],
+		});
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("listed twice: common.txt");
+	});
+
+	test.each([["common.txt"], [null], [[1]]])(
+		"refuses %j as the list of exclusions",
+		(exclude) => {
+			const project = createProject({ stack: "nest", exclude });
+
+			const result = project.run();
+
+			expect(result.status).toBe(1);
+			expect(result.output).toContain("must be an array of paths");
+		},
+	);
+
+	test("checks only the files all boilerplates share for another stack", () => {
+		const project = createProject({ stack: "expo" });
+		project.remove("web.txt");
+
+		const result = project.run();
+
+		expect(result.status).toBe(0);
+		expect(result.output).toContain(
+			'"expo" has no boilerplate (nest, next, vite do), so only the 4 files they all share apply.',
+		);
+	});
+
+	test("updates only the files all boilerplates share for another stack", () => {
+		const project = createProject({ stack: "expo" });
+		project.write("common.txt", "edited\n");
+		project.write("web.txt", "edited\n");
+
+		const result = project.run("--update");
+
+		expect(result.status).toBe(0);
+		expect(project.hashOf("common.txt")).toBe(hash("edited\n"));
+		expect(project.hashOf("web.txt")).toBe(hash("web\n"));
+	});
+
+	test("asks another stack for a migration when a shared file changes", () => {
+		const project = createProject({ stack: "expo" });
+		const base = commitBase(project);
+		project.write("common.txt", "edited\n");
+		project.run("--update");
+
+		const result = project.run("--require-migration", base);
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("changed without a migration");
+	});
+
+	test.each([[undefined], ["Nest"], [""]])(
+		"refuses %j as the stack",
+		(stack) => {
+			const project = createProject({ stack });
+
+			const result = project.run();
+
+			expect(result.status).toBe(1);
+			expect(result.output).toContain('"standards.stack" must be');
+		},
+	);
+});

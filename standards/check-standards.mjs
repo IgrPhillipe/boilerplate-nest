@@ -7,6 +7,9 @@
 //   node standards/check-standards.mjs --siblings  the other boilerplates have the same manifest
 //   node standards/check-standards.mjs --require-migration <base>
 //                                                  a change to a shared file since <base> adds a migration
+//
+// package.json "standards.exclude" lists the shared files a project skips, and a
+// "standards.stack" with no boilerplate checks only the files all of them share.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,6 +21,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST_PATH = join(ROOT, "standards", "manifest.json");
 const MIGRATIONS = "standards/migrations";
 const MIGRATION_NAME = /^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
+const STACK_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const SELF = "standards/check-standards.mjs";
+
+const isMigration = (path) =>
+	path.startsWith(`${MIGRATIONS}/`) &&
+	MIGRATION_NAME.test(path.slice(MIGRATIONS.length + 1));
+
+/** Stops with a message and no stack trace: package.json is wrong. */
+const refuse = (message) => {
+	console.error(message);
+	process.exit(1);
+};
 
 /** The manifest, after checking each entry names known stacks once. */
 const readManifest = () => {
@@ -60,19 +75,91 @@ const format = (value, depth = 0) => {
 
 const serialize = (manifest) => `${format(manifest)}\n`;
 
-/** The `standards` field of package.json: stack, migration and base. */
+const hasBoilerplate = (manifest, stack) =>
+	Object.hasOwn(manifest.repositories, stack);
+
+/**
+ * Whether a manifest entry applies to a stack. One with no boilerplate of its
+ * own takes only the entries that every boilerplate shares.
+ */
+const appliesTo = (manifest, stack) => (file) =>
+	hasBoilerplate(manifest, stack)
+		? file.stacks.includes(stack)
+		: Object.keys(manifest.repositories).every((other) =>
+				file.stacks.includes(other),
+			);
+
+/**
+ * `standards.exclude`, after checking that each path leaves out a file this
+ * stack would check. Migrations and this script stay: without them the check is off.
+ */
+const readExclude = (manifest, { stack, exclude = [] }) => {
+	const field = 'package.json "standards.exclude"';
+	if (
+		!Array.isArray(exclude) ||
+		!exclude.every((path) => typeof path === "string")
+	) {
+		refuse(
+			`${field} must be an array of paths; got ${JSON.stringify(exclude)}.`,
+		);
+	}
+	const applies = appliesTo(manifest, stack);
+	const problems = exclude.flatMap((path, index) => {
+		const file = manifest.files.find((entry) => entry.path === path);
+		if (exclude.indexOf(path) !== index) return [`listed twice: ${path}`];
+		if (file === undefined) return [`not in the manifest: ${path}`];
+		if (path === SELF || isMigration(path)) {
+			return [`can't be excluded: ${path}`];
+		}
+		if (!applies(file)) return [`not checked for ${stack} anyway: ${path}`];
+		return [];
+	});
+	if (problems.length > 0) {
+		refuse(
+			[`${field} is wrong:`, ...problems.map((problem) => `  ${problem}`)].join(
+				"\n",
+			),
+		);
+	}
+	return exclude;
+};
+
+/** The `standards` field of package.json: stack, migration, base and exclude. */
 const readStandards = (manifest) => {
 	const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 	const standards = pkg.standards ?? {};
-	if (!Object.hasOwn(manifest.repositories, standards.stack)) {
-		throw new Error(
-			`package.json "standards.stack" must be one of ${Object.keys(manifest.repositories).join(", ")}; got ${JSON.stringify(standards.stack)}.`,
+	const { stack } = standards;
+	if (typeof stack !== "string" || !STACK_NAME.test(stack)) {
+		refuse(
+			`package.json "standards.stack" must be ${Object.keys(manifest.repositories).join(", ")} or the lowercase name of another stack; got ${JSON.stringify(stack)}.`,
 		);
 	}
-	return standards;
+	return { ...standards, exclude: readExclude(manifest, standards) };
 };
 
-const readStack = (manifest) => readStandards(manifest).stack;
+/**
+ * The entries a project checks, after saying what makes them fewer than usual:
+ * a stack with no boilerplate (or a typo in its name) and the exclusions.
+ */
+const checkedFiles = (manifest, { stack, exclude }) => {
+	const applicable = manifest.files.filter(appliesTo(manifest, stack));
+	const files = applicable.filter((file) => !exclude.includes(file.path));
+	if (!hasBoilerplate(manifest, stack)) {
+		const stacks = Object.keys(manifest.repositories).join(", ");
+		console.log(
+			`standards: "${stack}" has no boilerplate (${stacks} do), so only the ${applicable.length} files they all share apply.`,
+		);
+	}
+	if (exclude.length > 0) {
+		console.log(
+			[
+				'standards: not checked, listed in "standards.exclude":',
+				...exclude.map((path) => `  ${path}`),
+			].join("\n"),
+		);
+	}
+	return files;
+};
 
 /** The fields between the `---` lines at the top of a migration. */
 const frontmatter = (text) => {
@@ -188,9 +275,9 @@ const hashEntry = ({ path, block }) => {
 const check = () => {
 	const manifest = readManifest();
 	const standards = readStandards(manifest);
-	const stack = standards.stack;
-	const problems = manifest.files
-		.filter((file) => file.stacks.includes(stack))
+	const { stack } = standards;
+	const files = checkedFiles(manifest, standards);
+	const problems = files
 		.flatMap((file) => {
 			const actual = hashEntry(file);
 			if (actual === null) return [`missing: ${file.path}`];
@@ -211,16 +298,20 @@ const check = () => {
 		);
 		process.exit(1);
 	}
-	console.log(`standards: ${stack}, every shared file matches the manifest.`);
+	const narrowed =
+		!hasBoilerplate(manifest, stack) || standards.exclude.length > 0;
+	console.log(
+		`standards: ${stack}, every ${narrowed ? "checked" : "shared"} file matches the manifest.`,
+	);
 };
 
 const update = () => {
 	const manifest = readManifest();
-	const stack = readStack(manifest);
+	const checked = new Set(checkedFiles(manifest, readStandards(manifest)));
 	const missing = [];
 	const changed = [];
 	const files = manifest.files.map((file) => {
-		if (!file.stacks.includes(stack)) return file;
+		if (!checked.has(file)) return file;
 		const sha256 = hashEntry(file);
 		if (sha256 === null) missing.push(file.path);
 		else if (sha256 !== file.sha256) changed.push(file.path);
@@ -281,7 +372,7 @@ const fetchManifest = async (repository, refs) => {
 
 const siblings = async () => {
 	const manifest = readManifest();
-	const stack = readStack(manifest);
+	const { stack } = readStandards(manifest);
 	const local = serialize(manifest);
 	// On a pull request, compare with the sibling branch of the same name when
 	// there is one, so the three PRs of a change pass together.
@@ -354,11 +445,11 @@ const requireMigration = (base) => {
 		console.log("standards: no manifest at the base, so no migration is due.");
 		return;
 	}
-	const isMigration = (path) => path.startsWith(`${MIGRATIONS}/`);
+	const inMigrations = (path) => path.startsWith(`${MIGRATIONS}/`);
 	const hashes = (manifest) =>
 		new Map(
 			manifest.files
-				.filter((file) => !isMigration(file.path))
+				.filter((file) => !inMigrations(file.path))
 				.map((file) => [file.path, `${file.sha256} ${file.stacks.join(",")}`]),
 		);
 	const old = hashes(before);
