@@ -173,8 +173,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 		const body = toErrorResponse(exception);
 
 		if (body.statusCode >= 500 || response.headersSent) {
+			// Not `err`: pino's serializer for that key rewrites the type and
+			// drops the cause.
 			this.logger.error(
-				{ err: describeError(exception) },
+				{ error: describeError(exception) },
 				"Request failed with an error",
 			);
 		}

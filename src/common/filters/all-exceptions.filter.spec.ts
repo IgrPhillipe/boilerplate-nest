@@ -11,9 +11,12 @@ import {
 	ServiceUnavailableException,
 	UnauthorizedException,
 } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
 import { ThrottlerException } from "@nestjs/throttler";
+import { LoggerModule, Logger as PinoNestLogger } from "nestjs-pino";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { buildLoggerOptions } from "@/app.logger";
 import { DomainException, ErrorCode } from "@/common/errors";
 import { Prisma } from "@/infra/prisma/generated/client";
 
@@ -225,6 +228,34 @@ describe("AllExceptionsFilter", () => {
 
 		expect(response.json).toHaveBeenCalledWith(INTERNAL);
 		expect(log).toHaveBeenCalledOnce();
+	});
+
+	test("writes the type, code and causes of an error to the log", async () => {
+		const lines: string[] = [];
+		const { pinoHttp } = buildLoggerOptions("production");
+		const destination = { write: (line: string) => void lines.push(line) };
+		const moduleRef = await Test.createTestingModule({
+			imports: [LoggerModule.forRoot({ pinoHttp: [pinoHttp, destination] })],
+		}).compile();
+		Logger.overrideLogger(moduleRef.get(PinoNestLogger));
+		const error = Object.assign(
+			new TypeError("failed", { cause: new RangeError("timeout") }),
+			{ code: "E1" },
+		);
+		const { host } = hostOf({ headersSent: false, writableEnded: false });
+
+		filter.catch(error, host);
+		Logger.overrideLogger(new Logger());
+		await moduleRef.close();
+
+		expect(JSON.parse(lines.join(""))).toMatchObject({
+			error: {
+				type: "TypeError",
+				code: "E1",
+				message: "failed",
+				cause: { type: "RangeError", message: "timeout" },
+			},
+		});
 	});
 
 	test("leaves a client error out of the log", () => {
