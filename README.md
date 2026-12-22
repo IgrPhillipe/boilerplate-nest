@@ -4,17 +4,18 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 
 ## Features
 
-- Email and password login (the case of the email doesn't matter) with Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed, and a per-IP login rate limit. A global JWT guard protects every route; `@Public()` opts one out (login, refresh and health are public)
+- Email and password login (the case of the email doesn't matter) with Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed, and a limit on failed logins per email and per address. A global JWT guard protects every route; `@Public()` opts one out (login, refresh and the health routes are public)
 - `USER` and `ADMIN` roles: admins create and manage anyone, users can update or delete only their own account
 - Users CRUD with pagination (`{ data, total }`, up to 100 per page) and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
-- Swagger UI at `/docs` with bearer auth (outside production), and a `GET /health` endpoint
+- Swagger UI at `/docs` with bearer auth (outside production), and two health routes: `GET /health` (the process answers) and `GET /health/ready` (the database answers too)
+- Security headers on every response with `helmet`
 - Environment variables validated with Zod at startup (`src/config/config.ts`) and read through `ConfigService`
 - Request validation and response serialization with Zod schemas (unknown fields rejected, secrets never sent), one error body (`{ statusCode, code, message, details }`) with Prisma errors mapped to 404/409, a committed `openapi.json` checked in CI, structured logging with pino and CORS from `CORS_ORIGINS`
 - Prisma migrations, a seed script that creates an admin user, a multi-stage Dockerfile that runs as a non-root user with production dependencies only and a Docker Compose setup for the API and database
 
 ## Tech Stack
 
-- **Backend:** NestJS 12, TypeScript 6, Passport JWT, `@nestjs/throttler`, Zod, pino
+- **Backend:** NestJS 12, TypeScript 6, Passport JWT, `helmet`, Zod, pino
 - **Database:** PostgreSQL 17, Prisma 7 with the `pg` driver adapter
 - **Testing:** Vitest, Supertest
 - **Tooling:** Biome, ESLint, Husky, EditorConfig, Docker, pnpm, GitHub Actions CI, Dependabot
@@ -48,7 +49,7 @@ pnpm install
 cp .env.example .env
 ```
 
-`.env` holds the port and `NODE_ENV`, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the login rate limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and, optionally, the Swagger metadata (`API_*`).
+`.env` holds the port and `NODE_ENV`, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the number of proxies in front of the app, the failed login limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and, optionally, the Swagger metadata (`API_*`).
 
 A token lifetime (`JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`) is a number with a unit, such as `900s`, `15m` or `7d`, of at least one second. Anything else, a bare number included, stops the start.
 
@@ -130,11 +131,27 @@ pnpm exec prisma migrate resolve --rolled-back 20261222120000_normalize_user_ema
 pnpm db:migrate:deploy
 ```
 
+## Behind a proxy
+
+The failed login limit counts by client address, so the app must know which address is the client's. Set `TRUST_PROXY_HOPS` to the number of reverse proxies between the internet and the app, each of which adds the address it saw to `X-Forwarded-For`: `0` (the default) when clients connect straight to the app, `1` behind one load balancer or nginx, `2` behind a CDN and a load balancer.
+
+- **Too low:** every client seems to come from the proxy, so they share one address and one limit. One person's failures can block everyone's login.
+- **Too high:** the app believes an entry of `X-Forwarded-For` that the client wrote, so a client can forge a new address for each request and escape the limit.
+
+The app must also be reachable only through those proxies: a client that connects straight to it skips the hops you counted.
+
+The limit is 10 failures per email and address, and `LOGIN_FAILURE_LIMIT_PER_IP` (default 100) per address over every email, in 15 minutes. The counts live in the memory of one instance: several instances each keep their own, and a restart forgets them. See [docs/architecture.md](docs/architecture.md), "Failed login limit".
+
+## Health checks
+
+- `GET /health` answers 200 while the process runs, and never asks the database. Use it for liveness: restarting the app doesn't fix a database that is down.
+- `GET /health/ready` runs a cheap query, and answers 503 when the database is down or takes over 2 seconds. Use it for readiness, to stop sending traffic to an instance. The answer never says why; the log does.
+
 ## Project Structure
 
 ```text
 src/
-  main.ts          Bootstrap; app.setup.ts holds CORS, validation pipe, serializer, error filter, Swagger
+  main.ts          Bootstrap; app.setup.ts holds the security headers, CORS, validation pipe, serializer, error filter, Swagger
   modules/         Domain modules: auth, users (controller, service, Zod schemas, repository contract)
   infra/prisma/    PrismaService, schema, migrations, seed, repository implementations
   common/          Decorators (@Public, @CurrentUser, @Roles), validation, errors, shared schemas

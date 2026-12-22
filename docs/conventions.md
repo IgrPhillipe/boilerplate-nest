@@ -34,11 +34,11 @@ src/
 │   ├── config.ts               # Zod schema, validateEnv, validateSeedEnv, Env type
 │   └── index.ts
 ├── app.module.ts               # root module: config, logger, Prisma, users, auth
-├── app.controller.ts           # GET /health
-├── app.service.ts
+├── app.controller.ts           # GET /health, GET /health/ready
+├── app.service.ts              # the health checks
 ├── app.logger.ts               # pino options: log levels, credential headers redacted
 ├── health.schema.ts            # the health response schema
-├── app.setup.ts                # CORS, validation pipe, serializer, error filter, Swagger (shared with e2e)
+├── app.setup.ts                # trusted proxies, helmet, CORS, validation pipe, serializer, error filter, Swagger (shared with e2e)
 ├── openapi.ts                  # the OpenAPI document, for /docs and openapi.json
 ├── export-openapi.ts           # pnpm openapi:export and openapi:check
 ├── main.ts
@@ -315,7 +315,7 @@ Two cases don't: a `StreamableFile` whose stream fails before the headers answer
 
 `code` is what a client branches on (`ErrorCode` in `src/common/errors/`); `message` is English text, and `details` is there only when there is something to add.
 
-- Throw Nest's exceptions (`NotFoundException`, `ForbiddenException`...) when the status says enough: the code follows the status. Throw `DomainException` (`{ status, code, message, details }`) for a failure a client has to tell apart, after adding its code to `ErrorCode`.
+- Throw Nest's exceptions (`NotFoundException`, `ForbiddenException`...) when the status says enough: the code follows the status. Throw `DomainException` (`{ status, code, message, details, headers }`) for a failure a client has to tell apart, after adding its code to `ErrorCode`. `headers` is for a response header the failure needs, such as `Retry-After`.
 - A 5xx never sends a stack or a database detail, nor the message of anything but a `DomainException`, whose message and details always reach the client. The filter logs the error of every 5xx. The log keeps its type, message, code, stack and causes, and no other property; a Prisma error's message is left out, since it quotes the query. So never put request data or a secret in an error message.
 - A new unique index gets its message and field in `UNIQUE_CONSTRAINTS`, in the filter, by index name. `P2003` answers 409 and `P2025` 404; any other database error is a 500.
 - A 400 about fields carries `details.fields` (messages) and `details.issues` (codes and params), by dotted path, in the same order. `toFieldIssueDetails` makes both from the Zod issues. A field inside an array keeps its index (`items.0.name`), and so does an element that should be an object (`items.1`); an invalid scalar element is reported once, on the array (`tags`). A problem with the whole input has the key `""`.
@@ -380,20 +380,20 @@ this.config.get("PORT", { infer: true }); // number
 this.config.get("DATABASE_URL", { infer: true }); // DATABASE_URL, or built from DB_*
 ```
 
-| Key                      | Env var                                                                             | Usage                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `PORT`                   | `PORT`                                                                              | HTTP server port                                                              |
-| `NODE_ENV`               | `NODE_ENV`                                                                          | `development`, `production` or `test`: log level, Swagger, CORS default       |
-| `DB_*`                   | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`                           | Database connection when `DATABASE_URL` is unset; the Docker Compose Postgres |
-| `DATABASE_URL`           | `DATABASE_URL`                                                                      | Prisma connection string (default: built from `DB_*`)                         |
-| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                       |
-| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                         |
-| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL, with a unit (`15m`)                                         |
-| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL, with a unit (`7d`)                                         |
-| `CORS_ORIGINS`           | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                         |
-| `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`                                                                  | Login attempts per IP per window (default 5)                                  |
-| `LOGIN_RATE_TTL_MS`      | `LOGIN_RATE_TTL_MS`                                                                 | Login rate-limit window in milliseconds (default 60000)                       |
-| `API_*`                  | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                                |
+| Key                          | Env var                                                                             | Usage                                                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `PORT`                       | `PORT`                                                                              | HTTP server port                                                                  |
+| `NODE_ENV`                   | `NODE_ENV`                                                                          | `development`, `production` or `test`: log level, Swagger, CORS default           |
+| `DB_*`                       | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`                           | Database connection when `DATABASE_URL` is unset; the Docker Compose Postgres     |
+| `DATABASE_URL`               | `DATABASE_URL`                                                                      | Prisma connection string (default: built from `DB_*`)                             |
+| `JWT_ACCESS_SECRET`          | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                           |
+| `JWT_REFRESH_SECRET`         | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                             |
+| `JWT_ACCESS_EXPIRES_IN`      | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL, with a unit (`15m`)                                             |
+| `JWT_REFRESH_EXPIRES_IN`     | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL, with a unit (`7d`)                                             |
+| `CORS_ORIGINS`               | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                             |
+| `TRUST_PROXY_HOPS`           | `TRUST_PROXY_HOPS`                                                                  | Reverse proxies in front of the app (default 0); see the README, "Behind a proxy" |
+| `LOGIN_FAILURE_LIMIT_PER_IP` | `LOGIN_FAILURE_LIMIT_PER_IP`                                                        | Failed logins per client address in 15 minutes, over every email (default 100)    |
+| `API_*`                      | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                                    |
 
 `DB_SSL_MODE` (`verify-full`, `no-verify` or `disable`) and `DB_SSL_CA` are applied to the URL before it reaches `Env`; see the README, "Database connection".
 
@@ -409,5 +409,6 @@ this.config.get("DATABASE_URL", { infer: true }); // DATABASE_URL, or built from
 - **Global interceptor:** `StandardSchemaSerializerInterceptor` sends only the fields of the response schema in `@SerializeOptions({ schema })`
 - **Swagger:** configured in `app.setup.ts` at `/docs`, off in production; annotate all controllers, and give each schema object a `.meta({ id })`
 - **Prisma:** `PrismaModule` is global — never import it more than once
+- **Security headers:** `helmet` in `app.setup.ts`, on every response; a page that needs a looser policy loosens it for its own path only, like `/docs`
 - **CORS:** configured in `app.setup.ts` from `CORS_ORIGINS`; when it is empty, dev allows localhost:3000 (Next.js) and :5173 (Vite) and production allows none
 - **Biome + ESLint:** Biome for formatting, import order and fast checks; ESLint for the type-checked TypeScript rules and the test rules

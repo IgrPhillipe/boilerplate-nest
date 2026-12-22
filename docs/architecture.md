@@ -26,7 +26,7 @@ Overview of the architectural decisions for this boilerplate.
 - `modules/` import `common/`, `config/` and each other's exported pieces (`auth` uses `UsersService` and the user types)
 - `infra/` imports `config/`, and the repository interfaces and record types of `modules/` it implements: the adapter depends on the contract, never the reverse
 - A module imports `infra/` in one place only: its `*.module.ts`, which binds the repository token to the Prisma implementation. Services, controllers, schemas and mappers never import `infra/` or Prisma
-- `main.ts`, `app.module.ts`, `app.setup.ts` and `app.logger.ts` wire everything together
+- `main.ts`, `app.module.ts`, `app.setup.ts` and `app.logger.ts` wire everything together. `app.service.ts` injects `PrismaService` for `GET /health/ready`, which has no domain and so no repository
 
 Imports go through the `@/*` alias — see `docs/standards.md`, "Imports".
 
@@ -37,6 +37,8 @@ Imports go through the `@/*` alias — see `docs/standards.md`, "Imports".
 `src/main.ts` creates the app and calls `configureApp` from `src/app.setup.ts`, which the e2e tests reuse:
 
 - `ConfigModule.forRoot({ validate: validateEnv })` in `AppModule` loads `.env` and validates it before any provider reads it
+- Trusts `TRUST_PROXY_HOPS` proxies, so `req.ip` is the address the outermost one of them saw (README, "Behind a proxy")
+- Sends the security headers of `helmet`, with its defaults, on every response. `/docs` leaves out `upgrade-insecure-requests`, which would make Swagger UI ask for its scripts over HTTPS on a host without it
 - Enables CORS from `CORS_ORIGINS` (dev default: `http://localhost:3000` and `http://localhost:5173`)
 - Registers the global `SchemaValidationPipe`, which checks every `@Body`, `@Query` and `@Param` against its Zod schema (unknown fields rejected, query and params coerced), and the global `StandardSchemaSerializerInterceptor`, which sends only the fields of each response schema
 - Registers the global `AllExceptionsFilter`, which gives every error one body (`docs/conventions.md`, "Errors")
@@ -140,12 +142,30 @@ Import via `@/common/*`.
 
 JWT-based auth with access + refresh token flow in `src/modules/auth/`:
 
-- **Login** — `AuthService.validateUser` looks the email up in its stored form, so its case and the spaces around it don't matter, and checks the password with Argon2. Unknown emails are verified against a dummy hash so response time does not reveal them. `POST /auth/login` is rate-limited per IP (`LOGIN_RATE_LIMIT` per `LOGIN_RATE_TTL_MS`, `@nestjs/throttler`)
+- **Login** — `AuthService.validateUser` looks the email up in its stored form, so its case and the spaces around it don't matter, and checks the password with Argon2. Unknown emails are verified against a dummy hash so response time does not reveal them. Failed logins are limited, see below
 - **JWT access strategy** — protects all routes by default (global `JwtAuthGuard`). It loads the user on every request, so tokens of deleted users stop working and the email in the token is never compared with the database, and puts `{ userId, email, role }` on the request
 - **JWT refresh strategy** — used only on the refresh endpoint. Refresh tokens are stored hashed and rotated on every refresh; each token carries a random `jti`
 - **Roles** — `RolesGuard` runs after the JWT guard and enforces `@Roles(Role.ADMIN)`. Creating users is admin-only. Admins can update or delete anyone; users can update or delete only themselves and cannot change roles. Changing a password clears the stored refresh token
 - `@Public()` decorator opts a route out of JWT protection
 - `@CurrentUser()` injects the authenticated user in controllers
+
+### Failed login limit
+
+`LoginAttempts` (`login-attempts.service.ts`) runs a password check and counts its failures twice, in windows of 15 minutes that start at the first failure:
+
+- **Per email and address:** 10 failures (`LOGIN_FAILURE_LIMIT`). A success clears them. The email is in its stored form, so its case and the spaces around it don't start a new count
+- **Per address, over every email:** `LOGIN_FAILURE_LIMIT_PER_IP`, 100 by default. A success doesn't clear them, or one valid account would reset the limit
+
+Past either one, the answer is 429 `TOO_MANY_REQUESTS` with `Retry-After`, even for the right password.
+
+- An attempt still being checked takes a place, so guesses sent together don't pass the limit. A check that throws counts nothing
+- An IPv6 client counts as its /64, which one client usually owns whole
+- An unknown email counts like a known one, so the limit doesn't reveal which exist
+- The count starts after the body is validated: a missing or malformed email answers 400, checks no password and counts nothing
+- One email guessed from many addresses isn't limited, since a limit per email alone would let anyone lock an account
+- The counts are in the memory of **one instance**. With several, each allows the whole limit, and a restart forgets it: move the counts to a shared store, such as Redis, when that matters. Each count keeps at most 100,000 keys and drops the oldest past that
+
+`LoginAttemptsModule` exports the service, so another module that checks a password can import it and share the counts without importing `AuthModule`.
 
 ---
 
