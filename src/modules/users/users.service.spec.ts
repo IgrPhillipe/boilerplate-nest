@@ -1,8 +1,11 @@
 import { ForbiddenException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
-import { verify } from "@node-rs/argon2";
+import { hash, verify } from "@node-rs/argon2";
 import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
+import type { Env } from "@/config";
+import { LoginAttempts } from "@/modules/auth/login-attempts.service";
 import {
 	USERS_REPOSITORY,
 	type UsersRepository,
@@ -30,15 +33,20 @@ describe("UsersService", () => {
 			list: vi.fn(),
 			detail: vi.fn().mockResolvedValue(record),
 			byEmail: vi.fn(),
+			updateIfPassword: vi.fn().mockResolvedValue(record),
 			updateRefreshToken: vi.fn(),
 			update: vi.fn().mockResolvedValue(record),
 			delete: vi.fn(),
 		};
 
+		const loginAttempts = new LoginAttempts(
+			new ConfigService<Env, true>({ LOGIN_FAILURE_LIMIT_PER_IP: 30 }),
+		);
 		const moduleRef = await Test.createTestingModule({
 			providers: [
 				UsersService,
 				{ provide: USERS_REPOSITORY, useValue: repository },
+				{ provide: LoginAttempts, useValue: loginAttempts },
 			],
 		}).compile();
 
@@ -147,6 +155,102 @@ describe("UsersService", () => {
 			await expect(verify(data.password!, "Fixture-password-2")).resolves.toBe(
 				true,
 			);
+		});
+	});
+
+	describe("changeOwnPassword", () => {
+		const dto = {
+			currentPassword: "Fixture-password-1",
+			newPassword: "Fixture-password-2",
+		};
+		const change = () =>
+			service.changeOwnPassword({ actor: self, address: "203.0.113.1", dto });
+
+		test("saves the hash and clears the refresh token in one write", async () => {
+			const stored = await hash(dto.currentPassword);
+			repository.detail.mockResolvedValue({ ...record, password: stored });
+
+			await change();
+
+			expect(repository.updateIfPassword).toHaveBeenCalledOnce();
+			const [saved] = repository.updateIfPassword.mock.calls[0];
+			expect(saved).toMatchObject({
+				id: record.id,
+				password: stored,
+				data: { refreshToken: null },
+			});
+			await expect(verify(saved.data.password!, dto.newPassword)).resolves.toBe(
+				true,
+			);
+		});
+
+		test("is refused when the password changed after it was checked", async () => {
+			repository.detail.mockResolvedValue({
+				...record,
+				password: await hash(dto.currentPassword),
+			});
+			repository.updateIfPassword.mockResolvedValue(null);
+
+			await expect(change()).rejects.toMatchObject({
+				code: "INVALID_CREDENTIALS",
+			});
+		});
+
+		test("is refused when the account was deleted after the token was checked", async () => {
+			repository.detail.mockResolvedValue(null);
+
+			await expect(change()).rejects.toMatchObject({
+				code: "INVALID_CREDENTIALS",
+			});
+			expect(repository.updateIfPassword).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("changeOwnEmail", () => {
+		test("is refused when the password changed after it was checked", async () => {
+			repository.detail.mockResolvedValue({
+				...record,
+				password: await hash("Fixture-password-1"),
+			});
+			repository.updateIfPassword.mockResolvedValue(null);
+
+			const change = service.changeOwnEmail({
+				actor: self,
+				address: "203.0.113.1",
+				dto: {
+					currentPassword: "Fixture-password-1",
+					email: "renamed@example.com",
+				},
+			});
+
+			await expect(change).rejects.toMatchObject({
+				code: "INVALID_CREDENTIALS",
+			});
+		});
+	});
+
+	describe("setPassword", () => {
+		const dto = { password: "Fixture-password-2" };
+
+		test("saves the hash and clears the refresh token in one write", async () => {
+			await service.setPassword({ actor: admin, id: record.id, dto });
+
+			expect(repository.update).toHaveBeenCalledOnce();
+			const [{ id, data }] = repository.update.mock.calls[0];
+			expect(id).toBe(record.id);
+			expect(data.refreshToken).toBeNull();
+			await expect(verify(data.password!, dto.password)).resolves.toBe(true);
+		});
+
+		test("refuses the admin's own account", async () => {
+			const change = service.setPassword({
+				actor: admin,
+				id: admin.userId,
+				dto,
+			});
+
+			await expect(change).rejects.toBeInstanceOf(ForbiddenException);
+			expect(repository.update).not.toHaveBeenCalled();
 		});
 	});
 

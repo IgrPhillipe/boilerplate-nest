@@ -1,12 +1,15 @@
 import {
 	ForbiddenException,
+	HttpStatus,
 	Inject,
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common";
-import { hash } from "@node-rs/argon2";
+import { hash, verify } from "@node-rs/argon2";
 
+import { DomainException, ErrorCode } from "@/common/errors";
 import { normalizeEmail } from "@/common/utils";
+import { LoginAttempts } from "@/modules/auth/login-attempts.service";
 import type { AuthenticatedUser } from "@/modules/auth/types";
 import {
 	Role,
@@ -19,19 +22,34 @@ import {
 
 import { UserMapper } from "./mappers";
 import type {
+	ChangeEmailDto,
+	ChangePasswordDto,
 	CreateUserDto,
 	ListUsersQueryDto,
+	SetPasswordDto,
 	UpdateUserDto,
 } from "./schemas";
 
 /** Who asks to manage which account. */
 type ManageUser = { actor: AuthenticatedUser; id: string };
 
+/** Who asks to change their own account, and from which client address. */
+type ChangeOwn = { actor: AuthenticatedUser; address: string | undefined };
+
+const wrongCurrentPassword = () =>
+	new DomainException({
+		// Not a 401: a client reads that as a session to refresh, and the token is fine.
+		status: HttpStatus.BAD_REQUEST,
+		code: ErrorCode.INVALID_CREDENTIALS,
+		message: "The current password is wrong",
+	});
+
 @Injectable()
 export class UsersService {
 	constructor(
 		@Inject(USERS_REPOSITORY)
 		private readonly usersRepository: UsersRepository,
+		private readonly loginAttempts: LoginAttempts,
 	) {}
 
 	async create(dto: CreateUserDto): Promise<User> {
@@ -98,11 +116,94 @@ export class UsersService {
 		return UserMapper.toDomain(record);
 	}
 
+	/** The refresh token goes in the same write, so no session outlives the password. */
+	async changeOwnPassword({
+		actor,
+		address,
+		dto,
+	}: ChangeOwn & { dto: ChangePasswordDto }): Promise<void> {
+		const { password } = await this.checkCurrentPassword({
+			actor,
+			address,
+			currentPassword: dto.currentPassword,
+		});
+		const updated = await this.usersRepository.updateIfPassword({
+			id: actor.userId,
+			password,
+			data: { password: await hash(dto.newPassword), refreshToken: null },
+		});
+		if (!updated) throw wrongCurrentPassword();
+	}
+
+	async changeOwnEmail({
+		actor,
+		address,
+		dto,
+	}: ChangeOwn & { dto: ChangeEmailDto }): Promise<User> {
+		const { password } = await this.checkCurrentPassword({
+			actor,
+			address,
+			currentPassword: dto.currentPassword,
+		});
+		const updated = await this.usersRepository.updateIfPassword({
+			id: actor.userId,
+			password,
+			data: { email: dto.email },
+		});
+		if (!updated) throw wrongCurrentPassword();
+		return UserMapper.toDomain(updated);
+	}
+
+	/**
+	 * For admins, on another person's account. Their own is refused, or a stolen
+	 * admin session would change it without the current password.
+	 */
+	async setPassword({
+		actor,
+		id,
+		dto,
+	}: ManageUser & { dto: SetPasswordDto }): Promise<void> {
+		if (actor.userId === id) {
+			throw new ForbiddenException(
+				"Change your own password with PATCH /users/me/password",
+			);
+		}
+
+		await this.getActive(id);
+		await this.usersRepository.update({
+			id,
+			data: { password: await hash(dto.password), refreshToken: null },
+		});
+	}
+
 	/** Admins delete anyone; users delete only themselves. */
 	async delete({ actor, id }: ManageUser): Promise<void> {
 		this.assertCanManage({ actor, id });
 		await this.getActive(id);
 		await this.usersRepository.delete(id);
+	}
+
+	/**
+	 * Counts a wrong password with the ones of the login. The caller saves only
+	 * while the returned hash is still the stored one, so a change that lands in
+	 * between isn't overwritten by one checked against the password it replaced.
+	 */
+	private async checkCurrentPassword({
+		actor,
+		address,
+		currentPassword,
+	}: ChangeOwn & { currentPassword: string }): Promise<UserRecord> {
+		const record = await this.loginAttempts.run(
+			{ email: actor.email, address },
+			async () => {
+				const user = await this.usersRepository.detail(actor.userId);
+				return user && (await verify(user.password, currentPassword))
+					? user
+					: null;
+			},
+		);
+		if (!record) throw wrongCurrentPassword();
+		return record;
 	}
 
 	private async getActive(id: string): Promise<UserRecord> {

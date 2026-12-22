@@ -790,6 +790,7 @@ describe("Users responses", () => {
 						findByIdForAuth: () => Promise.resolve(record),
 						findOne: () => Promise.resolve(record),
 						findAll: () => Promise.resolve({ data: [record], total: 1 }),
+						changeOwnEmail: () => Promise.resolve(record),
 					},
 				},
 			],
@@ -810,6 +811,17 @@ describe("Users responses", () => {
 			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
 		},
 	);
+
+	test("leave out the password and refresh token when an email change returns a stored user", async () => {
+		const response = await t
+			.api()
+			.patch("/users/me/email")
+			.auth(token, { type: "bearer" })
+			.send({ currentPassword: "any", email: record.email });
+
+		expect(response.status).toBe(200);
+		expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
+	});
 
 	test("leave out the secrets of every user when a handler returns stored users in a page", async () => {
 		const response = await t

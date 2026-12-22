@@ -5,7 +5,9 @@ import {
 	Get,
 	HttpCode,
 	HttpStatus,
+	Ip,
 	Param,
+	Patch,
 	Post,
 	Put,
 	Query,
@@ -26,14 +28,21 @@ import {
 } from "@nestjs/swagger";
 
 import { CurrentUser, Roles } from "@/common/decorators";
+import { ApiTooManyAttempts } from "@/modules/auth/api-too-many-attempts.decorator";
 import type { AuthenticatedUser } from "@/modules/auth/types";
 import { Role } from "@/modules/users/repositories";
 
 import {
+	type ChangeEmailDto,
+	type ChangePasswordDto,
 	type CreateUserDto,
+	changeEmailSchema,
+	changePasswordSchema,
 	createUserSchema,
 	type ListUsersQueryDto,
 	listUsersQuerySchema,
+	type SetPasswordDto,
+	setPasswordSchema,
 	type UpdateUserDto,
 	type UserDto,
 	type UserIdParamDto,
@@ -88,6 +97,47 @@ export class UsersController {
 		return await this.usersService.findOne({ actor, id: actor.userId });
 	}
 
+	@Patch("me/password")
+	@HttpCode(HttpStatus.NO_CONTENT)
+	@ApiOperation({
+		summary: "Change your own password",
+		description:
+			"Ends the refresh token; the access token stays valid until it expires. A wrong `currentPassword` is a 400 `INVALID_CREDENTIALS`, not a 401, and counts as a failed login.",
+	})
+	@ApiNoContentResponse({ description: "Password changed" })
+	@ApiBadRequestResponse({
+		description: "Validation error, or a wrong current password",
+	})
+	@ApiTooManyAttempts()
+	async changePassword(
+		@CurrentUser() actor: AuthenticatedUser,
+		@Ip() address: string | undefined,
+		@Body({ schema: changePasswordSchema }) dto: ChangePasswordDto,
+	): Promise<void> {
+		await this.usersService.changeOwnPassword({ actor, address, dto });
+	}
+
+	@Patch("me/email")
+	@ApiOperation({
+		summary: "Change your own email",
+		description:
+			"The session stays open. A wrong `currentPassword` is a 400 `INVALID_CREDENTIALS`, not a 401, and counts as a failed login.",
+	})
+	@SerializeOptions({ schema: userSchema })
+	@ApiOkResponse({ standardSchema: userSchema })
+	@ApiBadRequestResponse({
+		description: "Validation error, or a wrong current password",
+	})
+	@ApiConflictResponse({ description: "Email already in use" })
+	@ApiTooManyAttempts()
+	async changeEmail(
+		@CurrentUser() actor: AuthenticatedUser,
+		@Ip() address: string | undefined,
+		@Body({ schema: changeEmailSchema }) dto: ChangeEmailDto,
+	): Promise<UserDto> {
+		return await this.usersService.changeOwnEmail({ actor, address, dto });
+	}
+
 	@Get(":id")
 	@ApiOperation({
 		summary: "Get user by ID (admins: anyone; users: themselves)",
@@ -123,6 +173,28 @@ export class UsersController {
 		@Body({ schema: updateUserSchema }) dto: UpdateUserDto,
 	): Promise<UserDto> {
 		return await this.usersService.update({ actor, id: params.id, dto });
+	}
+
+	@Patch(":id/password")
+	@Roles(Role.ADMIN)
+	@HttpCode(HttpStatus.NO_CONTENT)
+	@ApiOperation({
+		summary: "Set another person's password (admins only)",
+		description:
+			"Ends that person's refresh token; their access token stays valid until it expires.",
+	})
+	@ApiNoContentResponse({ description: "Password set" })
+	@ApiBadRequestResponse({ description: "Validation error" })
+	@ApiForbiddenResponse({
+		description: "Caller is not an admin, or sent their own ID",
+	})
+	@ApiNotFoundResponse({ description: "User not found" })
+	async setPassword(
+		@CurrentUser() actor: AuthenticatedUser,
+		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,
+		@Body({ schema: setPasswordSchema }) dto: SetPasswordDto,
+	): Promise<void> {
+		await this.usersService.setPassword({ actor, id: params.id, dto });
 	}
 
 	@Delete(":id")
