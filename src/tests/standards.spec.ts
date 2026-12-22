@@ -17,6 +17,9 @@ import { afterEach, describe, expect, test } from "vitest";
 const SCRIPT = "standards/check-standards.mjs";
 const MIGRATION = "standards/migrations/0001-first.md";
 const ALL = ["nest", "next", "vite"];
+const BLOCK = "<!-- standards:start -->\nshared\n<!-- standards:end -->";
+const VALID_MIGRATION =
+	"---\ntitle: More\nstacks: [nest, next, vite]\nbreaking: false\n---\n";
 
 /** The shared files of the small project, with their stacks and content. */
 const FILES = [
@@ -32,6 +35,7 @@ const FILES = [
 		text: "---\ntitle: First\nstacks: [nest, next, vite]\nbreaking: false\n---\n",
 	},
 	{ path: "common.txt", stacks: ALL, text: "common\n" },
+	{ path: "agents.md", stacks: ALL, text: BLOCK, block: true },
 	{ path: "web.txt", stacks: ["next", "vite"], text: "web\n" },
 ];
 
@@ -73,9 +77,9 @@ const createProject = (standards: Record<string, unknown>) => {
 	mkdirSync(join(root, "standards"));
 	// The test runners start at the repository root.
 	copyFileSync(SCRIPT, join(root, SCRIPT));
-	const files = FILES.map(({ path, stacks, text }) => {
+	const files = FILES.map(({ path, stacks, text, block }) => {
 		if (text !== undefined) write(path, text);
-		return { path, stacks, sha256: hash(read(path)) };
+		return { path, stacks, block, sha256: hash(read(path)) };
 	});
 	const repositories = Object.fromEntries(
 		ALL.map((stack) => [stack, `example/boilerplate-${stack}`]),
@@ -145,6 +149,55 @@ describe("check-standards", () => {
 
 		expect(result.status).toBe(1);
 		expect(result.output).toContain("missing: common.txt");
+	});
+
+	test("fails when the shared block of a file changes", () => {
+		const project = createProject({ stack: "next" });
+		project.write("agents.md", `own\n${BLOCK.replace("shared", "edited")}\n`);
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("changed: agents.md");
+	});
+
+	test.each([
+		["0002-more.md", VALID_MIGRATION, "not in the manifest"],
+		["0003-more.md", VALID_MIGRATION, "migration 0003 should be 0002"],
+		["0002-more.md", "# More\n", "the frontmatter needs"],
+	])("fails on the migration %s with %j", (name, text, message) => {
+		const project = createProject({ stack: "next" });
+		project.write(`standards/migrations/${name}`, text);
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain(message);
+	});
+
+	test("fails a boilerplate that isn't at the newest migration", () => {
+		const project = createProject({
+			stack: "next",
+			base: null,
+			migration: "0000",
+		});
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('must be the newest migration, "0001"');
+	});
+
+	test("refuses a change to a merged migration", () => {
+		const project = createProject({ stack: "next" });
+		const base = commitBase(project);
+		project.write(MIGRATION, VALID_MIGRATION);
+		project.run("--update");
+
+		const result = project.run("--require-migration", base);
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("Merged migrations changed");
 	});
 
 	test("fails when a file still checked differs in a project with an exclusion", () => {
@@ -243,7 +296,7 @@ describe("check-standards", () => {
 
 		expect(result.status).toBe(0);
 		expect(result.output).toContain(
-			'"expo" has no boilerplate (nest, next, vite do), so only the 4 files they all share apply.',
+			'"expo" has no boilerplate (nest, next, vite do), so only the 5 files they all share apply.',
 		);
 	});
 

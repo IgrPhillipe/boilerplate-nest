@@ -164,7 +164,7 @@
 		{
 			"path": "src/tests/standards.spec.ts",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "fa67c2a14c9cb1b83640cee6ef74779b79606e86927f907b576fcc7ea73f00c1"
+			"sha256": "a484299c2dc551304b79d27357a04442cc684c881677fb696ac3395c4abd7e93"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",
