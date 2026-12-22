@@ -307,6 +307,8 @@ Every error answers the same body, built by `AllExceptionsFilter` (`src/common/f
 }
 ```
 
+Two cases don't: a `StreamableFile` whose stream fails before the headers answers a plain-text 400, and a handler that set `Content-Type` with `@Res({ passthrough: true })` and then threw keeps that header.
+
 `code` is what a client branches on (`ErrorCode` in `src/common/errors/`); `message` is English text, and `details` is there only when there is something to add.
 
 - Throw Nest's exceptions (`NotFoundException`, `ForbiddenException`...) when the status says enough: the code follows the status. Throw `DomainException` (`{ status, code, message, details }`) for a failure a client has to tell apart, after adding its code to `ErrorCode`.
