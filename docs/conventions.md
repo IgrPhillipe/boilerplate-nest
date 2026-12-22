@@ -23,11 +23,11 @@ src/
 │       └── repositories/       # Prisma implementations of module repository interfaces
 ├── common/
 │   ├── decorators/             # @CurrentUser, @Public, @Roles
-│   ├── errors/                 # error codes, DomainException, field issues from Zod, the error schema
+│   ├── errors/                 # error codes, DomainException, the error schema
 │   ├── filters/                # AllExceptionsFilter, the body of every error
 │   ├── interceptors/           # response interceptors (empty for now)
 │   ├── middlewares/            # NestJS middlewares (empty for now)
-│   ├── pipes/                  # SchemaValidationPipe and its 400, findUnvalidatedParams, findUnserializedHandlers
+│   ├── pipes/                  # SchemaValidationPipe and its 400
 │   ├── schemas/                # shared Zod schemas (dateTimeSchema, textSchema)
 │   └── utils/                  # shared pure utilities (normalizeEmail)
 ├── config/
@@ -81,7 +81,7 @@ The names in every stack are in `docs/standards.md`, "Naming"; here, as the Nest
 | Folder                                                       | Convention                                                                                                                                                            | Example                                                          |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `src/modules/<module>/`, `src/common/`, `src/infra/`, `src/` | kebab-case, `.` and the type: `module`, `controller`, `service`, `guard`, `strategy`, `decorator`, `pipe`, `filter`, `factory`, `schema`, `mapper`, `logger`, `setup` | `users.service.ts`, `jwt-auth.guard.ts`, `create-user.schema.ts` |
-| a helper without a Nest type                                 | kebab-case, named after its export                                                                                                                                    | `find-unvalidated-params.ts`, `authenticated-user.ts`            |
+| a helper without a Nest type                                 | kebab-case, named after its export                                                                                                                                    | `normalize-email.ts`, `authenticated-user.ts`                    |
 | `src/modules/<module>/repositories/`                         | `<module>.repository.interface.ts`, `<module>.repository.token.ts`, `types/<entity>.types.ts`, `types/<entity>.record.ts`                                             | `users.repository.token.ts`, `user.record.ts`                    |
 | `src/infra/prisma/repositories/`                             | `<module>.prisma.repository.ts`                                                                                                                                       | `users.prisma.repository.ts`                                     |
 | tests                                                        | `<file>.spec.ts` next to the source; `src/tests/e2e/<module>.e2e.ts`; `src/tests/fixtures/<topic>.ts`                                                                 | `app.logger.spec.ts`, `users.e2e.ts`, `fixtures/users.ts`        |
@@ -264,7 +264,7 @@ async create(@Body({ schema: createUserSchema }) dto: CreateUserDto): Promise<Us
 
 Rules:
 
-- Every `@Body`, `@Query` and `@Param` passes its schema: `@Body({ schema })`, `@Param({ schema })`, `@Param("id", { schema })`. The global `SchemaValidationPipe` (`src/common/pipes/`) answers 500 for one without a schema instead of letting the input through (a `@Param("id", ParseIntPipe)` too: use `z.coerce.number().int()`), and the contract tests fail before that: `validation.e2e.ts` runs `findUnvalidatedParams` on every controller of the app.
+- Every `@Body`, `@Query` and `@Param` passes its schema: `@Body({ schema })`, `@Param({ schema })`, `@Param("id", { schema })`. The global `SchemaValidationPipe` (`src/common/pipes/`) answers 500 for one without a schema instead of letting the input through (a `@Param("id", ParseIntPipe)` too: use `z.coerce.number().int()`).
 - Only `@Body`, `@Query` and `@Param` are validated. `@Req()`, `@Headers()`, `@UploadedFile()`, custom param decorators (`@CurrentUser()`) and a `z.any()` or `z.unknown()` schema reach the handler unchecked: never read client input through them.
 - Request objects are `z.strictObject`, so an unknown field answers 400. Bodies are never coerced: a number sent for a string is a 400. A nullable column takes `.nullish()`, so `null` clears it.
 - A rule on a value that is already stored (an email, a username) never gets stricter than the one that saved it: login takes any non-empty email, and new emails use the pattern in `create-user.schema.ts` (one `@`, no quotes or inner spaces, a dot in the domain, Unicode included), which accepts the addresses `IsEmail` did (`josé@example.com`, `a!b@example.com`) except quoted local parts.
@@ -272,7 +272,7 @@ Rules:
 - A string a user sends that is stored or searched (email, name, `search`, an id in the path) is built on `textSchema` or refined with `hasNoControlCharacters` (`@/common/schemas`): a control character such as NUL answers 400, where Postgres would fail with a 500. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
 - Invalid input answers `400` with code `VALIDATION_ERROR` and each field's errors in `details` (see Errors).
 - A response schema is a plain `z.object`, which strips what it doesn't list. The global `StandardSchemaSerializerInterceptor` passes what a handler returns through the schema of its `@SerializeOptions({ schema })`, so a password or refresh token never leaves, even when a handler returns a whole record.
-- Every route handler has `@SerializeOptions({ schema })`, on the handler or its controller, unless it answers `@HttpCode(HttpStatus.NO_CONTENT)` and sends no body. `validation.e2e.ts` runs `findUnserializedHandlers` on every controller and fails on one without. A handler that writes the response itself with `@Res()` isn't covered: don't.
+- Every route handler has `@SerializeOptions({ schema })`, on the handler or its controller, unless it answers `@HttpCode(HttpStatus.NO_CONTENT)` and sends no body. **Nothing checks this**: without one, the handler sends all it returns. A handler that writes the response itself with `@Res()` isn't covered: don't.
 - Dates in a response use `dateTimeSchema` (`@/common/schemas`): a `Date` in the app, an ISO 8601 string on the wire.
 - Request types are `z.infer<typeof schema>` (what the pipe hands the handler); response types are `z.input<typeof schema>` (what the handler returns, before the serializer).
 - `.meta({ id: "CreateUserDto" })` names the Swagger component of a request or response object, and `.meta({ description })` documents a field. Swagger reads the schemas: no `@ApiProperty`.
@@ -299,26 +299,10 @@ Two cases don't: a `StreamableFile` whose stream fails before the headers answer
 `code` is what a client branches on (`ErrorCode` in `src/common/errors/`); `message` is English text, and `details` is there only when there is something to add.
 
 - Throw Nest's exceptions (`NotFoundException`, `ForbiddenException`...) when the status says enough: the code follows the status. Throw `DomainException` (`{ status, code, message, details, headers }`) for a failure a client has to tell apart, after adding its code to `ErrorCode`. `headers` is for a response header the failure needs, such as `Retry-After`.
-- A 5xx never sends a stack or a database detail, nor the message of anything but a `DomainException`, whose message and details always reach the client. The filter logs the error of every 5xx. The log keeps its type, message, code, stack and causes, and no other property; a Prisma error's message is left out, since it quotes the query. So never put request data or a secret in an error message.
+- A 5xx never sends a stack or a database detail, nor the message of anything but a `DomainException`, whose message and details always reach the client. The filter logs the error of every 5xx. The log keeps its type, message, code and stack, and no other property; a Prisma error's message is left out, since it quotes the query. So never put request data or a secret in an error message.
 - A 401 only ever means the token is missing or no longer good, or the login failed: a client answers it by refreshing the token or signing in. A signed-in user who sends a wrong current password gets a 400 `INVALID_CREDENTIALS`.
 - A new unique index gets its message and field in `UNIQUE_CONSTRAINTS`, in the filter, by index name. `P2003` answers 409 and `P2025` 404; any other database error is a 500.
-- A 400 about fields carries `details.fields` (messages) and `details.issues` (codes and params), by dotted path, in the same order. `toFieldIssueDetails` makes both from the Zod issues. A field inside an array keeps its index (`items.0.name`), and so does an element that should be an object (`items.1`); an invalid scalar element is reported once, on the array (`tags`). A problem with the whole input has the key `""`.
-- The field codes are `FieldIssueCode`, named after the `class-validator` decorators:
-
-| Schema                                                | Code (params)                                                                        |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| wrong type, or a missing field, with no format        | `isString`, `isNumber`, `isInt`, `isBoolean`, `isArray`, `nestedValidation` (object) |
-| `.min(1)` on a string or an array                     | `isNotEmpty`, `arrayNotEmpty`                                                        |
-| `.min(n)`, `.max(n)` on a string                      | `minLength` (`min`), `maxLength` (`max`)                                             |
-| `.min(n)`, `.max(n)` on a number                      | `min` (`min`), `max` (`max`)                                                         |
-| `.max(n)` on an array                                 | `arrayMaxSize` (`max`)                                                               |
-| `z.enum`, `z.literal`                                 | `isIn` (`values`)                                                                    |
-| `z.email`, `z.uuid`, `z.iso.date`, `z.iso.datetime`   | `isEmail`, `isUuid`, `isIso8601`, `isDateTime`                                       |
-| unknown key of a `z.strictObject`                     | `whitelistValidation`                                                                |
-| `.refine(fn, { params: { issueCode, issueParams } })` | the code it names                                                                    |
-| anything else                                         | `invalid`                                                                            |
-
-A missing field, or one of the wrong type, gets what `class-validator` would give. A format gives its own code instead of the type's: `isEmail`, `isUuid`, `isIso8601`, `isDateTime`, and `isInt` for `z.int()` and `z.number().int()`. A `.min(1)` string adds `isNotEmpty` to `isString` when the value is missing or `null`, and only then. Other limits, such as `max` or `maxLength`, are left out. A missing `z.enum` gets `isIn`.
+- A 400 about fields carries `details.fields`: the messages of each field, by dotted path (`items.0.name`). A problem with the whole input has the key `""`, and an unknown field is a problem of the object that holds it. The messages are Zod's, and never hold a sent value: a custom message must not either.
 
 ### OpenAPI
 
@@ -336,7 +320,7 @@ src/
   tests/
     e2e/<module>.e2e.ts             # contract tests with Supertest against the test database
     e2e/app.ts                      # createTestApp, reset, login, signIn
-    fixtures/                       # data builders, NOW, a valid env
+    fixtures/                       # data builders, NOW
 ```
 
 | Rule           | Detail                                                              |
@@ -378,7 +362,7 @@ this.config.get("DATABASE_URL", { infer: true }); // DATABASE_URL, or built from
 | `LOGIN_FAILURE_LIMIT_PER_IP` | `LOGIN_FAILURE_LIMIT_PER_IP`                                                        | Failed logins per client address in 15 minutes, over every email (default 100) |
 | `API_*`                      | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                                 |
 
-`DB_SSL_MODE` (`verify-full`, `no-verify` or `disable`) and `DB_SSL_CA` are applied to the URL before it reaches `Env`; see `docs/deploy.md`, "Database connection".
+SSL is set in `DATABASE_URL` only; see `docs/deploy.md`, "Database connection".
 
 `SHADOW_DATABASE_URL` is read only by `prisma.config.ts`; the app never sees it. `pnpm db:drift` and `pnpm db:migrate` wipe that database (`docs/standards.md`, "CI").
 

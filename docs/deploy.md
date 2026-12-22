@@ -11,16 +11,25 @@ What to configure to run the API in production.
 
 ## Database connection
 
-The app, the seed and the Prisma CLI connect to the same database: `DATABASE_URL` when it is set, and the `DB_*` variables otherwise. The database is one host and port: unix sockets written with an empty host and host lists aren't supported. `DATABASE_URL` must name the database, and neither that name nor `DB_NAME` can hold `#`, `?` or `/`. `DB_HOST` takes a name or an IP address; Prisma Studio doesn't reach an IPv6 address. Set SSL with `DB_SSL_MODE`, whichever of the two you use:
+The app, the seed and the Prisma CLI connect to the same database: `DATABASE_URL` when it is set, and the `DB_*` variables otherwise. `DB_*` build a URL without SSL. **For SSL, set `DATABASE_URL`**, with its settings in the query string.
 
-| `DB_SSL_MODE` | Connection                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `verify-full` | Encrypted, and the server certificate and host name are checked. Use this in production                                  |
-| `no-verify`   | Encrypted, without checking the certificate, so it can be intercepted                                                    |
-| `disable`     | No SSL                                                                                                                   |
-| unset         | The SSL settings of `DATABASE_URL` (`sslmode=require` checks the certificate); without any, the app connects without SSL |
+The app and the Prisma CLI read those settings differently. This value is the safe one for both, and the one to use where they share the variable, as in the Docker image:
 
-`pnpm db:studio` follows these settings too, but ignores `?host=` in `DATABASE_URL`; with `--url`, Studio takes that URL as it is instead. With `verify-full`, `DB_SSL_CA` is the path of the CA certificate of a server signed by a private one, as several hosted databases are. In Docker, mount that file into the container.
+```
+DATABASE_URL=postgresql://user:password@host:5432/database?sslmode=require&sslaccept=strict
+```
+
+| Query string                           | App (`pg`)                          | Prisma CLI (`migrate deploy`)                                              |
+| -------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| `sslmode=require&sslaccept=strict`     | Checks the certificate and the host | Checks the certificate and the host                                        |
+| `sslmode=require`                      | Checks the certificate and the host | **Accepts any certificate**                                                |
+| `sslmode=verify-full`                  | Checks the certificate and the host | **Accepts any certificate**, and no SSL at all: it doesn't know this value |
+| `sslmode=verify-full&sslaccept=strict` | Checks the certificate and the host | Checks a certificate, but **accepts a server without SSL**                 |
+| `sslmode=no-verify`                    | Accepts any certificate             | **Accepts any certificate**, and no SSL at all                             |
+| `sslmode=disable`                      | No SSL                              | No SSL                                                                     |
+
+- With `sslmode=require` the app logs a warning at the first connection: **version 9 of `pg` will stop checking the certificate for it**. Before that upgrade, give the app `sslmode=verify-full`, and the CLI, in a step of its own (`MIGRATE_ON_START=false`), the value above.
+- For a server whose certificate a private CA signed, add the path of the CA certificate twice: `&sslrootcert=<path>` for the app and `&sslcert=<path>` for the CLI. In Docker, mount the file into the container.
 
 ## Behind a proxy
 
@@ -63,7 +72,7 @@ The first migrations became one, `init`, which fails on a database that has the 
 
 ### Stopping
 
-On `SIGTERM` the API closes the server, answers the requests still running, closes the database connections and exits with code 0. That is quick, except during a database outage, when it takes over 30 seconds (see "Health checks"). Docker kills a container after 10 seconds by default, so `docker-compose.yml` sets `stop_grace_period: 40s`. Give it 40 seconds elsewhere too: `docker run --stop-timeout 40`, `terminationGracePeriodSeconds` on Kubernetes (default 30) or `stopTimeout` on Amazon ECS (default 30). Where it can't be raised, the process is killed during an outage and its running requests are lost.
+On `SIGTERM` the API closes the server, answers the requests still running, closes the database connections and exits with code 0. That takes as long as the slowest request, and a request to a database that hangs may not end. Docker kills a container after 10 seconds by default, so `docker-compose.yml` sets `stop_grace_period: 40s`. Give it 40 seconds elsewhere too: `docker run --stop-timeout 40`, `terminationGracePeriodSeconds` on Kubernetes (default 30) or `stopTimeout` on Amazon ECS (default 30). Past that time the process is killed and its running requests are lost.
 
 Three cases don't end that way:
 
@@ -80,19 +89,4 @@ The image's `HEALTHCHECK` calls `GET /health`, so a database outage doesn't get 
 ## Health checks
 
 - `GET /health` answers 200 while the process runs, and never asks the database. Use it for liveness: restarting the app doesn't fix a database that is down.
-- `GET /health/ready` runs a cheap query, and answers 503 when the database is down or takes over 2 seconds. Use it for readiness, to stop sending traffic to an instance. The answer never says why; the log does, as a code in `error.cause.message` and never with the host, user or database:
-
-| Code                | Meaning                                              |
-| ------------------- | ---------------------------------------------------- |
-| `ECONNREFUSED`      | Nothing listens on that host and port                |
-| `ENOTFOUND`         | The host name doesn't exist                          |
-| `TIMEOUT`           | No answer in time, or no free connection in the pool |
-| `28P01`             | Wrong user or password                               |
-| `3D000`             | The database doesn't exist                           |
-| `SSL_NOT_SUPPORTED` | `DB_SSL_MODE` asks for SSL and the server has none   |
-| `CONNECTION_CLOSED` | The database closed the connection                   |
-| `UNKNOWN`           | Any failure that comes without a code                |
-
-Other codes come as they are from Node, or from Postgres ([SQLSTATE](https://www.postgresql.org/docs/17/errcodes-appendix.html)).
-
-After an outage the app recovers by itself, within about half a minute. For that, a query that sends nothing for 30 seconds is cut: see [architecture.md](architecture.md), "Database timeouts".
+- `GET /health/ready` runs a cheap query, and answers 503 when the database is down or takes over 2 seconds. Use it for readiness, to stop sending traffic to an instance. The answer never says why. The log does, with the code of Node (`ECONNREFUSED`) or of Postgres (`28P01`, a wrong password; [SQLSTATE](https://www.postgresql.org/docs/17/errcodes-appendix.html)), or "no answer" when there is none, and never with the host, user or database.

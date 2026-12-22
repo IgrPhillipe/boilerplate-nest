@@ -31,16 +31,13 @@ A contract test boots the real `AppModule` with the same setup as `main.ts` (`co
 - `createTestApp({ override, env })` boots `AppModule` with `configureApp` and returns `{ app, prisma, api, close }`. `api()` is a fresh Supertest request. `override` is a list of `{ provide, useValue }` that replace providers, for outside services. `env` changes validated variables for this app only, such as `{ LOGIN_FAILURE_LIMIT_PER_IP: 2 }`.
 - `reset(t)` empties every table except `_prisma_migrations`, with its sequences. Table names come from the database, so a new model needs no change.
 - `login(t, email)` calls `POST /auth/login` and returns the token pair. `signIn(t, { email, role })` creates a user and logs them in; it returns `{ id, token }`.
-- `listControllers(t)` returns every controller the app registered. `validation.e2e.ts` runs `findUnvalidatedParams` and `findUnserializedHandlers` on them, so a `@Body`, `@Query` or `@Param` without a Zod schema (the global pipe would answer it with a 500), or a route that sends a body without `@SerializeOptions({ schema })`, fails the suite. A 204 route sends no body and needs no schema.
 
 `src/tests/fixtures/`:
 
 - `clock.ts` exports `NOW` and `TIME_ZONE`.
 - `users.ts` has `TEST_PASSWORD`, `createUser(prisma, data)` (saves a user with that password).
-- `env.ts` has `buildEnv`, a valid environment for `validateEnv`.
-- `postgres-proxy.ts` has `startPostgresProxy(databaseUrl)`, a TCP proxy that a test puts between the app and the database, to `stop()` it, or make it `hang()` and `resume()`, without touching the container. `connections()` counts the ones it accepted and the ones open now.
 
-The e2e project sets `NODE_ENV=test`, a fixed `JWT_ACCESS_EXPIRES_IN`, `TRUST_PROXY_HOPS=0` and a high `LOGIN_FAILURE_LIMIT_PER_IP`, which only the login limit test lowers. A test that sends requests in parallel calls `t.app.listen(0)` first: otherwise Supertest opens a server per request and drops some. It also empties `DATABASE_URL`, `DB_SSL_MODE` and `DB_SSL_CA`: the tests wipe their database, so they only connect to `<DB_NAME>_e2e` through `DB_*`.
+The e2e project sets `NODE_ENV=test`, a fixed `JWT_ACCESS_EXPIRES_IN`, `TRUST_PROXY_HOPS=0` and a high `LOGIN_FAILURE_LIMIT_PER_IP`, which only the login limit test lowers. A test that sends requests in parallel calls `t.app.listen(0)` first: otherwise Supertest opens a server per request and drops some. It also empties `DATABASE_URL`: the tests wipe their database, so they only connect to `<DB_NAME>_e2e` through `DB_*`.
 
 **Timestamps and the fake clock.** Prisma fills `createdAt` (`@default(now())`) and `updatedAt` (`@updatedAt`) in the client, from `Date`. Both start at `NOW` and tick forward, so a test checks them against a range from `NOW`, never for equality. Only raw SQL or a `dbgenerated()` default uses the Postgres clock. `beforeAll` (booting the app, and any data built there) runs before the clock is fixed, on the real date.
 
@@ -61,7 +58,7 @@ What tools check of `testing.md`:
 
 | Item                                 | Rule or setting                                                                                                                                                                                               |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test files of 200 lines at most      | `max-lines` in `standards/eslint.tests.mjs`, 200 lines without blank lines and comments. The files that were longer are listed in `eslint.config.mjs`, a list that only shrinks.                              |
+| Test files of 200 lines at most      | `max-lines` in `standards/eslint.tests.mjs`, 200 lines without blank lines and comments.                                                                                                                      |
 | `test`, never `it`                   | `vitest/consistent-test-it` (`fn: "test"`, `withinDescribe: "test"`), `eslint.config.mjs`                                                                                                                     |
 | Lowercase titles, no banned words    | `vitest/valid-title`: `mustMatch` `^[^A-Z]` on tests, and `disallowedWords` `should`, `works`, `correctly`, `properly`, `test`                                                                                |
 | No focused tests                     | `vitest/no-focused-tests`                                                                                                                                                                                     |
@@ -72,6 +69,6 @@ What tools check of `testing.md`:
 | Each runner picks only its own files | `unit` includes `src/**/*.spec.ts`; `e2e` includes `src/tests/e2e/*.e2e.ts`, so a nested folder isn't picked up                                                                                               |
 | No globals                           | Vitest `globals` is off (the default) and `tsconfig.json` has no `vitest/globals` types                                                                                                                       |
 | No retries                           | `retry: 0`                                                                                                                                                                                                    |
-| Runs in `TIME_ZONE`                  | `process.env.TZ` in `src/tests/setup.ts`, with `clock.spec.ts`                                                                                                                                                |
+| Runs in `TIME_ZONE`                  | `process.env.TZ` in `src/tests/setup.ts`                                                                                                                                                                      |
 
 The ESLint block covers `src/**/*.spec.ts` and `src/tests/**/*.ts`. The bans apply to test bodies only; helpers in `src/tests/` may loop.
