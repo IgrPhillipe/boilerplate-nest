@@ -844,7 +844,7 @@
             "type": "string"
           },
           "details": {
-            "description": "Extra context. A VALIDATION_ERROR carries `fields` and `issues`.",
+            "description": "Extra context. A VALIDATION_ERROR about fields carries `fields` and `issues`.",
             "anyOf": [
               {
                 "type": "object",

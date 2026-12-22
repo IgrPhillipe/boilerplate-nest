@@ -35,7 +35,7 @@ export const errorResponseSchema = z.object({
 		.optional()
 		.meta({
 			description:
-				"Extra context. A VALIDATION_ERROR carries `fields` and `issues`.",
+				"Extra context. A VALIDATION_ERROR about fields carries `fields` and `issues`.",
 		}),
 });
 
