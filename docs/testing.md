@@ -59,7 +59,7 @@ The script names are the same in every repository.
 | Command              | Runs                                                           |
 | -------------------- | -------------------------------------------------------------- |
 | `pnpm test`          | The fast tests                                                 |
-| `pnpm test:coverage` | The same with a coverage report                                |
+| `pnpm test:coverage` | Tests with a coverage report                                   |
 | `pnpm test:e2e`      | Journeys or API tests against the running app or test database |
 | `pnpm check`         | Shared files, lint, types and `pnpm test`                      |
 

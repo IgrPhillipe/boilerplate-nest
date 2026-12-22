@@ -149,7 +149,7 @@
 		{
 			"path": "docs/testing.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "e73303f9ac0417c82060e6baa3daa3bc167d5647be8bfe7ee861a6a068bc785b"
+			"sha256": "e47a6332a5956aa9b6798bc825cf75771381144e98da5f45090d60638efd456c"
 		},
 		{
 			"path": ".editorconfig",
