@@ -10,9 +10,9 @@ import {
 
 import { UsersService } from "@/modules/users/users.service";
 import { NOW } from "@/tests/fixtures/clock";
-import { buildUserRecord } from "@/tests/fixtures/users";
+import { buildUserRecord, createUser } from "@/tests/fixtures/users";
 
-import { createTestApp, login, reset, signIn, type TestApp } from "./app";
+import { createTestApp, reset, signIn, type TestApp } from "./app";
 
 type SignedIn = { id: string; token: string };
 
@@ -38,12 +38,16 @@ describe("Users", () => {
 	});
 	afterAll(() => t.close());
 
+	/** Deletes the row alone, so a token signed before stays valid. */
+	const softDelete = (id: string) =>
+		t.prisma.user.update({ where: { id }, data: { deletedAt: NOW } });
+
 	describe("GET /users", () => {
 		test("returns a page of users without their secrets", async () => {
 			const response = await t
 				.api()
 				.get("/users?limit=2")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body.total).toBe(3);
@@ -58,11 +62,21 @@ describe("Users", () => {
 			expect(response.status).toBe(401);
 		});
 
+		test("answers 403 when the caller isn't an admin", async () => {
+			const response = await t
+				.api()
+				.get("/users")
+				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(403);
+			expect(response.body).not.toHaveProperty("data");
+		});
+
 		test("answers 400 when the page size is over 100", async () => {
 			const response = await t
 				.api()
 				.get("/users?limit=101")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
 		});
@@ -84,7 +98,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get(`/users${query}`)
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
 			expect(response.body.details.fields).toEqual({ [field]: [error] });
@@ -95,7 +109,7 @@ describe("Users", () => {
 				.api()
 				.get("/users")
 				.query({ search: "user\u0000" })
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(400);
 			expect(response.body.details.fields).toEqual({
@@ -107,7 +121,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get("/users")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body.data).toHaveLength(3);
@@ -117,7 +131,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get("/users?page=2&limit=2")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body).toMatchObject({ total: 3 });
@@ -125,19 +139,80 @@ describe("Users", () => {
 		});
 	});
 
-	describe("GET /users/:id", () => {
-		test("returns the user when the id exists", async () => {
+	describe("GET /users/me", () => {
+		test.each([
+			{ role: "USER", caller: () => user, email: "user@example.com" },
+			{ role: "ADMIN", caller: () => admin, email: "admin@example.com" },
+		])(
+			"returns the caller's own account when their role is $role",
+			async ({ role, caller, email }) => {
+				const response = await t
+					.api()
+					.get("/users/me")
+					.auth(caller().token, { type: "bearer" });
+
+				expect(response.status).toBe(200);
+				expect(response.body).toMatchObject({ id: caller().id, email, role });
+				expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
+			},
+		);
+
+		test("answers 401 when no token is sent", async () => {
+			const response = await t.api().get("/users/me");
+
+			expect(response.status).toBe(401);
+		});
+
+		test("answers 401 when the caller was deleted", async () => {
+			await softDelete(user.id);
+
 			const response = await t
 				.api()
-				.get(`/users/${other.id}`)
+				.get("/users/me")
 				.auth(user.token, { type: "bearer" });
+
+			expect(response.status).toBe(401);
+		});
+	});
+
+	describe("GET /users/:id", () => {
+		test.each([
+			{ who: "the caller owns the account", caller: () => user },
+			{ who: "the caller is an admin", caller: () => admin },
+		])("returns the user when $who", async ({ caller }) => {
+			const response = await t
+				.api()
+				.get(`/users/${user.id}`)
+				.auth(caller().token, { type: "bearer" });
 
 			expect(response.status).toBe(200);
 			expect(response.body).toMatchObject({
-				id: other.id,
-				email: "other@example.com",
+				id: user.id,
+				email: "user@example.com",
 			});
 			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
+		});
+
+		test("answers the same 403 when a user reads another account, a deleted one or an unknown id", async () => {
+			const read = (id: string) =>
+				t.api().get(`/users/${id}`).auth(user.token, { type: "bearer" });
+			const deleted = await createUser(t.prisma, { email: "gone@example.com" });
+			await softDelete(deleted.id);
+
+			const responses = [
+				await read(other.id),
+				await read(deleted.id),
+				await read("missing"),
+			];
+
+			for (const response of responses) {
+				expect(response.status).toBe(403);
+				expect(response.body).toEqual({
+					statusCode: 403,
+					code: "FORBIDDEN",
+					message: "You can only manage your own account",
+				});
+			}
 		});
 
 		test("sends the dates as ISO 8601 strings", async () => {
@@ -148,7 +223,7 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get(`/users/${other.id}`)
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.body).toMatchObject({
 				createdAt: row.createdAt.toISOString(),
@@ -166,21 +241,18 @@ describe("Users", () => {
 			const response = await t
 				.api()
 				.get("/users/missing")
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(404);
 		});
 
 		test("answers 404 when the user was deleted", async () => {
-			await t
-				.api()
-				.delete(`/users/${other.id}`)
-				.auth(other.token, { type: "bearer" });
+			await softDelete(other.id);
 
 			const response = await t
 				.api()
 				.get(`/users/${other.id}`)
-				.auth(user.token, { type: "bearer" });
+				.auth(admin.token, { type: "bearer" });
 
 			expect(response.status).toBe(404);
 		});
@@ -426,25 +498,6 @@ describe("Users", () => {
 			expect(row.role).toBe("ADMIN");
 		});
 
-		test("saves a new hash when the password changes", async () => {
-			const before = await t.prisma.user.findUniqueOrThrow({
-				where: { id: user.id },
-			});
-
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ password: "Fixture-password-3" });
-
-			const after = await t.prisma.user.findUniqueOrThrow({
-				where: { id: user.id },
-			});
-			expect(after.password).toMatch(/^\$argon2/);
-			expect(after.password).not.toBe(before.password);
-			expect(JSON.stringify(response.body)).not.toContain(after.password);
-		});
-
 		test("answers 401 when no token is sent", async () => {
 			const response = await t
 				.api()
@@ -464,16 +517,6 @@ describe("Users", () => {
 			expect(response.status).toBe(403);
 		});
 
-		test("answers 403 when a user changes an admin's password", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${admin.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ password: "Fixture-password-3" });
-
-			expect(response.status).toBe(403);
-		});
-
 		test("answers 403 when a user makes themselves an admin", async () => {
 			const response = await t
 				.api()
@@ -482,40 +525,6 @@ describe("Users", () => {
 				.send({ role: "ADMIN" });
 
 			expect(response.status).toBe(403);
-		});
-
-		test("saves the new email without outer spaces and in lower case", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ email: " Renamed@Example.com " });
-
-			const row = await t.prisma.user.findUniqueOrThrow({
-				where: { id: user.id },
-			});
-			expect(response.status).toBe(200);
-			expect(row.email).toBe("renamed@example.com");
-		});
-
-		test("answers 409 when the new email is taken in another case", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ email: "OTHER@example.com" });
-
-			expect(response.status).toBe(409);
-		});
-
-		test("answers 409 when the new email is taken", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ email: "other@example.com" });
-
-			expect(response.status).toBe(409);
 		});
 
 		test.each([
@@ -544,16 +553,16 @@ describe("Users", () => {
 
 		test.each([
 			{
-				problem: "the email has a control character",
-				body: { email: "user\u0000@example.com" },
-				field: "email",
-				error: "Control characters are not allowed",
+				problem: "a password is sent",
+				body: { name: "Renamed User", password: "Fixture-password-3" },
+				field: "password",
+				error: "Unrecognized key",
 			},
 			{
-				problem: "the email domain has no dot",
-				body: { email: "user@example" },
+				problem: "an email is sent",
+				body: { name: "Renamed User", email: "renamed@example.com" },
 				field: "email",
-				error: "Invalid email address",
+				error: "Unrecognized key",
 			},
 			{
 				problem: "the name has a control character",
@@ -625,22 +634,6 @@ describe("Users", () => {
 				password: before.password,
 			});
 		});
-
-		test("revokes existing refresh tokens when the password changes", async () => {
-			const tokens = await login(t, "user@example.com");
-			await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(tokens.accessToken, { type: "bearer" })
-				.send({ password: "Fixture-password-3" });
-
-			const response = await t
-				.api()
-				.post("/auth/refresh")
-				.auth(tokens.refreshToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
 	});
 
 	describe("DELETE /users/:id", () => {
@@ -700,6 +693,79 @@ describe("Users", () => {
 			expect(response.status).toBe(404);
 		});
 	});
+
+	describe("an id with a control character", () => {
+		const badRequest = {
+			statusCode: 400,
+			code: "VALIDATION_ERROR",
+			details: { fields: { id: ["Control characters are not allowed"] } },
+		};
+
+		test.each([
+			{
+				route: "GET /users/%00",
+				method: "get",
+				path: () => "/users/%00",
+				body: undefined,
+			},
+			{
+				route: "GET /users/:id",
+				method: "get",
+				path: () => `/users/${user.id}%00`,
+				body: undefined,
+			},
+			{
+				route: "PUT /users/:id",
+				method: "put",
+				path: () => `/users/${user.id}%00`,
+				body: {},
+			},
+			{
+				route: "PATCH /users/:id/password",
+				method: "patch",
+				path: () => `/users/${user.id}%00/password`,
+				body: { password: "Fixture-password-2" },
+			},
+			{
+				route: "DELETE /users/:id",
+				method: "delete",
+				path: () => `/users/${user.id}%00`,
+				body: undefined,
+			},
+		] as const)(
+			"answers 400 when an admin sends it to $route",
+			async ({ method, path, body }) => {
+				const api = t.api();
+
+				const response = await api[method](path())
+					.auth(admin.token, { type: "bearer" })
+					.send(body);
+
+				expect(response.status).toBe(400);
+				expect(response.body).toMatchObject(badRequest);
+			},
+		);
+
+		test("answers a user the same 400 whether or not the rest of the id exists", async () => {
+			const read = (id: string) =>
+				t.api().get(`/users/${id}%00`).auth(user.token, { type: "bearer" });
+
+			const responses = [await read(other.id), await read("missing")];
+
+			expect(responses[0].body).toMatchObject(badRequest);
+			expect(responses[1].body).toEqual(responses[0].body);
+		});
+
+		test("answers a user the usual 403 on the route that is only for admins", async () => {
+			const response = await t
+				.api()
+				.patch(`/users/${other.id}%00/password`)
+				.auth(user.token, { type: "bearer" })
+				.send({ password: "Fixture-password-2" });
+
+			expect(response.status).toBe(403);
+		});
+	});
 });
 
 describe("Users responses", () => {
@@ -718,6 +784,7 @@ describe("Users responses", () => {
 						findByIdForAuth: () => Promise.resolve(record),
 						findOne: () => Promise.resolve(record),
 						findAll: () => Promise.resolve({ data: [record], total: 1 }),
+						changeOwnEmail: () => Promise.resolve(record),
 					},
 				},
 			],
@@ -728,15 +795,26 @@ describe("Users responses", () => {
 	});
 	afterAll(() => t.close());
 
-	test("leave out the password and refresh token when a handler returns a stored user", async () => {
+	test.each(["/users/me", `/users/${record.id}`])(
+		"leave out the password and refresh token when GET %s returns a stored user",
+		async (path) => {
+			const response = await t.api().get(path).auth(token, { type: "bearer" });
+
+			expect(response.status).toBe(200);
+			expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
+			expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
+		},
+	);
+
+	test("leave out the password and refresh token when an email change returns a stored user", async () => {
 		const response = await t
 			.api()
-			.get(`/users/${record.id}`)
-			.auth(token, { type: "bearer" });
+			.patch("/users/me/email")
+			.auth(token, { type: "bearer" })
+			.send({ currentPassword: "any", email: record.email });
 
 		expect(response.status).toBe(200);
 		expect(Object.keys(response.body).sort()).toEqual(USER_FIELDS);
-		expect(JSON.stringify(response.body)).not.toMatch(SECRETS);
 	});
 
 	test("leave out the secrets of every user when a handler returns stored users in a page", async () => {

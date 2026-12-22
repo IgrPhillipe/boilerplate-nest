@@ -226,6 +226,16 @@
               }
             }
           },
+          "403": {
+            "description": "Caller is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Any other error",
             "content": {
@@ -242,7 +252,229 @@
             "bearer": []
           }
         ],
-        "summary": "List users",
+        "summary": "List users (admins only)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me": {
+      "get": {
+        "operationId": "users_findMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get your own account",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/password": {
+      "patch": {
+        "description": "Ends the refresh token; the access token stays valid until it expires. A wrong `currentPassword` is a 400 `INVALID_CREDENTIALS`, not a 401, and counts as a failed login.",
+        "operationId": "users_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed"
+          },
+          "400": {
+            "description": "Validation error, or a wrong current password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords, for this email or this address",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before another attempt",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change your own password",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/email": {
+      "patch": {
+        "description": "The session stays open. A wrong `currentPassword` is a 400 `INVALID_CREDENTIALS`, not a 401, and counts as a failed login.",
+        "operationId": "users_changeEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error, or a wrong current password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords, for this email or this address",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before another attempt",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change your own email",
         "tags": [
           "users"
         ]
@@ -275,6 +507,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid access token",
             "content": {
@@ -285,8 +527,18 @@
               }
             }
           },
+          "403": {
+            "description": "Not your account, whether or not the ID exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "User not found",
+            "description": "User not found (admins only)",
             "content": {
               "application/json": {
                 "schema": {
@@ -311,12 +563,13 @@
             "bearer": []
           }
         ],
-        "summary": "Get user by ID",
+        "summary": "Get user by ID (admins: anyone; users: themselves)",
         "tags": [
           "users"
         ]
       },
       "put": {
+        "description": "Takes no `email` or `password`: they change with `PATCH /users/me/email`, `PATCH /users/me/password` and `PATCH /users/:id/password`.",
         "operationId": "users_update",
         "parameters": [
           {
@@ -392,16 +645,6 @@
               }
             }
           },
-          "409": {
-            "description": "Email already in use",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "default": {
             "description": "Any other error",
             "content": {
@@ -441,6 +684,16 @@
         "responses": {
           "204": {
             "description": "User deleted"
+          },
+          "400": {
+            "description": "Invalid ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing or invalid access token",
@@ -494,6 +747,99 @@
         ]
       }
     },
+    "/users/{id}/password": {
+      "patch": {
+        "description": "Ends that person's refresh token; their access token stays valid until it expires.",
+        "operationId": "users_setPassword",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "User ID (cuid)",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "User ID (cuid)"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password set"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not an admin, or sent their own ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set another person's password (admins only)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "auth_login",
@@ -540,7 +886,7 @@
             }
           },
           "429": {
-            "description": "Too many failed logins, for this email or this address",
+            "description": "Too many wrong passwords, for this email or this address",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before another attempt",
@@ -801,25 +1147,55 @@
         ],
         "additionalProperties": false
       },
-      "UpdateUserDto": {
+      "ChangePasswordDto": {
         "type": "object",
         "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The password the account has now"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "description": "The password to use from now on"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeEmailDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The password the account has now"
+          },
           "email": {
             "type": "string",
             "format": "email",
             "pattern": "^ *[^\\s@\"]{1,64}@(?=[^\\s@]{1,255} *$)[^\\s@.]+(?:\\.[^\\s@.]+)+ *$",
             "description": "User email. Saved without spaces around it and with A to Z in lower case."
-          },
+          }
+        },
+        "required": [
+          "currentPassword",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateUserDto": {
+        "type": "object",
+        "properties": {
           "name": {
             "description": "User name",
             "nullable": true,
             "type": "string",
             "minLength": 1
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "description": "User password"
           },
           "role": {
             "description": "User role. Only admins can set it.",
@@ -831,6 +1207,20 @@
             ]
           }
         },
+        "additionalProperties": false
+      },
+      "SetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "description": "User password"
+          }
+        },
+        "required": [
+          "password"
+        ],
         "additionalProperties": false
       },
       "LoginDto": {
@@ -882,6 +1272,7 @@
             "enum": [
               "VALIDATION_ERROR",
               "UNAUTHORIZED",
+              "INVALID_CREDENTIALS",
               "FORBIDDEN",
               "NOT_FOUND",
               "CONFLICT",

@@ -16,6 +16,10 @@ export type UpdateUserData = {
 	>;
 };
 
+/** `password` is the stored hash the change was allowed with. */
+export type UpdateIfPasswordData = UpdateUserData &
+	Pick<UserRecord, "password">;
+
 export type ListUsersParams = {
 	page: number;
 	limit: number;

@@ -5,6 +5,7 @@ import type {
 	CreateUserData,
 	FindByEmailParams,
 	ListUsersParams,
+	UpdateIfPasswordData,
 	UpdateRefreshTokenData,
 	UpdateUserData,
 	User,
@@ -76,6 +77,20 @@ export class UsersPrismaRepository implements UsersRepository {
 			where: { id },
 			data,
 		});
+	}
+
+	async updateIfPassword({
+		id,
+		password,
+		data,
+	}: UpdateIfPasswordData): Promise<UserRecord | null> {
+		// One statement, so Postgres checks the hash again after waiting for
+		// another change of the same row.
+		const [record] = await this.prisma.user.updateManyAndReturn({
+			where: { id, password, deletedAt: null },
+			data,
+		});
+		return record ?? null;
 	}
 
 	async delete(id: string): Promise<void> {

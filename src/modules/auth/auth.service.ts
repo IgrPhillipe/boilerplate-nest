@@ -13,8 +13,8 @@ import type { LoginDto, TokenResponseDto } from "./schemas";
 import type { JwtPayload } from "./strategies/jwt-access.strategy";
 import type { RefreshTokenUser } from "./strategies/jwt-refresh.strategy";
 
-/** The user a token pair is signed for. */
-type TokenSubject = { id: string; email: string };
+/** The user a token pair is for, with the stored hash that was checked. */
+type TokenSubject = Pick<UserRecord, "id" | "email" | "password">;
 
 @Injectable()
 export class AuthService {
@@ -40,14 +40,8 @@ export class AuthService {
 		return user && valid ? user : null;
 	}
 
-	async login(user: TokenSubject): Promise<TokenResponseDto> {
-		const tokens = await this.signTokens(user);
-		const hashed = await hash(tokens.refreshToken);
-		await this.usersService.updateRefreshToken({
-			id: user.id,
-			refreshToken: hashed,
-		});
-		return tokens;
+	login(user: TokenSubject): Promise<TokenResponseDto> {
+		return this.issueTokens(user);
 	}
 
 	async refreshTokens({
@@ -61,13 +55,7 @@ export class AuthService {
 		if (!user?.refreshToken) throw new UnauthorizedException();
 		const valid = await verify(user.refreshToken, refreshToken);
 		if (!valid) throw new UnauthorizedException();
-		const tokens = await this.signTokens(user);
-		const hashed = await hash(tokens.refreshToken);
-		await this.usersService.updateRefreshToken({
-			id: user.id,
-			refreshToken: hashed,
-		});
-		return tokens;
+		return this.issueTokens(user);
 	}
 
 	async logout(userId: string) {
@@ -77,10 +65,22 @@ export class AuthService {
 		});
 	}
 
+	/** Refused when the password changed, or the account was deleted, after the check. */
+	private async issueTokens(user: TokenSubject): Promise<TokenResponseDto> {
+		const tokens = await this.signTokens(user);
+		const saved = await this.usersService.updateRefreshTokenIfPassword({
+			id: user.id,
+			password: user.password,
+			refreshToken: await hash(tokens.refreshToken),
+		});
+		if (!saved) throw new UnauthorizedException();
+		return tokens;
+	}
+
 	private async signTokens({
 		id,
 		email,
-	}: TokenSubject): Promise<TokenResponseDto> {
+	}: Pick<TokenSubject, "id" | "email">): Promise<TokenResponseDto> {
 		// A unique jti makes every pair distinct, even when issued in the same second.
 		const payload = (): JwtPayload => ({
 			sub: id,

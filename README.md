@@ -6,6 +6,7 @@ NestJS REST API template with authentication, user management, Swagger and Postg
 
 - JWT login with rotating refresh tokens
 - `USER` and `ADMIN` roles
+- Password and email change routes
 - Users CRUD with pagination and search
 - Swagger UI and committed `openapi.json`
 - Zod validation for requests, responses and environment

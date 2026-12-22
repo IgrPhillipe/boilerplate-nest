@@ -6,6 +6,8 @@
 export const ErrorCode = {
 	VALIDATION_ERROR: "VALIDATION_ERROR",
 	UNAUTHORIZED: "UNAUTHORIZED",
+	/** A signed-in user sent a wrong current password. Their session is fine. */
+	INVALID_CREDENTIALS: "INVALID_CREDENTIALS",
 	FORBIDDEN: "FORBIDDEN",
 	NOT_FOUND: "NOT_FOUND",
 	CONFLICT: "CONFLICT",
