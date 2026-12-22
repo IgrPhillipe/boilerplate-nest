@@ -30,3 +30,7 @@ model User {
   // normalizeEmail returns.
   @@unique([email], map: "User_email_active_key", where: raw("\"deletedAt\" IS NULL"))
 }
+
+model DriftProof {
+  id String @id
+}
