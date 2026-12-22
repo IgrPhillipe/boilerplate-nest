@@ -20,6 +20,10 @@ export const DISALLOWED_TITLE_WORDS = [
 export const commonTestRules = (files) => ({
 	files,
 	rules: {
+		"max-lines": [
+			"error",
+			{ max: 200, skipBlankLines: true, skipComments: true },
+		],
 		"no-restricted-syntax": [
 			"error",
 			{
