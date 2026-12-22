@@ -59,7 +59,7 @@ Project docs live in `docs/` at the repository root.
 | DB table                | the Prisma model name, no `@@map`                                 | `"User"`                                             |
 | DB column               | the Prisma field name, no `@map`                                  | `"createdAt"`                                        |
 | Prisma model            | PascalCase singular                                               | `User`                                               |
-| Prisma field            | camelCase                                                         | `createdAt`, `deletedAt`                             |
+| Prisma field            | camelCase                                                         | `createdAt`, `refreshToken`                          |
 | Entity type             | PascalCase singular                                               | `User`, `UserRecord`                                 |
 | Class                   | PascalCase                                                        | `UsersService`, `UsersPrismaRepository`              |
 | Variables / properties  | camelCase                                                         | `accessToken`, `userId`                              |
@@ -84,7 +84,7 @@ The names in every stack are in `docs/standards.md`, "Naming"; here, as the Nest
 | a helper without a Nest type                                 | kebab-case, named after its export                                                                                                                                    | `find-unvalidated-params.ts`, `authenticated-user.ts`            |
 | `src/modules/<module>/repositories/`                         | `<module>.repository.interface.ts`, `<module>.repository.token.ts`, `types/<entity>.types.ts`, `types/<entity>.record.ts`                                             | `users.repository.token.ts`, `user.record.ts`                    |
 | `src/infra/prisma/repositories/`                             | `<module>.prisma.repository.ts`                                                                                                                                       | `users.prisma.repository.ts`                                     |
-| tests                                                        | `<file>.spec.ts` next to the source; `src/tests/e2e/<module>.e2e.ts`; `src/tests/fixtures/<topic>.ts`                                                                 | `users.service.spec.ts`, `users.e2e.ts`, `fixtures/users.ts`     |
+| tests                                                        | `<file>.spec.ts` next to the source; `src/tests/e2e/<module>.e2e.ts`; `src/tests/fixtures/<topic>.ts`                                                                 | `app.logger.spec.ts`, `users.e2e.ts`, `fixtures/users.ts`        |
 | root, `standards/`                                           | kebab-case                                                                                                                                                            | `vitest.config.mts`, `prisma.config.ts`, `check-standards.mjs`   |
 | `src/infra/prisma/generated/`                                | the Prisma client, as `pnpm db:generate` writes it                                                                                                                    | gitignored, so Biome skips it                                    |
 | folders                                                      | kebab-case                                                                                                                                                            | `modules/users/`, `common/decorators/`, `repositories/types/`    |
@@ -103,10 +103,10 @@ Three shapes — never mix responsibilities:
 
 Rules:
 
-- `*Record` — full persisted shape (includes secrets and `deletedAt` when present)
+- `*Record` — full persisted shape (includes secrets)
 - Domain type (e.g. `User`) — `Omit` of fields that must not leave the app/API
 - `*Data` / `*Params` — write/read contracts for the repository port
-- Schema types (`*Dto`) — HTTP boundary only; mapping happens in mappers (not inline in the service)
+- Schema types (`*Dto`) — HTTP boundary only; a record becomes a domain object in the mapper, not inline in the service
 - No entity classes; Prisma models stay in `schema.prisma`
 - Modules never import the generated Prisma client (`src/infra/prisma/generated/`, gitignored; `pnpm db:generate` creates it); services never import Prisma
 
@@ -114,7 +114,7 @@ Rules:
 
 ## Mappers
 
-Pure object (no Nest DI) that translates between DTO, `*Data`, and domain:
+Pure object (no Nest DI) that turns a `Record` into the domain type:
 
 ```
 modules/<module>/
@@ -128,29 +128,16 @@ export const UserMapper = {
 	toDomain(record: UserRecord): User {
 		/* ... */
 	},
-	toCreateData({
-		dto,
-		passwordHash,
-	}: {
-		dto: CreateUserDto;
-		passwordHash: string;
-	}): CreateUserData {
-		/* ... */
-	},
-	toUpdateData(dto: UpdateUserDto): UpdateUserData["data"] {
-		/* ... */
-	},
 };
 ```
 
 Rules:
 
 - File: `<entity>.mapper.ts`; export const `<Entity>Mapper`
-- Methods: `toDomain` (Record → domain), `toCreateData` / `toUpdateData` (DTO → repo contracts)
+- Method: `toDomain` (Record → domain). A DTO goes to the repository as it is, with what the service changes: `{ ...dto, password: await hash(dto.password) }`
 - No `@Injectable()` — plain functions on an object; services import and call
-- Business side effects stay in the service (e.g. password hash before `toCreateData`)
 - Add `toResponse` only when the HTTP response shape diverges from the domain type
-- Services must not assemble Record/domain objects field-by-field
+- Services must not assemble domain objects field-by-field
 
 ---
 
@@ -165,7 +152,6 @@ export interface UsersRepository {
 	detail(id: string): Promise<UserRecord | null>;
 	byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
 	update(data: UpdateUserData): Promise<UserRecord>;
-	updateIfPassword(data: UpdateIfPasswordData): Promise<UserRecord | null>;
 	updateRefreshToken(data: UpdateRefreshTokenData): Promise<UserRecord>;
 	delete(id: string): Promise<void>;
 }
@@ -173,10 +159,9 @@ export interface UsersRepository {
 
 Rules:
 
-- Verbs: `create` | `list` | `detail` | `byX` (natural unique lookup) | `update` | `updateX` (one field the service sets on its own, such as the refresh token) | `updateIfX` (only while the stored `X` is still the one given, in one statement; `null` when it isn't) | `delete`
+- Verbs: `create` | `list` | `detail` | `byX` (natural unique lookup) | `update` | `updateX` (one field the service sets on its own, such as the refresh token) | `delete`
 - `create`, `update`, `updateX`, `detail` and `byX` return `*Record`; `delete` returns nothing
-- `list` returns the public domain type (no secrets / no `deletedAt`)
-- Soft-delete: adapters filter `deletedAt: null` on `list`, `detail`, and `byX`
+- `list` returns the public domain type (no secrets)
 - Adapters contain no business logic
 - Inject via token (`USERS_REPOSITORY`); do not inject the Prisma class into services
 - No service interfaces; no generic `IUseCase` — extract a use-case class only when a method grows fat
@@ -283,10 +268,10 @@ Rules:
 - Only `@Body`, `@Query` and `@Param` are validated. `@Req()`, `@Headers()`, `@UploadedFile()`, custom param decorators (`@CurrentUser()`) and a `z.any()` or `z.unknown()` schema reach the handler unchecked: never read client input through them.
 - Request objects are `z.strictObject`, so an unknown field answers 400. Bodies are never coerced: a number sent for a string is a 400. A nullable column takes `.nullish()`, so `null` clears it.
 - A rule on a value that is already stored (an email, a username) never gets stricter than the one that saved it: login takes any non-empty email, and new emails use the pattern in `create-user.schema.ts` (one `@`, no quotes or inner spaces, a dot in the domain, Unicode included), which accepts the addresses `IsEmail` did (`josé@example.com`, `a!b@example.com`) except quoted local parts.
-- An email is stored in one form, the one `normalizeEmail` (`@/common/utils`) returns: no ASCII space around it, `A` to `Z` in lower case, any other character as it was sent. JavaScript and Postgres disagree on the case of some other letters and on what a space is, so `JOSÉ@example.com` becomes `josÉ@example.com`, a different email from `josé@example.com`. A schema that takes an email to save ends in `.overwrite(normalizeEmail)`; a lookup by exact email normalizes its argument, as `UsersService.findByEmail` does. Never use `trim()` or `toLowerCase()` for it: the database has the same rule in a `CHECK`, and answers 500 to any other form.
+- An email is stored in one form, the one `normalizeEmail` (`@/common/utils`) returns: no space around it, in lower case. A schema that takes an email to save ends in `.overwrite(normalizeEmail)`; a lookup by exact email normalizes its argument, as `UsersService.findByEmail` does. The database doesn't check it.
 - A string a user sends that is stored or searched (email, name, `search`, an id in the path) is built on `textSchema` or refined with `hasNoControlCharacters` (`@/common/schemas`): a control character such as NUL answers 400, where Postgres would fail with a 500. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
 - Invalid input answers `400` with code `VALIDATION_ERROR` and each field's errors in `details` (see Errors).
-- A response schema is a plain `z.object`, which strips what it doesn't list. The global `StandardSchemaSerializerInterceptor` passes what a handler returns through the schema of its `@SerializeOptions({ schema })`, so a password, refresh token or `deletedAt` never leaves, even when a handler returns a whole record.
+- A response schema is a plain `z.object`, which strips what it doesn't list. The global `StandardSchemaSerializerInterceptor` passes what a handler returns through the schema of its `@SerializeOptions({ schema })`, so a password or refresh token never leaves, even when a handler returns a whole record.
 - Every route handler has `@SerializeOptions({ schema })`, on the handler or its controller, unless it answers `@HttpCode(HttpStatus.NO_CONTENT)` and sends no body. `validation.e2e.ts` runs `findUnserializedHandlers` on every controller and fails on one without. A handler that writes the response itself with `@Res()` isn't covered: don't.
 - Dates in a response use `dateTimeSchema` (`@/common/schemas`): a `Date` in the app, an ISO 8601 string on the wire.
 - Request types are `z.infer<typeof schema>` (what the pipe hands the handler); response types are `z.input<typeof schema>` (what the handler returns, before the serializer).

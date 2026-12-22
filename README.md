@@ -52,7 +52,7 @@ API: `http://localhost:3001`. Swagger, outside production: `/docs`. Variables: [
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [Conventions](docs/conventions.md) · [Testing](docs/testing.md) · [Deploy](docs/deploy.md) · [Shared standard](standards/README.md) · [Duplicate emails](docs/duplicate-emails.md)
+[Architecture](docs/architecture.md) · [Conventions](docs/conventions.md) · [Testing](docs/testing.md) · [Deploy](docs/deploy.md) · [Shared standard](standards/README.md)
 
 ## License
 

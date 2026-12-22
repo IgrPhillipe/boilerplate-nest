@@ -37,6 +37,8 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
 The app must also be reachable only through those proxies: a client that connects straight to it skips the hops you counted.
 
+The address is counted as the proxy writes it, so it must come without a port: with one, each connection looks like a new client and escapes the limit.
+
 The limit is 10 failures per email and address, and `LOGIN_FAILURE_LIMIT_PER_IP` (default 100) per address over every email, in 15 minutes. The counts live in the memory of one instance: several instances each keep their own, and a restart forgets them. See [architecture.md](architecture.md), "Failed login limit".
 
 ### Login limit variables that changed
@@ -54,6 +56,10 @@ The image starts with `scripts/docker-start.sh`: it applies the pending migratio
 ```bash
 docker run --rm --env-file <file> <image> ./node_modules/.bin/prisma migrate deploy
 ```
+
+### A database made before the single migration
+
+The first migrations became one, `init`, which fails on a database that has the old ones, since its tables exist. `pnpm exec prisma migrate reset` recreates a local database and **erases its data**; the test one (`<DB_NAME>_e2e`) has to be dropped, and the next `pnpm test:e2e` creates it. A project that already has data keeps its own migrations instead of taking this one.
 
 ### Stopping
 

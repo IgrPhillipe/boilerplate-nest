@@ -23,7 +23,7 @@ Overview of the architectural decisions for this boilerplate.
 **Dependency rules:**
 
 - `config/` imports nothing from `src/`, and `common/` imports only `common/`
-- `modules/` import `common/`, `config/` and each other's exported pieces (`auth` uses `UsersService` and the user types; `users` uses `LoginAttempts` from `LoginAttemptsModule`, never `AuthModule`, which imports `UsersModule`)
+- `modules/` import `common/`, `config/` and each other's exported pieces (`auth` uses `UsersService` and the user types; `users` never imports `AuthModule`, which imports `UsersModule`)
 - `infra/` imports `config/`, and the repository interfaces and record types of `modules/` it implements: the adapter depends on the contract, never the reverse
 - A module imports `infra/` in one place only: its `*.module.ts`, which binds the repository token to the Prisma implementation. Services, controllers, schemas and mappers never import `infra/` or Prisma
 - `main.ts`, `app.module.ts`, `app.setup.ts` and `app.logger.ts` wire everything together. `app.service.ts` injects `PrismaService` for `GET /health/ready`, which has no domain and so no repository
@@ -108,11 +108,11 @@ infra/
 
 `PrismaModule` is global — import it once in `AppModule`, inject `PrismaService` anywhere.
 
-Tables and columns keep the Prisma model and field names (`User`, `createdAt`), with no `@@map` or `@map`, so raw SQL quotes them: `"User"`, `"deletedAt"`.
+Tables and columns keep the Prisma model and field names (`User`, `createdAt`), with no `@@map` or `@map`, so raw SQL quotes them: `"User"`, `"createdAt"`.
 
-Users are soft-deleted (`deletedAt`). Email uniqueness is a partial unique index (`WHERE "deletedAt" IS NULL`, Prisma's `partialIndexes` preview), so a deleted user's email can be registered again.
+Deleting a user deletes the row.
 
-Emails are stored without spaces around them and with `A` to `Z` in lower case (`normalizeEmail`, `src/common/utils/`), so that index also refuses two emails that differ only in that. The `CHECK` constraint `User_email_normalized_check` has the same rule in SQL and stops a write that skips the function. Prisma can't declare a `CHECK`, so it is only in the migration; `prisma migrate diff` ignores it, while an index on `lower(email)` would show as drift.
+Emails are stored without spaces around them and in lower case (`normalizeEmail`, `src/common/utils/`), so the unique index also refuses two emails that differ only in that. The database has no rule of its own: a write that skips the function saves another form.
 
 ### Database timeouts
 
@@ -157,31 +157,29 @@ JWT-based auth with access + refresh token flow in `src/modules/auth/`:
 - **Login** — `AuthService.validateUser` looks the email up in its stored form, so its case and the spaces around it don't matter, and checks the password with Argon2. Unknown emails are verified against a dummy hash so response time does not reveal them. Failed logins are limited, see below
 - **JWT access strategy** — protects all routes by default (global `JwtAuthGuard`). It loads the user on every request, so tokens of deleted users stop working and the email in the token is never compared with the database, and puts `{ userId, email, role }` on the request
 - **JWT refresh strategy** — used only on the refresh endpoint. Refresh tokens are stored hashed and rotated on every refresh; each token carries a random `jti`
-- **Roles** — `RolesGuard` runs after the JWT guard and enforces `@Roles(Role.ADMIN)`. Creating and listing users is admin-only. Admins can read, update or delete anyone; users only themselves, and they cannot change roles. `GET /users/:id` refuses another account with a 403 before looking it up, so the answer doesn't tell whether the id exists
-- **Your own password and email** — `PATCH /users/me/password` and `PATCH /users/me/email` ask for the current password and count a wrong one as a failed login, see below. A wrong one is a 400 `INVALID_CREDENTIALS`, never a 401, which a client reads as an access token to refresh. `PUT /users/:id` takes neither field and answers 400 to both
-- **Another person's password and email** — `PATCH /users/:id/password` and `PATCH /users/:id/email` are admin-only and need no current password. They answer 403 on the admin's own id, which changes with `PATCH /users/me/password` and `PATCH /users/me/email` and the current password. That doesn't contain a stolen admin session, which can create a second admin and set the first one's password from there
+- **Roles** — `RolesGuard` runs after the JWT guard and enforces `@Roles(Role.ADMIN)`. Creating and listing users is admin-only. Admins can read, update or delete anyone; users only themselves. `GET /users/:id` refuses another account with a 403 before looking it up, so the answer doesn't tell whether the id exists
+- **Role and email** — only admins send `role` or `email` to `PUT /users/:id`; anyone else gets a 403, even with the value the account has. A stolen session could otherwise take the account over with a new email
+- **Your own password** — `PATCH /users/me/password` asks for the current password. A wrong one is a 400 `INVALID_CREDENTIALS`, never a 401, which a client reads as an access token to refresh. The login limit doesn't cover this route
+- **Another person's password** — `PATCH /users/:id/password` is admin-only and needs no current password. It answers 403 on the admin's own id, which changes with `PATCH /users/me/password`
 - **What a new password ends** — the stored refresh token, in the same write as the hash. **The access token stays valid until it expires** (`JWT_ACCESS_EXPIRES_IN`), so keep that short. A new email ends nothing
-- **Changes at the same time** — a change to your own password or email is saved only while the stored hash is still the one the current password was checked against. Of two sent together, the second is a 400 `INVALID_CREDENTIALS`, and so is one that an admin's reset overtakes. What an admin sets on another account isn't compared: of two resets of one password, or two changes of one email, the last one wins. A login or a refresh saves its refresh token under the same condition, and only while the account isn't deleted: one that a new password or a deletion overtakes is a 401, so no session outlives either
 - `@Public()` decorator opts a route out of JWT protection
 - `@CurrentUser()` injects the authenticated user in controllers
 
 ### Failed login limit
 
-`LoginAttempts` (`login-attempts.service.ts`) runs a password check, of the login or of a change to your own password or email, and counts its failures twice, in windows of 15 minutes that start at the first failure:
+`LoginAttempts` (`login-attempts.service.ts`) counts the failed logins twice, in windows of 15 minutes that start at the first attempt:
 
-- **Per email and address:** 10 failures (`LOGIN_FAILURE_LIMIT`). A success clears them. The email is in its stored form, so its case and the spaces around it don't start a new count. The count belongs to the email used, so it doesn't follow an account whose email changes
-- **Per address, over every email:** `LOGIN_FAILURE_LIMIT_PER_IP`, 100 by default. A success doesn't clear them, or one valid account would reset the limit
+- **Per email and address:** 10 failures. The email is in its stored form, so its case and the spaces around it don't start a new count
+- **Per address, over every email:** `LOGIN_FAILURE_LIMIT_PER_IP`, 100 by default
 
 Past either one, the answer is 429 `TOO_MANY_REQUESTS` with `Retry-After`, even for the right password.
 
-- An attempt still being checked takes a place, so guesses sent together don't pass the limit. A check that throws counts nothing
-- An IPv6 client counts as its /64, which one client usually owns whole
+- An attempt counts before the password is checked, so guesses sent together don't pass the limit, and is given back when the password is right or the check fails with an error, such as a database outage. A success clears no earlier failure
+- The address is counted as it comes: an IPv6 client that changes its address starts a new count
 - An unknown email counts like a known one, so the limit doesn't reveal which exist
 - The count starts after the body is validated: a missing or malformed email answers 400, checks no password and counts nothing
 - One email guessed from many addresses isn't limited, since a limit per email alone would let anyone lock an account
-- The counts are in the memory of **one instance**. With several, each allows the whole limit, and a restart forgets it: move the counts to a shared store, such as Redis, when that matters. Each count keeps at most 100,000 keys and drops the oldest past that
-
-`LoginAttemptsModule` exports the service, so another module that checks a password can import it and share the counts without importing `AuthModule`. `UsersModule` does: failures on `PATCH /users/me/password` and `PATCH /users/me/email` block the login and the other way round. Document the 429 of such a route with `@ApiTooManyAttempts()`.
+- The counts are in the memory of **one instance**. With several, each allows the whole limit, and a restart forgets it: move the counts to a shared store, such as Redis, when that matters. It keeps at most 100,000 windows and drops the oldest past that
 
 ---
 
