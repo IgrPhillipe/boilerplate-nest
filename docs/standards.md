@@ -124,7 +124,7 @@ Biome's `useFilenamingConvention` checks the case of every file name: kebab-case
 
 ## Testing
 
-What to test and how to write a test is in `docs/testing.md`, the same in every boilerplate. How this stack meets it (runners, the sensitive list, the test app, commands) is in `docs/testing-stack.md`.
+What to test and how to write a test is in `docs/testing.md`, the same in every boilerplate. How this stack meets it (runners, the test app, commands) is in `docs/testing-stack.md`.
 
 ## CI
 

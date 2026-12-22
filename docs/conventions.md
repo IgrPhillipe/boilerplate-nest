@@ -343,25 +343,24 @@ A missing field, or one of the wrong type, gets what `class-validator` would giv
 
 ## Tests
 
-The test standard is [docs/testing.md](testing.md); how this repository meets it (runners, the test app, templates, the route table) is in [docs/testing-stack.md](testing-stack.md). In short:
+The test standard is [docs/testing.md](testing.md), and its table says what gets a test; how this repository runs them is in [docs/testing-stack.md](testing-stack.md). In short:
 
 ```
 src/
-  modules/<module>/<name>.spec.ts   # rule tests, next to the source, only for the sensitive list
+  modules/<module>/<name>.spec.ts   # rule tests, next to the source
   tests/
     e2e/<module>.e2e.ts             # contract tests with Supertest against the test database
     e2e/app.ts                      # createTestApp, reset, login, signIn
     fixtures/                       # data builders, NOW, a valid env
 ```
 
-| Rule           | Detail                                                                |
-| -------------- | --------------------------------------------------------------------- |
-| Rule test file | `<name>.spec.ts` next to the source                                   |
-| Contract file  | `src/tests/e2e/<module>.e2e.ts`, one per module                       |
-| Title          | `test("<result> when <condition>")`, lowercase, English, never `it`   |
-| Every route    | An allowed and a denied case (no session, wrong role, someone else's) |
-| Runner         | Vitest projects `unit` and `e2e` in `vitest.config.mts`               |
-| Commands       | `pnpm test`, `pnpm test:e2e`, `pnpm test:coverage`                    |
+| Rule           | Detail                                                              |
+| -------------- | ------------------------------------------------------------------- |
+| Rule test file | `<name>.spec.ts` next to the source                                 |
+| Contract file  | `src/tests/e2e/<module>.e2e.ts`, one per module                     |
+| Title          | `test("<result> when <condition>")`, lowercase, English, never `it` |
+| Runner         | Vitest projects `unit` and `e2e` in `vitest.config.mts`             |
+| Commands       | `pnpm test`, `pnpm test:e2e`, `pnpm test:coverage`                  |
 
 ---
 
