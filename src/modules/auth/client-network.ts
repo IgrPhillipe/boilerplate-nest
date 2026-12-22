@@ -1,17 +1,17 @@
 import { isIPv6 } from "node:net";
 
-/** `203.0.113.1:50000` or `[2001:db8::1]:50000`, as some proxies write the client. */
-const WITH_PORT = /^(?:\[([^\]]+)\]|([\d.]+)):\d+$/;
+/** `203.0.113.1:50000`, `[2001:db8::1]:50000` or `[2001:db8::1]`, as some proxies write the client. */
+const DECORATED = /^(?:\[([^\]]+)\](?::\d+)?|([\d.]+):\d+)$/;
 
 /**
  * What the login limits count a client address as. One IPv6 client usually
  * holds a whole /64 and can use a new address for each request, so an IPv6
  * address counts as its /64. An IPv4-mapped one (`::ffff:203.0.113.1`) counts as
- * its IPv4 address: every mapped address is in the same /64. A port is dropped,
- * since it changes with each connection. Anything else is returned unchanged.
+ * its IPv4 address: every mapped address is in the same /64. Brackets are dropped,
+ * and so is a port, which changes with each connection. Anything else is returned unchanged.
  */
 export const networkOf = (client: string): string => {
-	const [, ipv6, ipv4] = WITH_PORT.exec(client) ?? [];
+	const [, ipv6, ipv4] = DECORATED.exec(client) ?? [];
 	const address = ipv6 ?? ipv4 ?? client;
 	const [withoutZone = ""] = address.split("%");
 	if (!isIPv6(withoutZone)) return address;
