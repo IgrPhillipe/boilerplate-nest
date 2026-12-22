@@ -269,6 +269,28 @@ describe("toFieldIssueDetails", () => {
 		});
 	});
 
+	test.each([
+		{ value: ["x"], paths: ["f.0"] },
+		{ value: [null], paths: ["f.0"] },
+		{ value: [{ start: 1 }, 3, "y"], paths: ["f.1", "f.2"] },
+		{ value: [[]], paths: ["f.0"] },
+	])(
+		"reports each element of $value that is not an object by its index",
+		async ({ value, paths }) => {
+			const schema = z.object({
+				f: z.array(z.object({ start: z.int() })),
+			});
+
+			const details = await detailsOf(schema, { f: value });
+
+			expect(details.issues).toEqual(
+				Object.fromEntries(
+					paths.map((path) => [path, [{ code: "nestedValidation" }]]),
+				),
+			);
+		},
+	);
+
 	test("reports invalid elements once, on the array", async () => {
 		const details = await detailsOf(z.object({ tags: z.array(z.string()) }), {
 			tags: [1, "a", 2],

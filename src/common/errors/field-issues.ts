@@ -187,16 +187,20 @@ const problemsOf = (issue: SchemaIssue): Problem[] => {
 		}));
 	}
 
-	// An invalid element of an array is reported on the array, as
-	// `class-validator` does with `each: true`. A field inside an element
-	// keeps its full path.
+	// An invalid scalar element of an array is reported on the array, as
+	// `class-validator` does with `each: true`. An element that should be an
+	// object keeps its index, as with `ValidateNested`, and so does a field
+	// inside an element.
+	const onArray =
+		typeof path.at(-1) === "number" &&
+		!(zodIssue.code === "invalid_type" && zodIssue.expected === "object");
 	const found =
 		zodIssue.code === "invalid_type"
 			? wrongType(zodIssue, issue)
 			: [toFieldIssue(zodIssue)];
 
 	return found.map((fieldIssue) => ({
-		path: typeof path.at(-1) === "number" ? path.slice(0, -1) : path,
+		path: onArray ? path.slice(0, -1) : path,
 		// The issues of a wrong type share one Zod message, except "not empty".
 		message:
 			zodIssue.code === "invalid_type" &&
