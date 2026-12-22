@@ -100,7 +100,7 @@
 	},
 	"standards": {
 		"stack": "nest",
-		"migration": "0012",
+		"migration": "0013",
 		"base": null
 	}
 }
