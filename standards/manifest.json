@@ -58,7 +58,7 @@
 		{
 			"path": "standards/migrations/0008-brazilian-utilities-and-local-storage.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "23a0282493ce76c60e409249c710764f2ec5ca0e5decca6184369b0c62e78de9"
+			"sha256": "826d6d23842a75d74cd7edd55eaeab18cee4ce2d87c6c849e9970b31ff642595"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
@@ -179,7 +179,7 @@
 		{
 			"path": "src/features/shared/utils/formatters/formatInTimeZone.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "9af79a7ffe368523f4dde46cf5ab96ab757dcbe4202ede784f3b6c664b2c81c8"
+			"sha256": "14e74c132fe4d5104bd240016a82543e7b8340795e543457066374c8d32e7ab8"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/index.ts",
@@ -219,7 +219,7 @@
 		{
 			"path": "src/features/shared/utils/formatters/toDateTime.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "3412351cf7b227d88b615abc39b37a6b48b0119dc8b83b60450bcf78b7ee7134"
+			"sha256": "c898faa63584118b7337e3d7c7e88f105d8568f4a14feeab197bb257f2e210ac"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toDateTime.ts",
@@ -289,7 +289,7 @@
 		{
 			"path": "src/features/shared/utils/parser/hasMinusSign.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "ddabab87356107b98a4b617623f904b1eba342adbf05b8672189904ecd52f9c2"
+			"sha256": "61f51d886f520bbc8650f11a47184d80b08c656cea571e0f670fc9784f35b3ef"
 		},
 		{
 			"path": "src/features/shared/utils/parser/index.ts",
@@ -309,7 +309,7 @@
 		{
 			"path": "src/features/shared/utils/parser/parseCents.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "4613f5dc7c922e1348a92f8e53fa10a6278d2bc355f15dd0aefc8f9f73844c5d"
+			"sha256": "36c280934476840c58e0191daa17ee4263f63c5f36962cad016d6925db77222e"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseCents.ts",
@@ -319,7 +319,7 @@
 		{
 			"path": "src/features/shared/utils/parser/parseNumber.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "18967d6ac25627e6df496bbbe6c36c1822a447fa9a3cc6d68dea4d12d72c7c9f"
+			"sha256": "8b0f5720ac572472e403d67ce5ffbcd2cbcd3ecc17d18957525dadcd9bb72695"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseNumber.ts",
@@ -419,7 +419,7 @@
 		{
 			"path": "src/features/shared/schemas/primitives.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "b9d43210662921e692a733c8c0edcff5ec3958cd80808c5aa809dcb8deb3a58a"
+			"sha256": "41bbaa38e0c293f4dd0f8e4c7880a717674d61ac1d30a38b57bfe26fec985ec8"
 		},
 		{
 			"path": "src/features/shared/schemas/primitives.ts",

@@ -30,7 +30,7 @@ Valid documents were refused, amounts lost their sign or their decimal dot, date
 2. Add `export * from "./storage";` to `src/features/shared/utils/index.ts` if it isn't there.
 3. If your sensitive list names the date formatters one by one (`vitest.config.ts` and `docs/testing-stack.md`), add `formatInTimeZone.ts`, and `utils/storage/storedValue.ts` if it isn't listed.
 4. Check the callers of the functions above:
-   - a value read with `parseCents` or `parseNumber` can now be negative;
+   - a value read with `parseCents`, `parseNumber` or `parseBRLInput` can now be negative;
    - a date formatter used for another region needs `{ timeZone }`, and a date in a format other than ISO 8601 has to be converted first;
    - a screen that reads `useLocalStorage` in server rendering shows the initial value for one render.
 5. Set `standards.migration` in `package.json` to `"0008"`.
