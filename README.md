@@ -184,6 +184,12 @@ docker run --rm --env-file <file> <image> ./node_modules/.bin/prisma migrate dep
 
 On `SIGTERM` the API closes the server, answers the requests still running, closes the database connections and exits with code 0. That is quick, except during a database outage, when it takes over 30 seconds (see "Health checks"). Docker kills a container after 10 seconds by default, so `docker-compose.yml` sets `stop_grace_period: 40s`. Give it 40 seconds elsewhere too: `docker run --stop-timeout 40`, `terminationGracePeriodSeconds` on Kubernetes (default 30) or `stopTimeout` on Amazon ECS (default 30). Where it can't be raised, the process is killed during an outage and its running requests are lost.
 
+Three cases don't end that way:
+
+- A client that sent only part of a request holds the stop until the container is killed. A proxy that reads whole requests before passing them on avoids it.
+- A `SIGTERM` in the first moments of the API's start, before it listens for signals, is ignored: the API starts, and is killed when the time runs out.
+- With `docker run --init`, or wherever Node isn't PID 1, a clean stop exits with code 143 instead of 0.
+
 A stop during a migration lets it finish, and then doesn't start the API. If the time runs out first, the container is killed, but **Postgres may still finish and commit the migration while Prisma has it as failed**, and the next start refuses to go on (`P3009`). Check what it changed in the database, then run `./node_modules/.bin/prisma migrate resolve` with `--applied <migration>` or `--rolled-back <migration>`.
 
 ### Container health check
