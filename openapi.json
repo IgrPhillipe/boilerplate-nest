@@ -1166,7 +1166,7 @@
             "type": "string"
           },
           "details": {
-            "description": "Extra context. A VALIDATION_ERROR about fields carries `fields` and `issues`.",
+            "description": "Extra context. A VALIDATION_ERROR about fields carries `fields`.",
             "anyOf": [
               {
                 "type": "object",
@@ -1180,84 +1180,10 @@
                       }
                     },
                     "description": "Each invalid field's messages, by dotted path"
-                  },
-                  "issues": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": [
-                              "invalid",
-                              "isNotEmpty",
-                              "isString",
-                              "isBoolean",
-                              "isInt",
-                              "isNumber",
-                              "min",
-                              "max",
-                              "minLength",
-                              "maxLength",
-                              "isEmail",
-                              "isUuid",
-                              "isIn",
-                              "isArray",
-                              "arrayNotEmpty",
-                              "arrayMaxSize",
-                              "arrayUnique",
-                              "isIso8601",
-                              "isDateTime",
-                              "nestedValidation",
-                              "whitelistValidation"
-                            ]
-                          },
-                          "params": {
-                            "description": "The values the message names, such as `{ min: 8 }`",
-                            "type": "object",
-                            "additionalProperties": {
-                              "anyOf": [
-                                {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "number"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "array",
-                                  "items": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "number"
-                                      }
-                                    ]
-                                  }
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        "required": [
-                          "code"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "description": "Each invalid field's codes, by the same paths and in the same order"
                   }
                 },
                 "required": [
-                  "fields",
-                  "issues"
+                  "fields"
                 ],
                 "additionalProperties": false
               },
