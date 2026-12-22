@@ -8,7 +8,7 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "6678a2a9cb80b604ed337f2ff9dc60a0277f5ed8ae15e492cf304adbbbb34150"
+			"sha256": "42f1712a5ec769c75444bf80a04af31c3dce013f7cf04b6fd90c17b48cd80ea3"
 		},
 		{
 			"path": "standards/pull-standards.mjs",
@@ -124,7 +124,7 @@
 		{
 			"path": ".agents/skills/sync-boilerplate/SKILL.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "546225159f9ac125b2071c9e4dd14b31e51f0454b383d0d27263ed87c38a350a"
+			"sha256": "ddb9638fe43f43bf2885d104a9f61bb82a88972ffb057f3da86def6f8ca5bb0b"
 		},
 		{
 			"path": "CLAUDE.md",

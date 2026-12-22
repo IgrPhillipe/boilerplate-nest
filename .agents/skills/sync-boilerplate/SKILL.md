@@ -23,7 +23,7 @@ When it refuses, fix what it names in the project and run it again; don't delete
 
 - **REPLACED files:** these held the project's own content. Show the user each `git diff <path>`. To keep the project's version, `git checkout -- <path>` and add the path to `standards.exclude`; to keep part of it, move that part somewhere the standard doesn't own.
 - **Files no longer shared:** delete the ones the project never changed and nothing uses; ask about the rest.
-- Run `node standards/check-standards.mjs`, then commit everything in one commit, such as `chore: sync the shared standard`.
+- Run `node standards/check-standards.mjs`, then commit only the files the pull listed, in one commit, such as `chore: sync the shared standard`. Other files that show up as untracked were hidden by the project's own `.gitignore`: keep that one, as above, before you commit.
 
 ## 3. Apply the pending migrations
 

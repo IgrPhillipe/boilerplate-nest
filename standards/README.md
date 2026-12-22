@@ -33,7 +33,7 @@ pnpm standards:pull ../my-app                  # --stack <stack> if it has no "s
 
 The pull:
 
-- copies the shared files of the app's stack and the manifest, keeping file modes, except those in `standards.exclude`; from an entry with `"block": true` it replaces only the shared block;
+- copies the shared files of the app's stack and the manifest, with the file modes of the boilerplate, except those in `standards.exclude`; from an entry with `"block": true` it replaces only the shared block;
 - sets `standards.base` and adds the `standards` scripts to `package.json`, leaving `standards.migration` to the skill;
 - lists the files it replaced although the app had changed or owned them, and those no longer shared, which it never deletes;
 - changes nothing when the app or the checkout has uncommitted changes, when a file in its way isn't committed or is a symbolic link, or when the app is a boilerplate or of an unknown stack.
