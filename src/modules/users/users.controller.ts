@@ -144,6 +144,7 @@ export class UsersController {
 	})
 	@SerializeOptions({ schema: userSchema })
 	@ApiOkResponse({ standardSchema: userSchema })
+	@ApiBadRequestResponse({ description: "Invalid ID" })
 	@ApiForbiddenResponse({
 		description: "Not your account, whether or not the ID exists",
 	})
@@ -204,6 +205,7 @@ export class UsersController {
 		summary: "Delete user by ID (admins: anyone; users: themselves)",
 	})
 	@ApiNoContentResponse({ description: "User deleted" })
+	@ApiBadRequestResponse({ description: "Invalid ID" })
 	@ApiForbiddenResponse({ description: "Not your account" })
 	@ApiNotFoundResponse({ description: "User not found" })
 	async remove(

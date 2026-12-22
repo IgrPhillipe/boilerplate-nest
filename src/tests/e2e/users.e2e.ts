@@ -693,6 +693,79 @@ describe("Users", () => {
 			expect(response.status).toBe(404);
 		});
 	});
+
+	describe("an id with a control character", () => {
+		const badRequest = {
+			statusCode: 400,
+			code: "VALIDATION_ERROR",
+			details: { fields: { id: ["Control characters are not allowed"] } },
+		};
+
+		test.each([
+			{
+				route: "GET /users/%00",
+				method: "get",
+				path: () => "/users/%00",
+				body: undefined,
+			},
+			{
+				route: "GET /users/:id",
+				method: "get",
+				path: () => `/users/${user.id}%00`,
+				body: undefined,
+			},
+			{
+				route: "PUT /users/:id",
+				method: "put",
+				path: () => `/users/${user.id}%00`,
+				body: {},
+			},
+			{
+				route: "PATCH /users/:id/password",
+				method: "patch",
+				path: () => `/users/${user.id}%00/password`,
+				body: { password: "Fixture-password-2" },
+			},
+			{
+				route: "DELETE /users/:id",
+				method: "delete",
+				path: () => `/users/${user.id}%00`,
+				body: undefined,
+			},
+		] as const)(
+			"answers 400 when an admin sends it to $route",
+			async ({ method, path, body }) => {
+				const api = t.api();
+
+				const response = await api[method](path())
+					.auth(admin.token, { type: "bearer" })
+					.send(body);
+
+				expect(response.status).toBe(400);
+				expect(response.body).toMatchObject(badRequest);
+			},
+		);
+
+		test("answers a user the same 400 whether or not the rest of the id exists", async () => {
+			const read = (id: string) =>
+				t.api().get(`/users/${id}%00`).auth(user.token, { type: "bearer" });
+
+			const responses = [await read(other.id), await read("missing")];
+
+			expect(responses[0].body).toMatchObject(badRequest);
+			expect(responses[1].body).toEqual(responses[0].body);
+		});
+
+		test("answers a user the usual 403 on the route that is only for admins", async () => {
+			const response = await t
+				.api()
+				.patch(`/users/${other.id}%00/password`)
+				.auth(user.token, { type: "bearer" })
+				.send({ password: "Fixture-password-2" });
+
+			expect(response.status).toBe(403);
+		});
+	});
 });
 
 describe("Users responses", () => {
