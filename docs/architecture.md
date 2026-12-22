@@ -108,6 +108,8 @@ Tables and columns keep the Prisma model and field names (`User`, `createdAt`), 
 
 Users are soft-deleted (`deletedAt`). Email uniqueness is a partial unique index (`WHERE "deletedAt" IS NULL`, Prisma's `partialIndexes` preview), so a deleted user's email can be registered again.
 
+Emails are stored without spaces around them and with `A` to `Z` in lower case (`normalizeEmail`, `src/common/utils/`), so that index also refuses two emails that differ only in that. The `CHECK` constraint `User_email_normalized_check` has the same rule in SQL and stops a write that skips the function. Prisma can't declare a `CHECK`, so it is only in the migration; `prisma migrate diff` ignores it, while an index on `lower(email)` would show as drift.
+
 ---
 
 ## Common
@@ -126,7 +128,7 @@ common/
 ├── middlewares/                    # NestJS middlewares (empty for now)
 ├── pipes/                          # SchemaValidationPipe and its 400, findUnvalidatedParams, findUnserializedHandlers
 ├── schemas/                        # shared Zod schemas (dateTimeSchema, textSchema)
-├── utils/                          # shared pure helpers (empty for now)
+├── utils/                          # shared pure helpers (normalizeEmail)
 └── index.ts
 ```
 
@@ -138,8 +140,8 @@ Import via `@/common/*`.
 
 JWT-based auth with access + refresh token flow in `src/modules/auth/`:
 
-- **Login** — `AuthService.validateUser` checks email and password with Argon2. Unknown emails are verified against a dummy hash so response time does not reveal them. `POST /auth/login` is rate-limited per IP (`LOGIN_RATE_LIMIT` per `LOGIN_RATE_TTL_MS`, `@nestjs/throttler`)
-- **JWT access strategy** — protects all routes by default (global `JwtAuthGuard`). It loads the user on every request, so tokens of deleted users stop working, and puts `{ userId, email, role }` on the request
+- **Login** — `AuthService.validateUser` looks the email up in its stored form, so its case and the spaces around it don't matter, and checks the password with Argon2. Unknown emails are verified against a dummy hash so response time does not reveal them. `POST /auth/login` is rate-limited per IP (`LOGIN_RATE_LIMIT` per `LOGIN_RATE_TTL_MS`, `@nestjs/throttler`)
+- **JWT access strategy** — protects all routes by default (global `JwtAuthGuard`). It loads the user on every request, so tokens of deleted users stop working and the email in the token is never compared with the database, and puts `{ userId, email, role }` on the request
 - **JWT refresh strategy** — used only on the refresh endpoint. Refresh tokens are stored hashed and rotated on every refresh; each token carries a random `jti`
 - **Roles** — `RolesGuard` runs after the JWT guard and enforces `@Roles(Role.ADMIN)`. Creating users is admin-only. Admins can update or delete anyone; users can update or delete only themselves and cannot change roles. Changing a password clears the stored refresh token
 - `@Public()` decorator opts a route out of JWT protection
@@ -166,7 +168,7 @@ JWT secrets must be at least 32 characters and differ from each other; in produc
 
 `config.ts` resolves the database connection once, for the app (`validateEnv`), the seed (`validateSeedEnv`) and the Prisma CLI (`databaseUrlFrom`, in `prisma.config.ts`), with `DB_SSL_MODE` and `DB_SSL_CA` applied to the URL. The CLI gets its own spelling: its engine accepts any certificate unless the URL says `sslaccept=strict`, and takes the CA from `sslcert`, while `pg` takes it from `sslrootcert`. Prisma Studio runs on another driver (`postgres`), so `databaseUrlFrom` tells it apart by the arguments and gives it a third spelling, with the private CA trusted by the Studio process; the URL never goes in the arguments. `createPrismaAdapter` (`src/infra/prisma/adapter.ts`) passes the `?schema=` of the URL to the client.
 
-The seed script validates `ADMIN_EMAIL` and `ADMIN_PASSWORD` with `validateSeedEnv`, which refuses the `.env.example` password unless `NODE_ENV` is `development` or `test`.
+The seed script normalizes `ADMIN_EMAIL` like any other email and validates it and `ADMIN_PASSWORD` with `validateSeedEnv`, which refuses the `.env.example` password unless `NODE_ENV` is `development` or `test`.
 
 ---
 

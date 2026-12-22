@@ -87,7 +87,7 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 - `pnpm openapi:export`: write `openapi.json`, the API contract; `pnpm openapi:check` fails when it is stale. Neither needs a database or `.env`
 - `pnpm test`: run the rule tests (`src/**/*.spec.ts`)
 - `pnpm test:e2e`: run the contract tests (`src/tests/e2e/*.e2e.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run, and always connect with `DB_*`, never with `DATABASE_URL`
-- `pnpm test:coverage`: run both, with 90% line and branch thresholds per file on the auth module, the permission rules, the request validation and the error handling
+- `pnpm test:coverage`: run both, with 90% line and branch thresholds per file on the auth module, the permission rules, the request validation, the stored form of emails and the error handling
 - `pnpm lint`: run Biome and ESLint
 - `pnpm check`: check the shared files (`pnpm standards`), lint, type-check and test without changing files (runs on `git push` through Husky)
 - `pnpm validate`: format, fix lint issues and type-check
