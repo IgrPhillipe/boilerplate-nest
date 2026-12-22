@@ -11,6 +11,7 @@ Every file listed in `manifest.json`: this folder (the check script and the shar
 ## The checks
 
 - `pnpm check` starts with `pnpm standards`, which fails when a shared file differs from the manifest. A shared file can't change by accident in one repository.
+- The `Standards` workflow fails on an action that isn't pinned by its commit SHA (`docs/standards.md`, "CI").
 - The `Standards` workflow runs commitlint over every commit of a pull request (except Dependabot's), so a commit made where the `commit-msg` hook isn't installed still gets checked.
 - It also runs `node standards/check-standards.mjs --siblings`, which compares this manifest with the other two boilerplates'. On a pull request it compares with the sibling branch of the same name when there is one, and only warns. On `main` and in the weekly run it fails when the three differ, after giving the sibling merges ten minutes to land; if one lands later, re-run the workflow on the `main` that went red (Actions → Standards → Run workflow). It runs only in the boilerplates themselves (`IgrPhillipe/boilerplate-*`), never in an app made from them. It asks git which commit each sibling branch is on and downloads that commit's manifest from GitHub, as data: it runs nothing it downloads and needs no token.
 

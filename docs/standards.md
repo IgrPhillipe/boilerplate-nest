@@ -126,6 +126,14 @@ Biome's `useFilenamingConvention` checks the case of every file name: kebab-case
 
 What to test and how to write a test is in `docs/testing.md`, the same in every boilerplate. How this stack meets it (runners, the sensitive list, the test app, commands) is in `docs/testing-stack.md`.
 
+## CI
+
+Besides each stack's type check, lint, tests and build, the CI of every project checks three things:
+
+- **Known advisories:** `pnpm audit --prod --audit-level=high`, in a job of its own (`audit`), so a new advisory is told apart from a broken change. It can turn red with no change of yours: fix it in a pull request of its own, by updating the package or, when its parent doesn't allow the patched version yet, with an entry in `overrides` in `pnpm-workspace.yaml`, as narrow as possible and with a comment naming the advisory and when it can go. Ignore an advisory only when no version fixes it, and say so in the pull request.
+- **Migration drift** (projects with a Prisma schema): `pnpm db:drift` fails when the schema and the migrations differ. Prisma applies the migrations to the database of `SHADOW_DATABASE_URL` and wipes it, so give it an empty one of its own, never one that holds data.
+- **Pinned actions:** every `uses:` in a workflow names a full commit SHA (a Docker image, its digest), with the version in a comment, which Dependabot keeps current. The `Standards` workflow fails on any other form.
+
 ## Runtime
 
 - Node is the current active LTS, pinned in `.nvmrc` and `engines`. Move to the new LTS every October, in the three boilerplates together.
