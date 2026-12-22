@@ -31,7 +31,7 @@ export class AppService {
 		const failure = await Promise.race([this.databaseCheck, timeout]);
 		clearTimeout(timer);
 
-		if (failure) {
+		if (failure !== undefined) {
 			throw new ServiceUnavailableException("The database isn't ready", {
 				cause: failure,
 			});
