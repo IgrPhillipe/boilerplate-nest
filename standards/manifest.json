@@ -93,7 +93,7 @@
 		{
 			"path": "standards/eslint.tests.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "1a7cc1525de8f76a203682fc0d311d61300f64a0548e72233ee6ea0da77cf84a"
+			"sha256": "9ae2ebb4e7a2723cddd0b9c0d40bac304bde8f28e569448f803df05b1e9f6c23"
 		},
 		{
 			"path": "standards/eslint.e2e.mjs",
