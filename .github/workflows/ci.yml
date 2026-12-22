@@ -63,3 +63,50 @@ jobs:
       - run: pnpm db:generate
       # Rule and contract tests together, with the coverage thresholds.
       - run: pnpm test:coverage
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: api-ci
+      API: api-ci
+      DB: db-ci
+      NETWORK: ci
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag "$IMAGE" .
+      # An internal network has no way out: the start must need nothing but the
+      # database, such as a download of Prisma's engine.
+      - name: Start a Postgres with an empty database
+        run: |
+          docker network create --internal "$NETWORK"
+          docker run --detach --name "$DB" --network "$NETWORK" \
+            --env POSTGRES_PASSWORD=postgres --env POSTGRES_DB=api postgres:17-alpine
+          # Over TCP: the temporary server of the first start only has a socket.
+          timeout 60 sh -c 'until docker exec "$DB" pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done'
+      - name: Start the API, which migrates the database
+        run: |
+          docker run --detach --name "$API" --network "$NETWORK" \
+            --env PORT=3001 --env DB_HOST="$DB" --env DB_PORT=5432 \
+            --env DB_USER=postgres --env DB_PASSWORD=postgres --env DB_NAME=api \
+            --env JWT_ACCESS_SECRET="$(openssl rand -hex 32)" \
+            --env JWT_REFRESH_SECRET="$(openssl rand -hex 32)" \
+            --env JWT_ACCESS_EXPIRES_IN=15m --env JWT_REFRESH_EXPIRES_IN=7d \
+            "$IMAGE"
+      - name: /health/ready answers and the container is healthy
+        run: |
+          timeout 60 sh -c 'until docker exec "$API" wget -q -O - http://127.0.0.1:3001/health/ready; do
+            [ "$(docker inspect --format "{{.State.Running}}" "$API")" = true ] || exit 1
+            sleep 1
+          done'
+          timeout 60 sh -c 'until [ "$(docker inspect --format "{{.State.Health.Status}}" "$API")" = healthy ]; do sleep 1; done'
+      - name: SIGTERM ends the container with exit code 0
+        run: |
+          docker stop "$API"
+          code="$(docker inspect --format '{{.State.ExitCode}}' "$API")"
+          echo "Exit code: $code"
+          test "$code" = 0
+      - if: failure()
+        run: |
+          docker logs "$API" || true
+          docker logs "$DB" || true
