@@ -56,7 +56,7 @@ The JWT secrets must be at least 32 characters and different from each other. Th
 
 ### Database connection
 
-The app, the seed and the Prisma CLI connect to the same database: `DATABASE_URL` when it is set, and the `DB_*` variables otherwise. The database is one host and port: unix sockets written with an empty host and host lists aren't supported. `DB_HOST` takes a name or an IP address; Prisma Studio doesn't reach an IPv6 address. Set SSL with `DB_SSL_MODE`, whichever of the two you use:
+The app, the seed and the Prisma CLI connect to the same database: `DATABASE_URL` when it is set, and the `DB_*` variables otherwise. The database is one host and port: unix sockets written with an empty host and host lists aren't supported. `DATABASE_URL` must name the database, and the name can't hold `#`, `?` or `/`. `DB_HOST` takes a name or an IP address; Prisma Studio doesn't reach an IPv6 address. Set SSL with `DB_SSL_MODE`, whichever of the two you use:
 
 | `DB_SSL_MODE` | Connection                                                                                                               |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------ |

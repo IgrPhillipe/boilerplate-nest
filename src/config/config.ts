@@ -91,6 +91,20 @@ const isPostgresUrl = (value: string) => {
 	);
 };
 
+/**
+ * Whether a URL names a database, the same one for `pg`, which keeps `%26` and
+ * the like, and for Prisma's engine, which decodes it.
+ */
+const namesDatabase = (url: string) => {
+	const path = new URL(url).pathname.slice(1);
+	try {
+		const name = decodeURIComponent(path);
+		return decodeURI(path) === name && isDatabaseName(name);
+	} catch {
+		return false;
+	}
+};
+
 const sslSchema = z.object({
 	DB_SSL_MODE: optional.pipe(
 		z
@@ -112,9 +126,15 @@ const urlSchema = sslSchema.extend({
 	DATABASE_URL: z
 		.string()
 		.trim()
+		.refine(isPostgresUrl, {
+			error:
+				'DATABASE_URL must be a postgresql:// URL with one host, no "#", and special characters in the user and password percent-encoded; host lists and unix sockets written with an empty host are not supported',
+			// The next check parses it.
+			abort: true,
+		})
 		.refine(
-			isPostgresUrl,
-			'DATABASE_URL must be a postgresql:// URL with one host, no "#", and special characters in the user and password percent-encoded; host lists and unix sockets written with an empty host are not supported',
+			namesDatabase,
+			'DATABASE_URL must name a database, without "#", "?" or "/" in the name, and with "@", "&", "+" and the like written as they are',
 		),
 });
 

@@ -165,6 +165,38 @@ describe("DB_NAME", () => {
 	);
 });
 
+describe("the database name of DATABASE_URL", () => {
+	const server = "postgresql://app:s3cret-password@db.example.com";
+
+	test.each([
+		"",
+		"/",
+		"/app/",
+		"/app/other",
+		"/app%2Fother",
+		"/app%231",
+		"/app%3F",
+		"/a%26b",
+		"/a%zz",
+		"?schema=public",
+	])("is refused when the URL ends in %j", (end) => {
+		const source = withoutParts({ DATABASE_URL: `${server}${end}` });
+
+		expect(() => validateEnv(source)).toThrow(/DATABASE_URL must name/);
+		expect(() => validateEnv(source)).not.toThrow("s3cret-password");
+		expect(() => databaseUrlFrom(source)).toThrow(/DATABASE_URL must name/);
+	});
+
+	test.each(["/my%20app", "/a&b@c", "/caf%C3%A9"])(
+		"is accepted when the URL ends in %j",
+		(end) => {
+			const source = withoutParts({ DATABASE_URL: `${server}${end}` });
+
+			expect(() => validateEnv(source)).not.toThrow();
+		},
+	);
+});
+
 const LIFETIMES = ["JWT_ACCESS_EXPIRES_IN", "JWT_REFRESH_EXPIRES_IN"] as const;
 
 /** `buildEnv` without any `DB_*` variable. */
