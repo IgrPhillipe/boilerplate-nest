@@ -3,14 +3,11 @@ import { Writable } from "node:stream";
 
 import { pinoHttp } from "pino-http";
 import request from "supertest";
-import { describe, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 import { buildLoggerOptions } from "./app.logger";
 
-const SECRETS = ["Bearer access-token", "session=abc", "refresh=xyz"];
-
-/** Serves one request through the production logger and returns what it logged. */
-const logOneRequest = async () => {
+test("a logged request keeps its credentials and its body out of the log", async () => {
 	const lines: string[] = [];
 	const destination = new Writable({
 		write: (chunk: Buffer, _encoding, done) => {
@@ -18,30 +15,24 @@ const logOneRequest = async () => {
 			done();
 		},
 	});
-	const { pinoHttp: options } = buildLoggerOptions("production");
-	const logger = pinoHttp(options, destination);
+	const logger = pinoHttp(
+		buildLoggerOptions("production").pinoHttp,
+		destination,
+	);
 	const server = createServer((req, res) => {
+		// As the body parser of the app leaves it.
+		Object.assign(req, { body: { password: "secret-password" } });
 		logger(req, res);
-		res.setHeader("Set-Cookie", SECRETS[2]);
-		res.end("ok");
+		res.setHeader("Set-Cookie", "refresh=secret-refresh");
+		res.end();
 	});
 
 	await request(server)
-		.get("/users")
-		.set("Authorization", SECRETS[0])
-		.set("Cookie", SECRETS[1]);
+		.post("/auth/login")
+		.set("Authorization", "Bearer secret-token")
+		.set("Cookie", "session=secret-session");
 
-	return lines.join("");
-};
-
-describe("buildLoggerOptions", () => {
-	test("a logged request keeps its credentials out of the log", async () => {
-		const log = await logOneRequest();
-
-		expect(log).toContain('"url":"/users"');
-		for (const secret of SECRETS) expect(log).not.toContain(secret);
-		expect(log).toContain('"authorization":"[Redacted]"');
-		expect(log).toContain('"cookie":"[Redacted]"');
-		expect(log).toContain('"set-cookie":"[Redacted]"');
-	});
+	const log = lines.join("");
+	expect(log).toContain('"url":"/auth/login"');
+	expect(log).not.toContain("secret-");
 });
