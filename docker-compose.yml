@@ -1,6 +1,9 @@
 services:
   api:
     build: .
+    # Stopping waits for the queries that are running, which in a database outage
+    # takes over 30 seconds (SILENCE_TIMEOUT_MS). Docker kills after 10.
+    stop_grace_period: 40s
     ports:
       - "${PORT:-3001}:${PORT:-3001}"
     env_file: .env

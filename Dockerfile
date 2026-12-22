@@ -33,4 +33,8 @@ COPY --from=builder --chown=node:node /app/src/config/config.ts ./src/config/con
 COPY --from=builder --chown=node:node /app/prisma.config.ts /app/package.json ./
 COPY --from=builder --chown=node:node /app/scripts/docker-start.sh ./scripts/docker-start.sh
 USER node
+# Liveness only: `/health` never asks the database, so an outage of the database
+# doesn't get the app restarted. `-Y off` keeps a proxy variable out of it.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
+  CMD wget -q -Y off -T 4 -O /dev/null "http://127.0.0.1:$PORT/health"
 CMD ["sh", "scripts/docker-start.sh"]
