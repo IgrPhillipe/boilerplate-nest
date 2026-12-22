@@ -65,7 +65,7 @@ The app, the seed and the Prisma CLI connect to the same database: `DATABASE_URL
 | `disable`     | No SSL                                                                                                                   |
 | unset         | The SSL settings of `DATABASE_URL` (`sslmode=require` checks the certificate); without any, the app connects without SSL |
 
-With `verify-full`, `DB_SSL_CA` is the path of the CA certificate of a server signed by a private one, as several hosted databases are. In Docker, mount that file into the container.
+`pnpm db:studio` follows these settings too; with `--url`, Studio takes that URL as it is instead. With `verify-full`, `DB_SSL_CA` is the path of the CA certificate of a server signed by a private one, as several hosted databases are. In Docker, mount that file into the container.
 
 ### Running
 

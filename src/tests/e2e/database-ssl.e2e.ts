@@ -1,4 +1,6 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
+import { type AddressInfo, createServer } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -44,9 +46,66 @@ const connectCli = async (env: Record<string, string>) => {
 	return server.take();
 };
 
+const freePort = async () => {
+	const probe = createServer().listen(0, "127.0.0.1");
+	await once(probe, "listening");
+	const { port } = probe.address() as AddressInfo;
+	probe.close();
+	await once(probe, "close");
+	return port;
+};
+
+/** Runs Prisma Studio, as `pnpm db:studio` does, and sends it one query. */
+const connectStudio = async (env: Record<string, string>) => {
+	const port = await freePort();
+	// Node itself, with no `pnpm` in between, so that `kill` reaches Studio.
+	const studio = spawn(
+		process.execPath,
+		[
+			"node_modules/prisma/build/index.js",
+			"studio",
+			"--port",
+			String(port),
+			"--browser",
+			"none",
+		],
+		{
+			env: { ...process.env, ...env, CHECKPOINT_DISABLE: "1" },
+			stdio: ["ignore", "pipe", "ignore"],
+			// Ends it even if this process can't.
+			timeout: 15_000,
+			killSignal: "SIGKILL",
+		},
+	);
+	const exited = once(studio, "exit");
+
+	try {
+		let output = "";
+		for await (const chunk of studio.stdout) {
+			output += String(chunk);
+			if (output.includes("running at")) break;
+		}
+		expect(output).toContain("running at");
+		// The server hangs up, and the driver may go on retrying: don't wait long.
+		await fetch(`http://localhost:${port}/bff`, {
+			method: "POST",
+			body: JSON.stringify({
+				procedure: "query",
+				query: { sql: "SELECT 1", parameters: [] },
+			}),
+			signal: AbortSignal.timeout(3000),
+		}).catch(() => undefined);
+	} finally {
+		studio.kill("SIGKILL");
+		await exited;
+	}
+	return server.take();
+};
+
 describe.each([
 	["the app", connectApp],
 	["the Prisma CLI", connectCli],
+	["Prisma Studio", connectStudio],
 ])("database SSL in %s", (_, connect) => {
 	test("refuses an untrusted certificate with DB_SSL_MODE=verify-full", async () => {
 		const env = {

@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
-import { isIPv6 } from "node:net";
+import { existsSync, readFileSync } from "node:fs";
+import { isIP, isIPv6 } from "node:net";
 import { resolve } from "node:path";
+import tls from "node:tls";
 
 import { z } from "zod";
 
@@ -210,6 +211,34 @@ const withSslMode = ({
 };
 
 /**
+ * The same connection for Prisma Studio, which runs on `postgres`, not on the
+ * engine: it checks the certificate only for `verify-full`, `require` is its
+ * no-verify, and it reads no CA file, so the CA is trusted by the whole process.
+ * For an IP address it gives Node no name, and Node would check `localhost`.
+ */
+const toStudioUrl = (url: string) => {
+	const parsed = new URL(url);
+	const params = parsed.searchParams;
+	const mode = params.get("sslmode");
+	if (!asksForSsl(params) || mode === "disable") return url;
+
+	const ca = params.get("sslrootcert");
+	if (ca) tls.setDefaultCACertificates([readFileSync(ca, "utf8")]);
+	const { hostname } = parsed;
+	if (isIP(hostname)) {
+		const check = tls.checkServerIdentity;
+		tls.checkServerIdentity = (_, cert) => check(hostname, cert);
+	}
+	params.set("sslmode", mode === "no-verify" ? "require" : "verify-full");
+	// It would send these to the server, which refuses them.
+	for (const name of ["sslnegotiation", "sslrootcert", "uselibpqcompat"]) {
+		params.delete(name);
+	}
+
+	return parsed.toString();
+};
+
+/**
  * The same connection for the Prisma CLI, whose engine reads SSL its own way: it
  * knows `disable`, `prefer` and `require`, takes the CA from `sslcert`, and
  * accepts any certificate unless `sslaccept=strict`.
@@ -396,19 +425,29 @@ export const validateSeedEnv = (
 	return { ...first, ...second };
 };
 
+/** Whether the arguments of `prisma` run Studio, found as the CLI finds it. */
+const isStudio = (args: string[]) =>
+	args.find(
+		(arg, i) =>
+			!arg.startsWith("-") &&
+			!["--config", "--telemetry-information"].includes(args[i - 1] ?? ""),
+	) === "studio";
+
 /**
- * The database URL for the Prisma CLI, or undefined when neither `DATABASE_URL`
- * nor every `DB_*` variable is set (enough for `prisma generate`).
+ * The database URL for the Prisma CLI run with `args`, or undefined when neither
+ * `DATABASE_URL` nor every `DB_*` variable is set (enough for `prisma generate`).
  */
 export const databaseUrlFrom = (
 	source: Record<string, unknown>,
+	args: string[] = [],
 ): string | undefined => {
 	const hasParts = PART_NAMES.every((name) => isSet(source[name]));
 	if (!isSet(source.DATABASE_URL) && !hasParts) return undefined;
 
 	const database = parseDatabase(source);
 	const { second } = unwrap({ success: true, data: null }, database);
-	return toPrismaCliUrl(second.DATABASE_URL);
+	const toUrl = isStudio(args) ? toStudioUrl : toPrismaCliUrl;
+	return toUrl(second.DATABASE_URL);
 };
 
 /** Default dev origins: the boilerplate-next (3000) and boilerplate-vite (5173) dev servers. */

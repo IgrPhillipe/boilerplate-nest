@@ -163,7 +163,7 @@ Never read `process.env` directly outside of `config.ts`, and never read config 
 
 JWT secrets must be at least 32 characters and differ from each other; in production, placeholders such as the `.env.example` values are refused. The token lifetimes need a unit and at least one second.
 
-`config.ts` resolves the database connection once, for the app (`validateEnv`), the seed (`validateSeedEnv`) and the Prisma CLI (`databaseUrlFrom`, in `prisma.config.ts`), with `DB_SSL_MODE` and `DB_SSL_CA` applied to the URL. The CLI gets its own spelling: its engine accepts any certificate unless the URL says `sslaccept=strict`, and takes the CA from `sslcert`, while `pg` takes it from `sslrootcert`. `createPrismaAdapter` (`src/infra/prisma/adapter.ts`) passes the `?schema=` of the URL to the client.
+`config.ts` resolves the database connection once, for the app (`validateEnv`), the seed (`validateSeedEnv`) and the Prisma CLI (`databaseUrlFrom`, in `prisma.config.ts`), with `DB_SSL_MODE` and `DB_SSL_CA` applied to the URL. The CLI gets its own spelling: its engine accepts any certificate unless the URL says `sslaccept=strict`, and takes the CA from `sslcert`, while `pg` takes it from `sslrootcert`. Prisma Studio runs on another driver (`postgres`), so `databaseUrlFrom` tells it apart by the arguments and gives it a third spelling, with the private CA trusted by the Studio process; the URL never goes in the arguments. `createPrismaAdapter` (`src/infra/prisma/adapter.ts`) passes the `?schema=` of the URL to the client.
 
 The seed script validates `ADMIN_EMAIL` and `ADMIN_PASSWORD` with `validateSeedEnv`, which refuses the `.env.example` password unless `NODE_ENV` is `development` or `test`.
 

@@ -438,6 +438,48 @@ describe("database SSL", () => {
 	});
 
 	test.each([
+		["studio"],
+		["--config", "prisma.config.ts", "studio", "--port", "5555"],
+	])("gives Prisma Studio its own spelling, run as %s %s", (...args) => {
+		const source = buildEnv({ DB_SSL_MODE: "verify-full" });
+
+		const url = databaseUrlFrom(source, args) ?? "";
+
+		expect(sslParams(url)).toMatchObject({ sslmode: "verify-full" });
+		expect(sslParams(url)).not.toHaveProperty("sslaccept");
+	});
+
+	test.each([
+		["DB_SSL_MODE=no-verify", { DB_SSL_MODE: "no-verify" }, "require"],
+		["DB_SSL_MODE=disable", { DB_SSL_MODE: "disable" }, "disable"],
+	])("tells Studio the same with %s", (_, overrides, sslmode) => {
+		const url = databaseUrlFrom(buildEnv(overrides), ["studio"]) ?? "";
+
+		expect(sslParams(url)).toMatchObject({ sslmode });
+	});
+
+	test("tells Studio to check the certificate with sslnegotiation=direct", () => {
+		const source = withoutParts({
+			DATABASE_URL: `${URL_FROM_ENV}?sslnegotiation=direct&uselibpqcompat=true`,
+		});
+
+		const url = databaseUrlFrom(source, ["studio"]) ?? "";
+
+		expect(sslParams(url)).toEqual({ sslmode: "verify-full" });
+	});
+
+	test.each([
+		[["migrate", "dev", "--name", "studio"]],
+		[["--config", "studio", "migrate", "deploy"]],
+	])("gives the other commands the engine's spelling: %j", (args) => {
+		const source = buildEnv({ DB_SSL_MODE: "verify-full" });
+
+		const url = databaseUrlFrom(source, args) ?? "";
+
+		expect(sslParams(url)).toMatchObject({ sslaccept: "strict" });
+	});
+
+	test.each([
 		["DB_SSL_MODE", { DB_SSL_MODE: "require" }],
 		["DB_SSL_CA", { DB_SSL_MODE: "verify-full", DB_SSL_CA: "./missing.pem" }],
 		["DB_SSL_CA", { DB_SSL_CA: "package.json" }],
