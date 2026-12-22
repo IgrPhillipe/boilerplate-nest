@@ -158,6 +158,8 @@ export class UsersController {
 	@Put(":id")
 	@ApiOperation({
 		summary: "Update user by ID (admins: anyone; users: themselves)",
+		description:
+			"Takes no `email` or `password`: they change with `PATCH /users/me/email`, `PATCH /users/me/password` and `PATCH /users/:id/password`.",
 	})
 	@SerializeOptions({ schema: userSchema })
 	@ApiOkResponse({ standardSchema: userSchema })
@@ -166,7 +168,6 @@ export class UsersController {
 		description: "Not your account, or a non-admin changing a role",
 	})
 	@ApiNotFoundResponse({ description: "User not found" })
-	@ApiConflictResponse({ description: "Email already in use" })
 	async update(
 		@CurrentUser() actor: AuthenticatedUser,
 		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,

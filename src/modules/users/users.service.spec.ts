@@ -106,7 +106,7 @@ describe("UsersService", () => {
 
 			expect(repository.update).toHaveBeenCalledWith({
 				id: record.id,
-				data: { email: undefined, name: "Renamed User", role: undefined },
+				data: { name: "Renamed User", role: undefined },
 			});
 		});
 
@@ -141,20 +141,6 @@ describe("UsersService", () => {
 
 			await expect(update).rejects.toBeInstanceOf(ForbiddenException);
 			expect(repository.update).not.toHaveBeenCalled();
-		});
-
-		test("saves a hash and clears the refresh token when the password changes", async () => {
-			await service.update({
-				actor: self,
-				id: record.id,
-				dto: { password: "Fixture-password-2" },
-			});
-
-			const [{ data }] = repository.update.mock.calls[0];
-			expect(data.refreshToken).toBeNull();
-			await expect(verify(data.password!, "Fixture-password-2")).resolves.toBe(
-				true,
-			);
 		});
 	});
 

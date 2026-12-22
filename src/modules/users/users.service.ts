@@ -106,13 +106,10 @@ export class UsersService {
 		}
 
 		await this.getActive(id);
-		const data = UserMapper.toUpdateData(dto);
-		if (dto.password) {
-			data.password = await hash(dto.password);
-			// Sign out every session that still holds a refresh token.
-			data.refreshToken = null;
-		}
-		const record = await this.usersRepository.update({ id, data });
+		const record = await this.usersRepository.update({
+			id,
+			data: UserMapper.toUpdateData(dto),
+		});
 		return UserMapper.toDomain(record);
 	}
 

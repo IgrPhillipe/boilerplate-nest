@@ -12,7 +12,7 @@ import { UsersService } from "@/modules/users/users.service";
 import { NOW } from "@/tests/fixtures/clock";
 import { buildUserRecord, createUser } from "@/tests/fixtures/users";
 
-import { createTestApp, login, reset, signIn, type TestApp } from "./app";
+import { createTestApp, reset, signIn, type TestApp } from "./app";
 
 type SignedIn = { id: string; token: string };
 
@@ -498,25 +498,6 @@ describe("Users", () => {
 			expect(row.role).toBe("ADMIN");
 		});
 
-		test("saves a new hash when the password changes", async () => {
-			const before = await t.prisma.user.findUniqueOrThrow({
-				where: { id: user.id },
-			});
-
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ password: "Fixture-password-3" });
-
-			const after = await t.prisma.user.findUniqueOrThrow({
-				where: { id: user.id },
-			});
-			expect(after.password).toMatch(/^\$argon2/);
-			expect(after.password).not.toBe(before.password);
-			expect(JSON.stringify(response.body)).not.toContain(after.password);
-		});
-
 		test("answers 401 when no token is sent", async () => {
 			const response = await t
 				.api()
@@ -536,16 +517,6 @@ describe("Users", () => {
 			expect(response.status).toBe(403);
 		});
 
-		test("answers 403 when a user changes an admin's password", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${admin.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ password: "Fixture-password-3" });
-
-			expect(response.status).toBe(403);
-		});
-
 		test("answers 403 when a user makes themselves an admin", async () => {
 			const response = await t
 				.api()
@@ -554,40 +525,6 @@ describe("Users", () => {
 				.send({ role: "ADMIN" });
 
 			expect(response.status).toBe(403);
-		});
-
-		test("saves the new email without outer spaces and in lower case", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ email: " Renamed@Example.com " });
-
-			const row = await t.prisma.user.findUniqueOrThrow({
-				where: { id: user.id },
-			});
-			expect(response.status).toBe(200);
-			expect(row.email).toBe("renamed@example.com");
-		});
-
-		test("answers 409 when the new email is taken in another case", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ email: "OTHER@example.com" });
-
-			expect(response.status).toBe(409);
-		});
-
-		test("answers 409 when the new email is taken", async () => {
-			const response = await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(user.token, { type: "bearer" })
-				.send({ email: "other@example.com" });
-
-			expect(response.status).toBe(409);
 		});
 
 		test.each([
@@ -616,16 +553,16 @@ describe("Users", () => {
 
 		test.each([
 			{
-				problem: "the email has a control character",
-				body: { email: "user\u0000@example.com" },
-				field: "email",
-				error: "Control characters are not allowed",
+				problem: "a password is sent",
+				body: { name: "Renamed User", password: "Fixture-password-3" },
+				field: "password",
+				error: "Unrecognized key",
 			},
 			{
-				problem: "the email domain has no dot",
-				body: { email: "user@example" },
+				problem: "an email is sent",
+				body: { name: "Renamed User", email: "renamed@example.com" },
 				field: "email",
-				error: "Invalid email address",
+				error: "Unrecognized key",
 			},
 			{
 				problem: "the name has a control character",
@@ -696,22 +633,6 @@ describe("Users", () => {
 				role: before.role,
 				password: before.password,
 			});
-		});
-
-		test("revokes existing refresh tokens when the password changes", async () => {
-			const tokens = await login(t, "user@example.com");
-			await t
-				.api()
-				.put(`/users/${user.id}`)
-				.auth(tokens.accessToken, { type: "bearer" })
-				.send({ password: "Fixture-password-3" });
-
-			const response = await t
-				.api()
-				.post("/auth/refresh")
-				.auth(tokens.refreshToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
 		});
 	});
 

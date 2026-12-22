@@ -35,7 +35,6 @@ export const UserMapper = {
 
 	toUpdateData(dto: UpdateUserDto): UpdateUserData["data"] {
 		return {
-			email: dto.email,
 			name: dto.name,
 			role: dto.role,
 		};
