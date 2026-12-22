@@ -34,6 +34,7 @@ Tests piled up well past what they protected, and they made every change and eve
 4. The table is for new tests. Delete none because of this migration.
 5. The coverage floor is the project's own choice: keep its thresholds, or remove them from the Vitest config and run `pnpm test` (or `pnpm test:e2e`) in CI instead of `pnpm test:coverage`, checking that no test stops running.
 6. Update `docs/testing-stack.md`: drop the references to the sensitive list, the route table and the section numbers of the old `docs/testing.md`.
+7. Set `standards.migration` in `package.json` to `"0012"`.
 
 ## Check
 

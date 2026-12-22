@@ -83,7 +83,7 @@
 		{
 			"path": "standards/migrations/0012-test-standard.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "1ba439b0a866a1d56437485faee79f8058707911865ed34b201962ac298c2739"
+			"sha256": "2a15267e1a99bf2af11c9d6b46858f7ca683c3fd94c7b86c696f82987594bfdf"
 		},
 		{
 			"path": "standards/migrations/0013-shorter-shared-utilities.md",
