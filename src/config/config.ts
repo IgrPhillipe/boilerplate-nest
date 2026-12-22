@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { z } from "zod";
 
 const required = (name: string) =>
@@ -58,7 +61,49 @@ const duration = (name: string) =>
 		`${name} must be a duration of at least 1 second with a unit, such as 900s, 15m or 7d`,
 	);
 
-const databaseSchema = z.object({
+const isSet = (value: unknown) =>
+	typeof value === "string" && value.trim() !== "";
+
+const isPostgresUrl = (value: string) =>
+	URL.canParse(value) &&
+	["postgres:", "postgresql:"].includes(new URL(value).protocol);
+
+const sslSchema = z.object({
+	DB_SSL_MODE: optional.pipe(
+		z
+			.enum(["disable", "verify-full", "no-verify"], {
+				error: "DB_SSL_MODE must be disable, verify-full or no-verify",
+			})
+			.optional(),
+	),
+	DB_SSL_CA: optional.pipe(
+		z
+			.string()
+			.transform((path) => resolve(path))
+			.refine(existsSync, "DB_SSL_CA must be the path of a certificate file")
+			.optional(),
+	),
+});
+
+const urlSchema = sslSchema.extend({
+	DATABASE_URL: z
+		.string()
+		.trim()
+		.refine(
+			isPostgresUrl,
+			"DATABASE_URL must be a postgresql:// URL, with special characters in the user and password percent-encoded",
+		),
+});
+
+const PART_NAMES = [
+	"DB_HOST",
+	"DB_PORT",
+	"DB_USER",
+	"DB_PASSWORD",
+	"DB_NAME",
+] as const;
+
+const partsSchema = sslSchema.extend({
 	DB_HOST: required("DB_HOST"),
 	DB_PORT: port("DB_PORT"),
 	DB_USER: required("DB_USER"),
@@ -66,11 +111,104 @@ const databaseSchema = z.object({
 	DB_NAME: required("DB_NAME"),
 });
 
-const toDatabaseUrl = (db: z.output<typeof databaseSchema>) =>
+const toDatabaseUrl = (db: z.output<typeof partsSchema>) =>
 	`postgresql://${encodeURIComponent(db.DB_USER)}:${encodeURIComponent(db.DB_PASSWORD)}@${db.DB_HOST}:${db.DB_PORT}/${db.DB_NAME}?schema=public`;
 
-const envSchema = databaseSchema
-	.extend({
+/** Whether the SSL settings of a URL ask `pg` to connect with SSL. */
+const asksForSsl = (params: URLSearchParams) =>
+	params.has("sslmode") ||
+	params.has("sslrootcert") ||
+	["true", "1"].includes(params.get("ssl") ?? "");
+
+/**
+ * The URL `pg` connects with. `DB_SSL_MODE` replaces the SSL settings of the
+ * URL. Otherwise they stay, with `require`, `prefer` and `verify-ca` spelled
+ * `verify-full`: `pg` checks the certificate for them today, and its next major
+ * version won't.
+ */
+const withSslMode = ({
+	url,
+	mode,
+	ca,
+}: {
+	url: string;
+	mode?: string;
+	ca?: string;
+}) => {
+	const parsed = new URL(url);
+	const params = parsed.searchParams;
+	const isLibpq = params.get("uselibpqcompat") === "true";
+	const isAlias = ["require", "prefer", "verify-ca"].includes(
+		params.get("sslmode") ?? "",
+	);
+	if (!mode && (!isAlias || isLibpq)) return url;
+
+	if (mode) {
+		for (const name of ["ssl", "sslaccept", "sslrootcert", "uselibpqcompat"]) {
+			params.delete(name);
+		}
+	}
+	params.set("sslmode", mode ?? "verify-full");
+	if (ca) params.set("sslrootcert", ca);
+
+	return parsed.toString();
+};
+
+/**
+ * The same connection for the Prisma CLI, whose engine reads SSL its own way: it
+ * knows `disable`, `prefer` and `require`, takes the CA from `sslcert`, and
+ * accepts any certificate unless `sslaccept=strict`.
+ */
+const toPrismaCliUrl = (url: string) => {
+	const parsed = new URL(url);
+	const params = parsed.searchParams;
+	const mode = params.get("sslmode");
+	if (!asksForSsl(params) || mode === "disable") return url;
+
+	const ca = params.get("sslrootcert");
+	params.set("sslmode", "require");
+	if (mode === "no-verify") params.set("sslaccept", "accept_invalid_certs");
+	else if (!params.has("sslaccept")) params.set("sslaccept", "strict");
+	if (ca) params.set("sslcert", ca);
+
+	return parsed.toString();
+};
+
+/**
+ * Resolves the connection for the app, the seed and the Prisma CLI:
+ * `DATABASE_URL` when it is set, the `DB_*` variables otherwise.
+ */
+const parseDatabase = (source: Record<string, unknown>) => {
+	const result = isSet(source.DATABASE_URL)
+		? urlSchema.safeParse(source)
+		: partsSchema
+				.transform((db) => ({ ...db, DATABASE_URL: toDatabaseUrl(db) }))
+				.safeParse(source);
+	if (!result.success) return result;
+
+	const { DATABASE_URL: url, DB_SSL_MODE: mode, DB_SSL_CA: ca } = result.data;
+	if (ca && mode !== "verify-full") {
+		return {
+			success: false as const,
+			error: new z.ZodError([
+				{
+					code: "custom",
+					path: ["DB_SSL_CA"],
+					message: "DB_SSL_CA needs DB_SSL_MODE=verify-full",
+					input: undefined,
+				},
+			]),
+		};
+	}
+
+	return {
+		success: true as const,
+		data: { DATABASE_URL: withSslMode({ url, mode, ca }) },
+	};
+};
+
+const envSchema = z
+	.object({
 		PORT: port("PORT"),
 		NODE_ENV: z.enum(["development", "production", "test"], {
 			error: "NODE_ENV must be development, production or test",
@@ -128,7 +266,6 @@ const envSchema = databaseSchema
 	.transform((env) => ({
 		...env,
 		API_SERVER_URL: env.API_SERVER_URL ?? `http://localhost:${env.PORT}`,
-		DATABASE_URL: toDatabaseUrl(env),
 	}));
 
 /** The admin password of `.env.example`, which anyone can read. */
@@ -163,51 +300,60 @@ const seedSchema = z
 		}
 	});
 
-export type Env = z.output<typeof envSchema>;
+export type Env = z.output<typeof envSchema> & { DATABASE_URL: string };
 export type SeedEnv = z.output<typeof seedSchema>;
 
-const parse = <T extends z.ZodType>({
-	schema,
-	source,
-}: {
-	schema: T;
-	source: Record<string, unknown>;
-}): z.output<T> => {
-	const result = schema.safeParse(source);
+type Parsed<T> =
+	{ success: true; data: T } | { success: false; error: z.ZodError };
 
-	if (!result.success) {
-		throw new Error(
-			`Invalid environment variables:\n${z.prettifyError(result.error)}`,
-		);
+/** Returns the data of every result, or throws with the problems of all of them. */
+const unwrap = <A, B>(
+	first: Parsed<A>,
+	second: Parsed<B>,
+): { first: A; second: B } => {
+	if (first.success && second.success) {
+		return { first: first.data, second: second.data };
 	}
 
-	return result.data;
+	const problems = [first, second].flatMap((result) =>
+		result.success ? [] : [z.prettifyError(result.error)],
+	);
+	throw new Error(`Invalid environment variables:\n${problems.join("\n")}`);
 };
 
 /** Validates the app environment. Passed to `ConfigModule.forRoot({ validate })`. */
-export const validateEnv = (source: Record<string, unknown>): Env =>
-	parse({ schema: envSchema, source });
+export const validateEnv = (source: Record<string, unknown>): Env => {
+	const { first, second } = unwrap(
+		envSchema.safeParse(source),
+		parseDatabase(source),
+	);
+	return { ...first, ...second };
+};
 
 /** Validates the variables the seed script needs. */
 export const validateSeedEnv = (
 	source: Record<string, unknown>,
 ): SeedEnv & { DATABASE_URL: string } => {
-	const db = parse({ schema: databaseSchema, source });
-	return {
-		...parse({ schema: seedSchema, source }),
-		DATABASE_URL: toDatabaseUrl(db),
-	};
+	const { first, second } = unwrap(
+		seedSchema.safeParse(source),
+		parseDatabase(source),
+	);
+	return { ...first, ...second };
 };
 
 /**
- * Builds the database URL for the Prisma CLI, or returns undefined when the
- * `DB_*` variables are missing (enough for `prisma generate`).
+ * The database URL for the Prisma CLI, or undefined when neither `DATABASE_URL`
+ * nor every `DB_*` variable is set (enough for `prisma generate`).
  */
 export const databaseUrlFrom = (
 	source: Record<string, unknown>,
 ): string | undefined => {
-	const result = databaseSchema.safeParse(source);
-	return result.success ? toDatabaseUrl(result.data) : undefined;
+	const hasParts = PART_NAMES.every((name) => isSet(source[name]));
+	if (!isSet(source.DATABASE_URL) && !hasParts) return undefined;
+
+	const database = parseDatabase(source);
+	const { second } = unwrap({ success: true, data: null }, database);
+	return toPrismaCliUrl(second.DATABASE_URL);
 };
 
 /** Default dev origins: the boilerplate-next (3000) and boilerplate-vite (5173) dev servers. */

@@ -327,23 +327,25 @@ import { ConfigService } from "@nestjs/config";
 constructor(private readonly config: ConfigService<Env, true>) {}
 
 this.config.get("PORT", { infer: true }); // number
-this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
+this.config.get("DATABASE_URL", { infer: true }); // DATABASE_URL, or built from DB_*
 ```
 
-| Key                      | Env var                                                                             | Usage                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `PORT`                   | `PORT`                                                                              | HTTP server port                                                        |
-| `NODE_ENV`               | `NODE_ENV`                                                                          | `development`, `production` or `test`: log level, Swagger, CORS default |
-| `DB_*`                   | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`                           | Database connection, also used by the Docker Compose Postgres           |
-| `DATABASE_URL`           | built from `DB_*`                                                                   | Prisma connection string                                                |
-| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                 |
-| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                   |
-| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL, with a unit (`15m`)                                   |
-| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL, with a unit (`7d`)                                   |
-| `CORS_ORIGINS`           | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                   |
-| `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`                                                                  | Login attempts per IP per window (default 5)                            |
-| `LOGIN_RATE_TTL_MS`      | `LOGIN_RATE_TTL_MS`                                                                 | Login rate-limit window in milliseconds (default 60000)                 |
-| `API_*`                  | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                          |
+| Key                      | Env var                                                                             | Usage                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `PORT`                   | `PORT`                                                                              | HTTP server port                                                              |
+| `NODE_ENV`               | `NODE_ENV`                                                                          | `development`, `production` or `test`: log level, Swagger, CORS default       |
+| `DB_*`                   | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`                           | Database connection when `DATABASE_URL` is unset; the Docker Compose Postgres |
+| `DATABASE_URL`           | `DATABASE_URL`                                                                      | Prisma connection string (default: built from `DB_*`)                         |
+| `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                       |
+| `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                         |
+| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL, with a unit (`15m`)                                         |
+| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL, with a unit (`7d`)                                         |
+| `CORS_ORIGINS`           | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                         |
+| `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`                                                                  | Login attempts per IP per window (default 5)                                  |
+| `LOGIN_RATE_TTL_MS`      | `LOGIN_RATE_TTL_MS`                                                                 | Login rate-limit window in milliseconds (default 60000)                       |
+| `API_*`                  | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                                |
+
+`DB_SSL_MODE` (`verify-full`, `no-verify` or `disable`) and `DB_SSL_CA` are applied to the URL before it reaches `Env`; see the README, "Database connection".
 
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` are read only by the seed script, through `validateSeedEnv`; they aren't part of `Env`.
 

@@ -1,5 +1,6 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 
+import { ConfigService } from "@nestjs/config";
 import {
 	afterAll,
 	beforeAll,
@@ -9,7 +10,7 @@ import {
 	test,
 } from "vitest";
 
-import { EXAMPLE_ADMIN_PASSWORD } from "@/config";
+import { type Env, EXAMPLE_ADMIN_PASSWORD } from "@/config";
 import { createTestApp, login, reset, type TestApp } from "@/tests/e2e/app";
 
 const EMAIL = "owner@example.com";
@@ -83,5 +84,27 @@ describe("pnpm db:seed", () => {
 		expect(result.code).toBe(0);
 		expect(result.output).not.toContain(EMAIL);
 		expect(await t.prisma.user.count()).toBe(1);
+	});
+
+	// DATABASE_URL alone, without the DB_* variables, down to its `?schema=`.
+	test("seeds the schema of DATABASE_URL that the Prisma CLI migrated", async () => {
+		const config = t.app.get<ConfigService<Env, true>>(ConfigService);
+		const url = new URL(config.get("DATABASE_URL", { infer: true }));
+		url.searchParams.set("schema", "seed_schema");
+		const env = { DATABASE_URL: url.toString(), DB_HOST: "", DB_NAME: "" };
+		await t.prisma.$executeRaw`DROP SCHEMA IF EXISTS seed_schema CASCADE`;
+		execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
+			env: { ...process.env, ...env },
+			stdio: "ignore",
+		});
+
+		const result = await seed({ ...env, ADMIN_PASSWORD: "a-real-password" });
+
+		expect(result.code).toBe(0);
+		const rows = await t.prisma.$queryRaw<{ email: string }[]>`
+			SELECT email FROM seed_schema."User"`;
+		expect(rows).toEqual([{ email: EMAIL }]);
+		expect(await t.prisma.user.count()).toBe(0);
+		await t.prisma.$executeRaw`DROP SCHEMA seed_schema CASCADE`;
 	});
 });

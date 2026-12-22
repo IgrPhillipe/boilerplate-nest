@@ -50,9 +50,22 @@ cp .env.example .env
 
 `.env` holds the port and `NODE_ENV`, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the login rate limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and, optionally, the Swagger metadata (`API_*`).
 
+A token lifetime (`JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`) is a number with a unit, such as `900s`, `15m` or `7d`, of at least one second. Anything else, a bare number included, stops the start.
+
 The JWT secrets must be at least 32 characters and different from each other. The `.env.example` placeholders work in development, but the app refuses to start with them when `NODE_ENV=production`.
 
-A token lifetime (`JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`) is a number with a unit, such as `900s`, `15m` or `7d`, of at least one second. Anything else, a bare number included, stops the start.
+### Database connection
+
+The app, the seed and the Prisma CLI connect to the same database: `DATABASE_URL` when it is set, and the `DB_*` variables otherwise. Set SSL with `DB_SSL_MODE`, whichever of the two you use:
+
+| `DB_SSL_MODE` | Connection                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `verify-full` | Encrypted, and the server certificate and host name are checked. Use this in production                                  |
+| `no-verify`   | Encrypted, without checking the certificate, so it can be intercepted                                                    |
+| `disable`     | No SSL                                                                                                                   |
+| unset         | The SSL settings of `DATABASE_URL` (`sslmode=require` checks the certificate); without any, the app connects without SSL |
+
+With `verify-full`, `DB_SSL_CA` is the path of the CA certificate of a server signed by a private one, as several hosted databases are. In Docker, mount that file into the container.
 
 ### Running
 
@@ -72,7 +85,7 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 - `pnpm db:down`: stop the Docker containers, the database and the API
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
 - `pnpm test`: run the rule tests (`src/**/*.spec.ts`)
-- `pnpm test:e2e`: run the contract tests (`src/tests/e2e/*.e2e.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run
+- `pnpm test:e2e`: run the contract tests (`src/tests/e2e/*.e2e.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run, and always connect with `DB_*`, never with `DATABASE_URL`
 - `pnpm test:coverage`: run both, with 90% line and branch thresholds per file on the auth module, the permission rules and the request validation pipe
 - `pnpm lint`: run Biome and ESLint
 - `pnpm check`: check the shared files (`pnpm standards`), lint, type-check and test without changing files (runs on `git push` through Husky)

@@ -1,14 +1,14 @@
 import { hash } from "@node-rs/argon2";
-import { PrismaPg } from "@prisma/adapter-pg";
 import "dotenv/config";
 
 import { validateSeedEnv } from "@/config";
 
+import { createPrismaAdapter } from "./adapter";
 import { PrismaClient } from "./generated/client";
 
 const env = validateSeedEnv(process.env);
 const prisma = new PrismaClient({
-	adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+	adapter: createPrismaAdapter(env.DATABASE_URL),
 });
 
 /** Creates the admin user, or promotes and re-activates it if the email exists. */
@@ -26,7 +26,6 @@ const main = async () => {
 		console.log(
 			"Seed: the admin already exists, made sure it has the ADMIN role",
 		);
-		return;
 		return;
 	}
 

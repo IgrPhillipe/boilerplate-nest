@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { parse } from "dotenv";
@@ -91,6 +92,19 @@ describe("validateEnv", () => {
 
 const LIFETIMES = ["JWT_ACCESS_EXPIRES_IN", "JWT_REFRESH_EXPIRES_IN"] as const;
 
+/** `buildEnv` without any `DB_*` variable. */
+const withoutParts = (overrides: Record<string, string>) =>
+	Object.fromEntries(
+		Object.entries(buildEnv(overrides)).filter(
+			([name]) => !/^DB_(HOST|PORT|USER|PASSWORD|NAME)$/.test(name),
+		),
+	);
+
+const URL_FROM_ENV = "postgresql://app:secret@db.example.com:6543/app";
+
+const sslParams = (url: string) =>
+	Object.fromEntries(new URL(url).searchParams);
+
 describe.each(LIFETIMES)("%s", (name) => {
 	test.each([
 		"",
@@ -166,6 +180,165 @@ describe("API variables", () => {
 	});
 });
 
+describe("DATABASE_URL", () => {
+	test("is used as given, and the DB_* variables aren't required", () => {
+		const source = withoutParts({ DATABASE_URL: URL_FROM_ENV });
+
+		const env = validateEnv(source);
+
+		expect(env.DATABASE_URL).toBe(URL_FROM_ENV);
+		expect(databaseUrlFrom(source)).toBe(URL_FROM_ENV);
+		expect(
+			validateSeedEnv({
+				...source,
+				ADMIN_EMAIL: "admin@example.com",
+				ADMIN_PASSWORD: "a-real-password",
+			}).DATABASE_URL,
+		).toBe(URL_FROM_ENV);
+	});
+
+	test("wins over the DB_* variables", () => {
+		const env = validateEnv(buildEnv({ DATABASE_URL: URL_FROM_ENV }));
+
+		expect(env.DATABASE_URL).toBe(URL_FROM_ENV);
+	});
+
+	test("is built from the DB_* variables when empty", () => {
+		const env = validateEnv(buildEnv({ DATABASE_URL: "" }));
+
+		expect(env.DATABASE_URL).toContain("@localhost:5432/app");
+	});
+
+	test.each([
+		"localhost:5432/app",
+		"mysql://app:secret@localhost/app",
+		"postgresql://app:p#ss@localhost/app",
+	])("is named, without its value, when it is %j", (value) => {
+		const source = withoutParts({ DATABASE_URL: value });
+
+		expect(() => validateEnv(source)).toThrow(/DATABASE_URL must be/);
+		expect(() => validateEnv(source)).not.toThrow(value);
+		expect(() => databaseUrlFrom(source)).toThrow(/DATABASE_URL must be/);
+	});
+
+	test("reports the other problems along with the missing DB_* variables", () => {
+		const env = withoutParts({ JWT_ACCESS_EXPIRES_IN: "soon" });
+
+		expect(() => validateEnv(env)).toThrow(
+			/JWT_ACCESS_EXPIRES_IN[\s\S]*DB_HOST is required/,
+		);
+	});
+});
+
+describe("database SSL", () => {
+	const ca = resolve("package.json");
+
+	test.each([
+		["DATABASE_URL", withoutParts({ DATABASE_URL: URL_FROM_ENV })],
+		["DB_*", buildEnv()],
+	])(
+		"checks the certificate with DB_SSL_MODE=verify-full the certificate, with %s",
+		(_, base) => {
+			const source = { ...base, DB_SSL_MODE: "verify-full" };
+
+			const app = validateEnv(source).DATABASE_URL;
+			const cli = databaseUrlFrom(source) ?? "";
+
+			expect(sslParams(app)).toMatchObject({ sslmode: "verify-full" });
+			expect(sslParams(cli)).toMatchObject({
+				sslmode: "require",
+				sslaccept: "strict",
+			});
+		},
+	);
+
+	test("passes DB_SSL_CA to pg as sslrootcert and to the CLI as sslcert", () => {
+		const source = buildEnv({
+			DB_SSL_MODE: "verify-full",
+			DB_SSL_CA: "package.json",
+		});
+
+		const app = validateEnv(source).DATABASE_URL;
+		const cli = databaseUrlFrom(source) ?? "";
+
+		expect(sslParams(app)).toMatchObject({ sslrootcert: ca });
+		expect(sslParams(cli)).toMatchObject({ sslcert: ca });
+	});
+
+	test("replaces the SSL settings of the URL with DB_SSL_MODE", () => {
+		const source = withoutParts({
+			DATABASE_URL: `${URL_FROM_ENV}?schema=app&sslmode=require&sslaccept=strict&ssl=true`,
+			DB_SSL_MODE: "disable",
+		});
+
+		const app = validateEnv(source).DATABASE_URL;
+
+		expect(sslParams(app)).toEqual({ schema: "app", sslmode: "disable" });
+		expect(databaseUrlFrom(source)).toBe(app);
+	});
+
+	test("turns the check off in both when DB_SSL_MODE says no-verify", () => {
+		const source = buildEnv({ DB_SSL_MODE: "no-verify" });
+
+		const app = validateEnv(source).DATABASE_URL;
+		const cli = databaseUrlFrom(source) ?? "";
+
+		expect(sslParams(app)).toMatchObject({ sslmode: "no-verify" });
+		expect(sslParams(cli)).toMatchObject({
+			sslmode: "require",
+			sslaccept: "accept_invalid_certs",
+		});
+	});
+
+	test.each([
+		"sslmode=require",
+		"sslmode=prefer",
+		"sslmode=verify-ca",
+		"sslmode=verify-full",
+		"ssl=true",
+		"sslrootcert=/ca.pem",
+	])("a URL with %s is checked by the CLI too", (query) => {
+		const source = withoutParts({
+			DATABASE_URL: `${URL_FROM_ENV}?${query}`,
+		});
+
+		const cli = databaseUrlFrom(source) ?? "";
+
+		expect(sslParams(cli)).toMatchObject({
+			sslmode: "require",
+			sslaccept: "strict",
+		});
+	});
+
+	test("spells sslmode=require as verify-full for the app", () => {
+		const env = validateEnv(
+			withoutParts({ DATABASE_URL: `${URL_FROM_ENV}?sslmode=require` }),
+		);
+
+		expect(sslParams(env.DATABASE_URL)).toEqual({ sslmode: "verify-full" });
+	});
+
+	test("leaves a URL that asks for libpq semantics as it is for the app", () => {
+		const url = `${URL_FROM_ENV}?uselibpqcompat=true&sslmode=require`;
+
+		const env = validateEnv(withoutParts({ DATABASE_URL: url }));
+
+		expect(env.DATABASE_URL).toBe(url);
+	});
+
+	test.each([
+		["DB_SSL_MODE", { DB_SSL_MODE: "require" }],
+		["DB_SSL_CA", { DB_SSL_MODE: "verify-full", DB_SSL_CA: "./missing.pem" }],
+		["DB_SSL_CA", { DB_SSL_CA: "package.json" }],
+		["DB_SSL_CA", { DB_SSL_MODE: "no-verify", DB_SSL_CA: "package.json" }],
+	])("names %s when it is invalid: %o", (name, overrides) => {
+		const source = buildEnv(overrides);
+
+		expect(() => validateEnv(source)).toThrow(new RegExp(name));
+		expect(() => databaseUrlFrom(source)).toThrow(new RegExp(name));
+	});
+});
+
 describe("validateSeedEnv", () => {
 	const seedEnv = (overrides: Record<string, string>) =>
 		buildEnv({
@@ -232,7 +405,7 @@ describe("validateSeedEnv", () => {
 
 describe("databaseUrlFrom", () => {
 	test("returns undefined when the database variables are missing", () => {
-		const url = databaseUrlFrom({});
+		const url = databaseUrlFrom({ DB_HOST: "localhost" });
 
 		expect(url).toBeUndefined();
 	});

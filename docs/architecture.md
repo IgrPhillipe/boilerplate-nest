@@ -93,6 +93,7 @@ infra/
     ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/OnModuleDestroy)
     ├── prisma-exception.filter.ts  # global filter: P2002/P2003 → 409, P2025 → 404
     ├── schema.prisma            # Prisma schema
+    ├── adapter.ts               # driver adapter of a database URL
     ├── seed.ts                  # pnpm db:seed: creates the admin user
     ├── migrations/              # Prisma migration files
     ├── generated/               # Prisma client (pnpm db:generate, gitignored)
@@ -155,12 +156,14 @@ import type { Env } from "@/config";
 constructor(private readonly config: ConfigService<Env, true>) {}
 
 this.config.get("PORT", { infer: true }); // number
-this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
+this.config.get("DATABASE_URL", { infer: true }); // DATABASE_URL, or built from DB_*
 ```
 
 Never read `process.env` directly outside of `config.ts`, and never read config at module load: decorators run before `.env` is loaded.
 
 JWT secrets must be at least 32 characters and differ from each other; in production, placeholders such as the `.env.example` values are refused. The token lifetimes need a unit and at least one second.
+
+`config.ts` resolves the database connection once, for the app (`validateEnv`), the seed (`validateSeedEnv`) and the Prisma CLI (`databaseUrlFrom`, in `prisma.config.ts`), with `DB_SSL_MODE` and `DB_SSL_CA` applied to the URL. The CLI gets its own spelling: its engine accepts any certificate unless the URL says `sslaccept=strict`, and takes the CA from `sslcert`, while `pg` takes it from `sslrootcert`. `createPrismaAdapter` (`src/infra/prisma/adapter.ts`) passes the `?schema=` of the URL to the client.
 
 The seed script validates `ADMIN_EMAIL` and `ADMIN_PASSWORD` with `validateSeedEnv`, which refuses the `.env.example` password unless `NODE_ENV` is `development` or `test`.
 
