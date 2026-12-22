@@ -167,6 +167,7 @@ const toDatabaseUrl = (db: z.output<typeof partsSchema>) =>
 const asksForSsl = (params: URLSearchParams) =>
 	params.has("sslmode") ||
 	params.has("sslrootcert") ||
+	params.get("sslnegotiation") === "direct" ||
 	["true", "1"].includes(params.get("ssl") ?? "");
 
 /**
@@ -193,7 +194,13 @@ const withSslMode = ({
 	if (!mode && (!isAlias || isLibpq)) return url;
 
 	if (mode) {
-		for (const name of ["ssl", "sslaccept", "sslrootcert", "uselibpqcompat"]) {
+		for (const name of [
+			"ssl",
+			"sslaccept",
+			"sslnegotiation",
+			"sslrootcert",
+			"uselibpqcompat",
+		]) {
 			params.delete(name);
 		}
 	}

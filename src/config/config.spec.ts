@@ -374,7 +374,7 @@ describe("database SSL", () => {
 
 	test("replaces the SSL settings of the URL with DB_SSL_MODE", () => {
 		const source = withoutParts({
-			DATABASE_URL: `${URL_FROM_ENV}?schema=app&sslmode=require&sslaccept=strict&ssl=true`,
+			DATABASE_URL: `${URL_FROM_ENV}?schema=app&sslmode=require&sslaccept=strict&ssl=true&sslnegotiation=direct`,
 			DB_SSL_MODE: "disable",
 		});
 
@@ -404,6 +404,7 @@ describe("database SSL", () => {
 		"sslmode=verify-full",
 		"ssl=true",
 		"sslrootcert=/ca.pem",
+		"sslnegotiation=direct",
 	])("a URL with %s is checked by the CLI too", (query) => {
 		const source = withoutParts({
 			DATABASE_URL: `${URL_FROM_ENV}?${query}`,
