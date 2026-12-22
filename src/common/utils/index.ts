@@ -1,1 +1,1 @@
-// Add shared helpers here.
+export * from "./normalize-email";

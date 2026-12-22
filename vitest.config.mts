@@ -42,6 +42,7 @@ export default defineConfig({
 				"src/common/errors/**": FLOOR,
 				"src/common/filters/**": FLOOR,
 				"src/common/pipes/**": FLOOR,
+				"src/common/utils/**": FLOOR,
 				"src/modules/auth/**": FLOOR,
 				"src/modules/users/users.service.ts": FLOOR,
 			},
