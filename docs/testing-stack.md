@@ -57,7 +57,9 @@ An app adds its own domain rules (prices, stock, grades) to this table and to th
 - `users.ts` has `TEST_PASSWORD`, `createUser(prisma, data)` (saves a user with that password), `buildUserRecord` and `buildActor` for rule tests.
 - `env.ts` has `buildEnv`, a valid environment for `validateEnv`.
 
-The e2e project sets `NODE_ENV=test`, a fixed `JWT_ACCESS_EXPIRES_IN` and a high `LOGIN_RATE_LIMIT`, so only the rate-limit tests meet the limit.
+The e2e project sets `NODE_ENV=test`, a fixed `JWT_ACCESS_EXPIRES_IN` and a high `LOGIN_RATE_LIMIT`, so only the rate-limit tests meet the limit. It also empties `DATABASE_URL`, `DB_SSL_MODE` and `DB_SSL_CA`: the tests wipe their database, so they only connect to `<DB_NAME>_e2e` through `DB_*`.
+
+`seed.e2e.ts` runs the seed script against that database. `database-ssl.e2e.ts` connects the app's client, the Prisma CLI and Prisma Studio to the fake server of `fixtures/tls-postgres.ts`, which needs `openssl` on the machine, to see which certificates each one accepts.
 
 **Timestamps and the fake clock.** Prisma fills `createdAt` (`@default(now())`) and `updatedAt` (`@updatedAt`) in the client, from `Date`, like the `deletedAt` the app sets. All of them start at `NOW` and tick forward, so a test checks them against a range from `NOW`, never for equality. Only raw SQL or a `dbgenerated()` default uses the Postgres clock. `beforeAll` (booting the app, and any data built there) runs before the clock is fixed, on the real date.
 

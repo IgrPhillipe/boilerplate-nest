@@ -5,6 +5,11 @@ services:
       - "${PORT:-3001}:${PORT:-3001}"
     env_file: .env
     environment:
+      # This stack uses its own Postgres, without SSL, whatever .env says about
+      # an outside database.
+      DATABASE_URL: ""
+      DB_SSL_MODE: ""
+      DB_SSL_CA: ""
       DB_HOST: db
       DB_PORT: 5432
     depends_on:
