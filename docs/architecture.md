@@ -93,7 +93,7 @@ Prisma implementation in `src/infra/prisma/`:
 infra/
 └── prisma/
     ├── prisma.module.ts         # global PrismaModule
-    ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/OnModuleDestroy)
+    ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/OnApplicationShutdown)
     ├── schema.prisma            # Prisma schema
     ├── adapter.ts               # connection pool and driver adapter of a database URL
     ├── timeouts.ts              # how long to wait for the database
