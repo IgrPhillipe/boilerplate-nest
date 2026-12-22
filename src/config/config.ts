@@ -76,6 +76,12 @@ const duration = (name: string) =>
 const isSet = (value: unknown) =>
 	typeof value === "string" && value.trim() !== "";
 
+/**
+ * A name `pg` and Prisma's engine read alike in a URL: `#`, `?` and `/` can't
+ * be written there for both, and a `.` or `..` segment is dropped.
+ */
+const isDatabaseName = (name: string) => !/[#?/]|^\.{0,2}$/.test(name);
+
 const isPostgresUrl = (value: string) => {
 	if (!URL.canParse(value) || value.includes("#")) return false;
 
@@ -128,11 +134,14 @@ const partsSchema = sslSchema.extend({
 	DB_PORT: port("DB_PORT"),
 	DB_USER: required("DB_USER"),
 	DB_PASSWORD: required("DB_PASSWORD"),
-	DB_NAME: required("DB_NAME"),
+	DB_NAME: required("DB_NAME").refine(
+		isDatabaseName,
+		'DB_NAME must be a database name without "#", "?" or "/"',
+	),
 });
 
 const toDatabaseUrl = (db: z.output<typeof partsSchema>) =>
-	`postgresql://${encodeURIComponent(db.DB_USER)}:${encodeURIComponent(db.DB_PASSWORD)}@${urlHost(db.DB_HOST)}:${db.DB_PORT}/${db.DB_NAME}?schema=public`;
+	`postgresql://${encodeURIComponent(db.DB_USER)}:${encodeURIComponent(db.DB_PASSWORD)}@${urlHost(db.DB_HOST)}:${db.DB_PORT}/${encodeURI(db.DB_NAME)}?schema=public`;
 
 /** Whether the SSL settings of a URL ask `pg` to connect with SSL. */
 const asksForSsl = (params: URLSearchParams) =>

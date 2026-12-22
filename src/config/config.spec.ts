@@ -134,6 +134,37 @@ describe("a database URL that can't be parsed", () => {
 	});
 });
 
+describe("DB_NAME", () => {
+	test.each([
+		"my app",
+		"50%",
+		"café",
+		"a&b=c+d;e@f,g:h$i",
+		"a'b\"c\\d",
+		"a[1]<2>|^`{}",
+	])("reaches the app and the CLI as %j", (name) => {
+		const source = buildEnv({ DB_NAME: name });
+
+		for (const url of [
+			validateEnv(source).DATABASE_URL,
+			databaseUrlFrom(source) ?? "",
+		]) {
+			// `decodeURI` is how `pg` reads it.
+			expect(decodeURI(new URL(url).pathname)).toBe(`/${name}`);
+		}
+	});
+
+	test.each(["app#1_e2e", "app?x_e2e", "app/x_e2e", ".", ".."])(
+		"is refused, so that it never means another database, when it is %j",
+		(name) => {
+			const source = buildEnv({ DB_NAME: name });
+
+			expect(() => validateEnv(source)).toThrow(/DB_NAME must be/);
+			expect(() => databaseUrlFrom(source)).toThrow(/DB_NAME must be/);
+		},
+	);
+});
+
 const LIFETIMES = ["JWT_ACCESS_EXPIRES_IN", "JWT_REFRESH_EXPIRES_IN"] as const;
 
 /** `buildEnv` without any `DB_*` variable. */
