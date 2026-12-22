@@ -81,6 +81,11 @@
 			"sha256": "370ce443700ab6a305d91bfc26bdfe79a8cc1d2495365696bbcf2ba10b4faf30"
 		},
 		{
+			"path": "standards/migrations/0012-test-standard.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "1ba439b0a866a1d56437485faee79f8058707911865ed34b201962ac298c2739"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "30a49e19b4f1fe0c5791fda63278bb5fc330e80353a5725f977101faf1277a36"
