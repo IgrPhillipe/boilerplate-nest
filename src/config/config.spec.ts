@@ -35,6 +35,34 @@ describe("validateEnv", () => {
 		expect(env.LOGIN_FAILURE_LIMIT_PER_IP).toBe(100);
 	});
 
+	test.each(["", " "])(
+		"trusts no proxy and allows 100 failed logins per address when they are %j",
+		(value) => {
+			const env = validateEnv(
+				buildEnv({
+					TRUST_PROXY_HOPS: value,
+					LOGIN_FAILURE_LIMIT_PER_IP: value,
+				}),
+			);
+
+			expect(env.TRUST_PROXY_HOPS).toBe(0);
+			expect(env.LOGIN_FAILURE_LIMIT_PER_IP).toBe(100);
+		},
+	);
+
+	test.each([
+		["TRUST_PROXY_HOPS", "-1", "0 or more"],
+		["TRUST_PROXY_HOPS", "1.5", "0 or more"],
+		["LOGIN_FAILURE_LIMIT_PER_IP", "0", "1 or more"],
+		["LOGIN_FAILURE_LIMIT_PER_IP", "1.5", "1 or more"],
+	])("says what is allowed when %s is %s", (name, value, allowed) => {
+		const env = buildEnv({ [name]: value });
+
+		expect(() => validateEnv(env)).toThrow(
+			`${name} must be a whole number, ${allowed}`,
+		);
+	});
+
 	test("allows no CORS origin when CORS_ORIGINS is unset", () => {
 		const env = validateEnv(buildEnv());
 
