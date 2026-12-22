@@ -101,7 +101,7 @@ Biome's `useFilenamingConvention` checks the case of every file name: kebab-case
 
 ## Environment variables
 
-- A Zod schema validates them when the app starts or first loads its config (Next.js validates on the first import of `src/config/`). A missing or invalid variable stops the app with an error that names it.
+- A Zod schema validates them when the app starts or first loads its config (Next.js validates the public variables on the first import of `src/config/`, and the server ones when a production server starts or on first use). A missing or invalid variable stops the app with an error that names it.
 - Every variable the app uses is in the schema, even one a library reads by itself; such an entry only validates it.
 - One config module (`src/config/`) reads them; the rest of `src/` imports the parsed, typed values from it. Two exceptions: values the framework provides (`process.env.NODE_ENV`, `import.meta.env.DEV`, `import.meta.env.MODE`) may be read directly, and a CLI script such as the seed passes `process.env` to a validator of the config module. Tool configs at the root (Prisma, Vitest, Playwright) read what they need.
 - `.env.example` lists every variable, with a placeholder value. A new variable goes into the schema, `.env.example` and the table in `docs/conventions.md` in the same change.

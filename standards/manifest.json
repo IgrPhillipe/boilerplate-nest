@@ -114,7 +114,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "dde6f9f0f65677e0fa0900e6746f0a7cd61fef2a09e74264a5599db72985db0e"
+			"sha256": "abb6216aadfde172aea53524d127ed3c2060213d4185b787948d3c585f89ca8b"
 		},
 		{
 			"path": "docs/testing.md",
