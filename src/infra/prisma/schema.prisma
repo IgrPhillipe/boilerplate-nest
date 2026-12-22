@@ -26,5 +26,7 @@ model User {
   deletedAt    DateTime?
 
   // Soft-deleted users keep their row, so only active emails must be unique.
+  // "User_email_normalized_check", which Prisma can't declare, accepts only what
+  // normalizeEmail returns.
   @@unique([email], map: "User_email_active_key", where: raw("\"deletedAt\" IS NULL"))
 }

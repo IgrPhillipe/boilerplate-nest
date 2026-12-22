@@ -62,6 +62,18 @@ describe("Auth", () => {
 			expect(JSON.stringify(response.body)).not.toContain(row.refreshToken);
 		});
 
+		test.each(["USER@Example.com", "  user@example.com ", " User@EXAMPLE.com"])(
+			"logs in the same user when the email is sent as %j",
+			async (email) => {
+				const response = await t
+					.api()
+					.post("/auth/login")
+					.send({ email, password: TEST_PASSWORD });
+
+				expect(response.status).toBe(200);
+			},
+		);
+
 		test("answers 401 when the password is wrong", async () => {
 			const response = await t
 				.api()
@@ -284,6 +296,27 @@ describe("Auth", () => {
 				.auth(forged, { type: "bearer" });
 
 			expect(response.status).toBe(401);
+		});
+
+		test("stays valid, like the refresh token, when the stored email changes", async () => {
+			const { accessToken, refreshToken } = await login(t, EMAIL);
+			const { id } = await t.prisma.user.findFirstOrThrow();
+			await t.prisma.user.update({
+				where: { id },
+				data: { email: "renamed@example.com" },
+			});
+
+			const read = await t
+				.api()
+				.get(`/users/${id}`)
+				.auth(accessToken, { type: "bearer" });
+			const refreshed = await t
+				.api()
+				.post("/auth/refresh")
+				.auth(refreshToken, { type: "bearer" });
+
+			expect(read.status).toBe(200);
+			expect(refreshed.status).toBe(200);
 		});
 
 		test("answers 401 when the user was deleted after logging in", async () => {

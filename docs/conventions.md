@@ -29,7 +29,7 @@ src/
 │   ├── middlewares/            # NestJS middlewares (empty for now)
 │   ├── pipes/                  # SchemaValidationPipe and its 400, findUnvalidatedParams, findUnserializedHandlers
 │   ├── schemas/                # shared Zod schemas (dateTimeSchema, textSchema)
-│   └── utils/                  # shared pure utilities (empty for now)
+│   └── utils/                  # shared pure utilities (normalizeEmail)
 ├── config/
 │   ├── config.ts               # Zod schema, validateEnv, validateSeedEnv, Env type
 │   └── index.ts
@@ -253,7 +253,10 @@ import { z } from "zod";
 
 export const createUserSchema = z
 	.strictObject({
-		email: emailSchema.meta({ description: "User email" }),
+		email: emailSchema.meta({
+			description:
+				"User email. Saved without spaces around it and with A to Z in lower case.",
+		}),
 		name: textSchema.min(1).nullish().meta({ description: "User name" }),
 		password: z.string().min(8).meta({ description: "User password" }),
 		role: z.enum(Role).optional().meta({
@@ -281,7 +284,8 @@ Rules:
 - Every `@Body`, `@Query` and `@Param` passes its schema: `@Body({ schema })`, `@Param({ schema })`, `@Param("id", { schema })`. The global `SchemaValidationPipe` (`src/common/pipes/`) answers 500 for one without a schema instead of letting the input through (a `@Param("id", ParseIntPipe)` too: use `z.coerce.number().int()`), and the contract tests fail before that: `validation.e2e.ts` runs `findUnvalidatedParams` on every controller of the app.
 - Only `@Body`, `@Query` and `@Param` are validated. `@Req()`, `@Headers()`, `@UploadedFile()`, custom param decorators (`@CurrentUser()`) and a `z.any()` or `z.unknown()` schema reach the handler unchecked: never read client input through them.
 - Request objects are `z.strictObject`, so an unknown field answers 400. Bodies are never coerced: a number sent for a string is a 400. A nullable column takes `.nullish()`, so `null` clears it.
-- A rule on a value that is already stored (an email, a username) never gets stricter than the one that saved it: login takes any non-empty email, and new emails use the pattern in `create-user.schema.ts` (one `@`, no spaces or quotes, a dot in the domain, Unicode included), which accepts the addresses `IsEmail` did (`josé@example.com`, `a!b@example.com`) except quoted local parts.
+- A rule on a value that is already stored (an email, a username) never gets stricter than the one that saved it: login takes any non-empty email, and new emails use the pattern in `create-user.schema.ts` (one `@`, no quotes or inner spaces, a dot in the domain, Unicode included), which accepts the addresses `IsEmail` did (`josé@example.com`, `a!b@example.com`) except quoted local parts.
+- An email is stored in one form, the one `normalizeEmail` (`@/common/utils`) returns: no ASCII space around it, `A` to `Z` in lower case, any other character as it was sent. JavaScript and Postgres disagree on the case of some other letters and on what a space is, so `JOSÉ@example.com` becomes `josÉ@example.com`, a different email from `josé@example.com`. A schema that takes an email to save ends in `.overwrite(normalizeEmail)`; a lookup by exact email normalizes its argument, as `UsersService.findByEmail` does. Never use `trim()` or `toLowerCase()` for it: the database has the same rule in a `CHECK`, and answers 500 to any other form.
 - A string a user sends that is stored or searched (email, name, `search`) is built on `textSchema` or refined with `hasNoControlCharacters` (`@/common/schemas`): a control character such as NUL answers 400, where Postgres would fail with a 500. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
 - Invalid input answers `400` with code `VALIDATION_ERROR` and each field's errors in `details` (see Errors).
 - A response schema is a plain `z.object`, which strips what it doesn't list. The global `StandardSchemaSerializerInterceptor` passes what a handler returns through the schema of its `@SerializeOptions({ schema })`, so a password, refresh token or `deletedAt` never leaves, even when a handler returns a whole record.

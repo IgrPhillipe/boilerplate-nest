@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { hash } from "@node-rs/argon2";
 
+import { normalizeEmail } from "@/common/utils";
 import type { AuthenticatedUser } from "@/modules/auth/types";
 import {
 	Role,
@@ -67,8 +68,9 @@ export class UsersService {
 		return this.usersRepository.detail(id);
 	}
 
+	/** Finds an active user by email, in any case and with spaces around it. */
 	findByEmail(email: string): Promise<UserRecord | null> {
-		return this.usersRepository.byEmail({ email });
+		return this.usersRepository.byEmail({ email: normalizeEmail(email) });
 	}
 
 	updateRefreshToken(data: UpdateRefreshTokenData): Promise<UserRecord> {

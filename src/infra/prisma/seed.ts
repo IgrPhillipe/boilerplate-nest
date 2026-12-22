@@ -1,12 +1,17 @@
 import { hash } from "@node-rs/argon2";
 import "dotenv/config";
 
+import { normalizeEmail } from "@/common/utils";
 import { validateSeedEnv } from "@/config";
 
 import { createPrismaAdapter } from "./adapter";
 import { PrismaClient } from "./generated/client";
 
-const env = validateSeedEnv(process.env);
+const env = validateSeedEnv({
+	...process.env,
+	// Here and not in config.ts: the Docker image runs that file on its own.
+	ADMIN_EMAIL: normalizeEmail(process.env.ADMIN_EMAIL ?? ""),
+});
 const prisma = new PrismaClient({
 	adapter: createPrismaAdapter(env.DATABASE_URL),
 });

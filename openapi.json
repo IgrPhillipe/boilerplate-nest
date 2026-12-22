@@ -660,8 +660,8 @@
           "email": {
             "type": "string",
             "format": "email",
-            "pattern": "^[^\\s@\"]{1,64}@(?=[^\\s@]{1,255}$)[^\\s@.]+(?:\\.[^\\s@.]+)+$",
-            "description": "User email"
+            "pattern": "^ *[^\\s@\"]{1,64}@(?=[^\\s@]{1,255} *$)[^\\s@.]+(?:\\.[^\\s@.]+)+ *$",
+            "description": "User email. Saved without spaces around it and with A to Z in lower case."
           },
           "name": {
             "description": "User name",
@@ -757,8 +757,8 @@
           "email": {
             "type": "string",
             "format": "email",
-            "pattern": "^[^\\s@\"]{1,64}@(?=[^\\s@]{1,255}$)[^\\s@.]+(?:\\.[^\\s@.]+)+$",
-            "description": "User email"
+            "pattern": "^ *[^\\s@\"]{1,64}@(?=[^\\s@]{1,255} *$)[^\\s@.]+(?:\\.[^\\s@.]+)+ *$",
+            "description": "User email. Saved without spaces around it and with A to Z in lower case."
           },
           "name": {
             "description": "User name",
@@ -789,7 +789,7 @@
           "email": {
             "type": "string",
             "minLength": 1,
-            "description": "User email"
+            "description": "User email. Spaces around it and the case of A to Z are ignored."
           },
           "password": {
             "type": "string",

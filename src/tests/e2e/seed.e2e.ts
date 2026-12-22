@@ -76,6 +76,18 @@ describe("pnpm db:seed", () => {
 		await login(t, EMAIL, password);
 	});
 
+	test("finds the admin whatever the case and outer spaces of ADMIN_EMAIL", async () => {
+		const env = { NODE_ENV: "test", ADMIN_PASSWORD: "a-real-password" };
+
+		const first = await seed({ ...env, ADMIN_EMAIL: "  Owner@Example.com " });
+		const second = await seed({ ...env, ADMIN_EMAIL: "OWNER@example.com" });
+
+		expect([first.code, second.code]).toEqual([0, 0]);
+		expect(first.output + second.output).not.toMatch(/owner@example\.com/i);
+		const rows = await t.prisma.user.findMany();
+		expect(rows.map(({ email }) => email)).toEqual([EMAIL]);
+	});
+
 	test("doesn't print the email of an admin that already exists", async () => {
 		const env = { NODE_ENV: "test", ADMIN_PASSWORD: EXAMPLE_ADMIN_PASSWORD };
 		await seed(env);
