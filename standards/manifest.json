@@ -56,6 +56,11 @@
 			"sha256": "9daa32af01f130c13a0d0ac287e6e7d8fa87801cd1ec837c2d49273eadee2951"
 		},
 		{
+			"path": "standards/migrations/0008-brazilian-utilities-and-local-storage.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "826d6d23842a75d74cd7edd55eaeab18cee4ce2d87c6c849e9970b31ff642595"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "30a49e19b4f1fe0c5791fda63278bb5fc330e80353a5725f977101faf1277a36"
@@ -172,9 +177,14 @@
 			"sha256": "20756b97ad8da30d923280d61870969f485c43f6114e3616f5ccdfa91b4830bd"
 		},
 		{
+			"path": "src/features/shared/utils/formatters/formatInTimeZone.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "14e74c132fe4d5104bd240016a82543e7b8340795e543457066374c8d32e7ab8"
+		},
+		{
 			"path": "src/features/shared/utils/formatters/index.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "95c9a3f8aa71cc14259e15cf97536745732cab0a2cc3638dd677ea28fea8b7ad"
+			"sha256": "a7b93f645056c17f6d92ce26c2b9fcb7e0275bfe3699fc7108540989f30f08a9"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toBRL.spec.ts",
@@ -189,42 +199,42 @@
 		{
 			"path": "src/features/shared/utils/formatters/toCpfCnpj.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "ce76679e0521507357b76d31f2cb0fbb5e8fd023549c0410d834cb59c89d7ee1"
+			"sha256": "5f85eb1ed6ec5fcfe2e3907d482584f30df920fef4fa34aefbaa4069889b5488"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toCpfCnpj.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "23ead7c98a557bb9657c1b3bac47c651242552431cf88d2a5907b5778da97dff"
+			"sha256": "bd08fa20894d64838b8125b749492d72cb531f9dd6f739035ac27583e8156939"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toDate.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "fbac81e7b9c32957f4c672922e841160c618855426c7d236aafc8bdcb9094492"
+			"sha256": "be0bad0694e36625b33bfc065750cc2169c6a16f8dc31179cc87e7fb4e2376a9"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toDate.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "781cbfee579a85822bff160a325c4c56d16e5926aac1ff1281c850f3438a4438"
+			"sha256": "408c107dd630af7fc2283f6daf65ee19788d90e467e9f6fdb640912e6e0fb131"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toDateTime.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "71442dfaf14e0ca8c8a6ade23257b8e3c04e6ad6b276d4d1d65257dbd0cbecfc"
+			"sha256": "c898faa63584118b7337e3d7c7e88f105d8568f4a14feeab197bb257f2e210ac"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toDateTime.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "85290ad05fe751bb4e7b8f6e087710f1b6f07f446739f61bd6374f5c4f33ecb2"
+			"sha256": "ac28b0e044e287b2ece529018911af6627d830c69960fcab5da438bb52d1c5aa"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toMask.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "1b3f8e4eb2fcc407dd48640025ccecb824e6780edfc698bead192c4cf1b779cf"
+			"sha256": "2d66420e64cca1b8cea9da3ee69549ecbe59d89e7f0cd7b2e5bee6f2e1ffa07b"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toMask.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "ac38d96a62e9b1fec103fd4d244a0e3f823a59f5768c159b92bf202d583b8aca"
+			"sha256": "27988f0ca2d1a496128233ed30b5edf3b619c18449de92c877b34fac64287378"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toPercentage.spec.ts",
@@ -259,12 +269,12 @@
 		{
 			"path": "src/features/shared/utils/formatters/toTime.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "3303dc81086d409699ed8fb3d57791b741a85d7c8fe25b0eeb35698f5f77abe8"
+			"sha256": "09c32d3d56c623a75515137f1b3b230aeae15a90627a93bb150f35353db0ea97"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toTime.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "96105b368477101ddb184b6a7913b5717658b5b22a0859c02fbd81943f0ff072"
+			"sha256": "332a633707ea8f4f30cc033bc7d3382c92a643c764edc6a75fb65000036f6400"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toZipCode.spec.ts",
@@ -277,6 +287,11 @@
 			"sha256": "9c3a99c59d34939ad3719fad4705a090c2774d192d1c7f5f8cc57d489c0e1688"
 		},
 		{
+			"path": "src/features/shared/utils/parser/hasMinusSign.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "61f51d886f520bbc8650f11a47184d80b08c656cea571e0f670fc9784f35b3ef"
+		},
+		{
 			"path": "src/features/shared/utils/parser/index.ts",
 			"stacks": ["next", "vite"],
 			"sha256": "8ed8c00162ade845051dc4ebfd4f877aec1cc5339cd19cf613ca57865d69b701"
@@ -284,47 +299,47 @@
 		{
 			"path": "src/features/shared/utils/parser/parseBRLInput.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "eafe827070b1de98cea4f686ebf538efa690bb9e499b4bba9c037adc506abc99"
+			"sha256": "350e2ec6ec5a8b9c9bf1f4ad8fb9dab32c18d2883bbce6907b0ae54fa1b86e60"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseBRLInput.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "f4b7e60c69be23f01b0c27ffc498a14e14befd203388952d095ecc313400d4ac"
+			"sha256": "9b601f7f1762474f89ca9fe47b59051b5fdf07b07e34828d255f1e6240452bb8"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseCents.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "9b35e49258277ad4625684a99937855250aff6f5a305c16f7e3c557855800989"
+			"sha256": "36c280934476840c58e0191daa17ee4263f63c5f36962cad016d6925db77222e"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseCents.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "ebe64820f59977058f562e366a6f848660b19399970fa0335b3c8d3ada3cab9d"
+			"sha256": "8d88623ccbcb42ff7d7f25bcf061cb52f3b171a9d9a96f3545901762f0d2354f"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseNumber.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "3c118b7772d367e82a63d0f8f3b279010ccfedd6a1ab6bc89fe8951c4b07cd9f"
+			"sha256": "8b0f5720ac572472e403d67ce5ffbcd2cbcd3ecc17d18957525dadcd9bb72695"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseNumber.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "a1c0c1a7f2b07bc3529ff1368e95878e5a8becbb74a4d8bf03bac2c350c9bf99"
+			"sha256": "52e9e3dec530c558f103a460245fb2cd114554461ac9effd999aac7c8da8af68"
 		},
 		{
 			"path": "src/features/shared/utils/regex/brlRegexp.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "9a430e20b2da60dffce61d66d9fc24b3226e983b165dcc7826ffd26f82151361"
+			"sha256": "cfd75a78918ab477bd655abd04c23abeeab8281324a4fb782cab20dcb045c183"
 		},
 		{
 			"path": "src/features/shared/utils/regex/brlRegexp.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "fcaec8dee14922b178c0bdc578e56925f408853c1996336d9cd6ffeb108772f1"
+			"sha256": "a8e71a5f05716bf51e0d155110b32ecfeb9db0605f3275ed81be7df7c063c66d"
 		},
 		{
 			"path": "src/features/shared/utils/regex/cnjRegexp.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "226e5ffc49a5f3d1a7ccb7ea80299f15586f124066e257701d8780ccc86ab992"
+			"sha256": "f52e3ff3170be853fa162ee34dc2c60d8dc9c6da0acb2b3ccc4581efd02f1fe5"
 		},
 		{
 			"path": "src/features/shared/utils/regex/cnjRegexp.ts",
@@ -334,22 +349,22 @@
 		{
 			"path": "src/features/shared/utils/regex/cnpjRegexp.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "f08d2aff46491772710011de132c7d19a9eaf684651c6b4f382cbb72a8c08769"
+			"sha256": "03c318312cd15cf66c40bfd1e420a9bbb521efff8fd56a889bd4693099376eab"
 		},
 		{
 			"path": "src/features/shared/utils/regex/cnpjRegexp.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "7cdd70030e6498445434df42b46e16233ea0bb9ebd3199f86d7954ec2fe6fad3"
+			"sha256": "813e072159a6c78fd6e895a0f61ed7db7a1d068380a67ebec7d1d3bd6f212836"
 		},
 		{
 			"path": "src/features/shared/utils/regex/cpfRegexp.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "5201f29966a8d2ddb2289889513c8eec5761f151079aa2ad600a73e642f5c603"
+			"sha256": "cc624243d1cf6908bcc1b81268525d756ce404e5655b85490ec1fd81bef42e11"
 		},
 		{
 			"path": "src/features/shared/utils/regex/cpfRegexp.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "25d03caf5a2195ce9ee3d6de1985736488d1408aa5116fde8e3e1b485904c7a7"
+			"sha256": "e5cbe9bbf1f05912d3e3b0222f81e9405bda2a797f0f081a964696a1f7fd3ef5"
 		},
 		{
 			"path": "src/features/shared/utils/regex/dateRegexp.spec.ts",
@@ -374,7 +389,7 @@
 		{
 			"path": "src/features/shared/utils/regex/index.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "0e23dded21be5afb55867548be1b63859adaf534c812421ace372dbee1499bd2"
+			"sha256": "31cc5e284db004d85bfaa8dd0b0f0469531a596d0527ef158fe38cc79f7ec6c0"
 		},
 		{
 			"path": "src/features/shared/utils/regex/phoneRegexp.spec.ts",
@@ -385,6 +400,46 @@
 			"path": "src/features/shared/utils/regex/phoneRegexp.ts",
 			"stacks": ["next", "vite"],
 			"sha256": "699e23a627fc0a4337fdbe654bae8f423b0ef14247322ad945c76b92adbd8281"
+		},
+		{
+			"path": "src/features/shared/hooks/useLocalStorage/index.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "d084ee48d0c80de728bce5572e029e7d85524698316e8dadd1c4b48a3eeaf738"
+		},
+		{
+			"path": "src/features/shared/hooks/useLocalStorage/useLocalStorage.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "f07c55b70d6db8261372646ffda77de4bbb085e53259c956e75712b98d7d0135"
+		},
+		{
+			"path": "src/features/shared/schemas/constants.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "69c75e013841d061e2d90055f6175754266097d3a69afb1472a061ac1d22311a"
+		},
+		{
+			"path": "src/features/shared/schemas/primitives.spec.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "41bbaa38e0c293f4dd0f8e4c7880a717674d61ac1d30a38b57bfe26fec985ec8"
+		},
+		{
+			"path": "src/features/shared/schemas/primitives.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "6eb6e5d6eece0130acb63d26e720cd59ece45454a37ec9e2ba9b0a921274a6d5"
+		},
+		{
+			"path": "src/features/shared/utils/storage/index.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "e2f3fd7725ab966481bd8cc8a95f2291e2f832f33a940780f966ed90e544bbc3"
+		},
+		{
+			"path": "src/features/shared/utils/storage/storedValue.spec.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "85d9812678d9eadabba64e3b5eac8fec342d8ace06041c56e46d299407f54012"
+		},
+		{
+			"path": "src/features/shared/utils/storage/storedValue.ts",
+			"stacks": ["next", "vite"],
+			"sha256": "a8f1f034661b8ea49b611e66daac9ebde4cca0b710d45d2d7175ce311fa0fa80"
 		}
 	]
 }
