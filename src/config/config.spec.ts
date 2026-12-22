@@ -197,6 +197,51 @@ describe("the database name of DATABASE_URL", () => {
 	);
 });
 
+describe("an invalid variable", () => {
+	const admin = {
+		ADMIN_EMAIL: "admin@example.com",
+		ADMIN_PASSWORD: "a-real-password",
+	};
+
+	test.each([
+		["PORT", "70000"],
+		["NODE_ENV", "staging"],
+		["DB_HOST", "bad host"],
+		["DB_PORT", "not-a-port"],
+		["DB_USER", "\t\t"],
+		["DB_PASSWORD", "\t\t"],
+		["DB_NAME", "app#1"],
+		["DATABASE_URL", "mysql://app:secret@localhost/app"],
+		["DB_SSL_MODE", "required"],
+		["DB_SSL_CA", "./missing.pem"],
+		["JWT_ACCESS_SECRET", "too-short-secret"],
+		["JWT_REFRESH_SECRET", "too-short-secret"],
+		["JWT_ACCESS_EXPIRES_IN", "soon"],
+		["JWT_REFRESH_EXPIRES_IN", "later"],
+		["LOGIN_RATE_LIMIT", "2.5"],
+		["LOGIN_RATE_TTL_MS", "-7"],
+	])("is named by the app, without its value: %s=%j", (name, value) => {
+		// `verify-full`, or `DB_SSL_CA` is refused for coming without it.
+		const source = buildEnv({ DB_SSL_MODE: "verify-full", [name]: value });
+		const named = new RegExp(`at ${name}\\b`);
+
+		expect(() => validateEnv(source)).toThrow(named);
+		expect(() => validateEnv(source)).not.toThrow(value);
+	});
+
+	test.each([
+		["NODE_ENV", "staging"],
+		["ADMIN_EMAIL", "not-an-email"],
+		["ADMIN_PASSWORD", "kq7#x"],
+	])("is named by the seed, without its value: %s=%j", (name, value) => {
+		const source = buildEnv({ ...admin, [name]: value });
+		const named = new RegExp(`at ${name}\\b`);
+
+		expect(() => validateSeedEnv(source)).toThrow(named);
+		expect(() => validateSeedEnv(source)).not.toThrow(value);
+	});
+});
+
 const LIFETIMES = ["JWT_ACCESS_EXPIRES_IN", "JWT_REFRESH_EXPIRES_IN"] as const;
 
 /** `buildEnv` without any `DB_*` variable. */
