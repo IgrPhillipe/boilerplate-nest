@@ -137,6 +137,36 @@ describe("check-standards", () => {
 		expect(result.output).toContain("changed: web.txt");
 	});
 
+	test("fails when a shared file of the stack is missing", () => {
+		const project = createProject({ stack: "next" });
+		project.remove("common.txt");
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("missing: common.txt");
+	});
+
+	test("fails when a file still checked differs in a project with an exclusion", () => {
+		const project = createProject({ stack: "next", exclude: ["web.txt"] });
+		project.write("common.txt", "edited\n");
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("changed: common.txt");
+	});
+
+	test("fails when a file still checked differs in a project with another stack", () => {
+		const project = createProject({ stack: "expo" });
+		project.write("common.txt", "edited\n");
+
+		const result = project.run();
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("changed: common.txt");
+	});
+
 	test("skips and lists the excluded files, edited or deleted", () => {
 		const project = createProject({
 			stack: "next",
