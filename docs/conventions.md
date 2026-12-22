@@ -338,8 +338,8 @@ this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 | `DATABASE_URL`           | built from `DB_*`                                                                   | Prisma connection string                                                |
 | `JWT_ACCESS_SECRET`      | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                 |
 | `JWT_REFRESH_SECRET`     | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                   |
-| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL                                                        |
-| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL                                                       |
+| `JWT_ACCESS_EXPIRES_IN`  | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL, with a unit (`15m`)                                   |
+| `JWT_REFRESH_EXPIRES_IN` | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL, with a unit (`7d`)                                   |
 | `CORS_ORIGINS`           | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                   |
 | `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`                                                                  | Login attempts per IP per window (default 5)                            |
 | `LOGIN_RATE_TTL_MS`      | `LOGIN_RATE_TTL_MS`                                                                 | Login rate-limit window in milliseconds (default 60000)                 |

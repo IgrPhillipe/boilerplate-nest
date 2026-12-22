@@ -18,6 +18,41 @@ const PLACEHOLDER_SECRET = /change[-_ ]?me|your[-_ ]|placeholder|example/i;
 const jwtSecret = (name: string) =>
 	required(name).min(32, `${name} must be at least 32 characters`);
 
+const DURATION =
+	/^(\d*\.?\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)$/i;
+
+const UNIT_MS: Record<string, number> = {
+	s: 1000,
+	m: 60_000,
+	h: 3_600_000,
+	d: 86_400_000,
+	w: 604_800_000,
+	y: 31_557_600_000,
+};
+
+/**
+ * A token lifetime in the format of `ms`, which `jsonwebtoken` uses. The unit is
+ * required: there a bare number in a string means milliseconds, not seconds.
+ * Under one second the token is born expired, since `exp` counts whole seconds.
+ */
+const isDuration = (value: string) => {
+	const match = value.length <= 100 ? DURATION.exec(value) : null;
+	if (!match) return false;
+
+	const [, amount = "", unit = ""] = match;
+	const unitMs = /^(ms|msec|mill)/i.test(unit)
+		? 1
+		: (UNIT_MS[unit.charAt(0).toLowerCase()] ?? 0);
+
+	return Number(amount) * unitMs >= 1000;
+};
+
+const duration = (name: string) =>
+	required(name).refine(
+		isDuration,
+		`${name} must be a duration of at least 1 second with a unit, such as 900s, 15m or 7d`,
+	);
+
 const databaseSchema = z.object({
 	DB_HOST: required("DB_HOST"),
 	DB_PORT: port("DB_PORT"),
@@ -37,8 +72,8 @@ const envSchema = databaseSchema
 		}),
 		JWT_ACCESS_SECRET: jwtSecret("JWT_ACCESS_SECRET"),
 		JWT_REFRESH_SECRET: jwtSecret("JWT_REFRESH_SECRET"),
-		JWT_ACCESS_EXPIRES_IN: required("JWT_ACCESS_EXPIRES_IN"),
-		JWT_REFRESH_EXPIRES_IN: required("JWT_REFRESH_EXPIRES_IN"),
+		JWT_ACCESS_EXPIRES_IN: duration("JWT_ACCESS_EXPIRES_IN"),
+		JWT_REFRESH_EXPIRES_IN: duration("JWT_REFRESH_EXPIRES_IN"),
 		CORS_ORIGINS: z
 			.string()
 			.optional()

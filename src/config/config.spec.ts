@@ -1,3 +1,4 @@
+import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { describe, expect, test } from "vitest";
 
 import { buildEnv } from "@/tests/fixtures/env";
@@ -77,6 +78,56 @@ describe("validateEnv", () => {
 		const env = buildEnv({ ...PLACEHOLDER_SECRETS, NODE_ENV: "development" });
 
 		expect(() => validateEnv(env)).not.toThrow();
+	});
+});
+
+const LIFETIMES = ["JWT_ACCESS_EXPIRES_IN", "JWT_REFRESH_EXPIRES_IN"] as const;
+
+describe.each(LIFETIMES)("%s", (name) => {
+	test.each([
+		"",
+		"soon",
+		"15 parsecs",
+		"900",
+		"0",
+		"0s",
+		"0.5s",
+		"500ms",
+		"-15m",
+		"1h30m",
+		"m",
+	])("stops the start and is named when it is %j", (value) => {
+		const env = buildEnv({ [name]: value });
+
+		expect(() => validateEnv(env)).toThrow(new RegExp(name));
+	});
+
+	test.each([
+		"1s",
+		"1000ms",
+		"900s",
+		"15m",
+		"15 minutes",
+		"12H",
+		"7d",
+		"1.5h",
+		".5d",
+		"2 weeks",
+		"1y",
+	])("accepts %j, which jsonwebtoken turns into a later expiry", (value) => {
+		const env = validateEnv(buildEnv({ [name]: value }));
+		const jwt = new JwtService();
+
+		const token = jwt.sign(
+			{},
+			{
+				secret: env.JWT_ACCESS_SECRET,
+				expiresIn: env[name] as JwtSignOptions["expiresIn"],
+			},
+		);
+
+		const { iat, exp } = jwt.decode<{ iat: number; exp: number }>(token);
+		expect(exp).toBeGreaterThan(iat);
 	});
 });
 

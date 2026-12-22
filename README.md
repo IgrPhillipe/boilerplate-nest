@@ -52,6 +52,8 @@ cp .env.example .env
 
 The JWT secrets must be at least 32 characters and different from each other. The `.env.example` placeholders work in development, but the app refuses to start with them when `NODE_ENV=production`.
 
+A token lifetime (`JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`) is a number with a unit, such as `900s`, `15m` or `7d`, of at least one second. Anything else, a bare number included, stops the start.
+
 ### Running
 
 ```bash

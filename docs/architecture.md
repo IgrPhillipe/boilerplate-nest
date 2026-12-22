@@ -160,7 +160,7 @@ this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 
 Never read `process.env` directly outside of `config.ts`, and never read config at module load: decorators run before `.env` is loaded.
 
-JWT secrets must be at least 32 characters and differ from each other; in production, placeholders such as the `.env.example` values are refused. The seed script validates `ADMIN_EMAIL` and `ADMIN_PASSWORD` with `validateSeedEnv`.
+JWT secrets must be at least 32 characters and differ from each other; in production, placeholders such as the `.env.example` values are refused. The token lifetimes need a unit and at least one second. The seed script validates `ADMIN_EMAIL` and `ADMIN_PASSWORD` with `validateSeedEnv`.
 
 ---
 
