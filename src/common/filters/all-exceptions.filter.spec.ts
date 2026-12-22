@@ -196,6 +196,14 @@ describe("describeError", () => {
 		expect(JSON.stringify(description)).not.toContain("hunter2");
 	});
 
+	test("describes an error whose name is undefined by its class", () => {
+		const error = Object.assign(new TypeError("boom"), { name: undefined });
+
+		const description = describeError(error);
+
+		expect(description).toMatchObject({ type: "TypeError", message: "boom" });
+	});
+
 	test("stops at the third error of a chain of causes", () => {
 		const error = new Error("a");
 		error.cause = error;

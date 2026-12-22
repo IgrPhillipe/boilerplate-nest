@@ -145,16 +145,18 @@ export const describeError = (
 			: { type: typeof error };
 	}
 
-	const { name, message, stack = "", cause } = error;
-	const { code } = error as { code?: unknown };
-	const isPrisma = name.startsWith("PrismaClient");
+	const { message, stack = "", cause } = error;
+	const { name, code } = error as { name?: unknown; code?: unknown };
+	// A library can clear `name`, and describing an error must not throw.
+	const type = typeof name === "string" ? name : error.constructor.name;
+	const isPrisma = type.startsWith("PrismaClient");
 	const frames = stack
 		.slice(stack.indexOf(message) + message.length)
 		.split("\n")
 		.filter((line) => /^\s+at /.test(line));
 
 	return {
-		type: name,
+		type,
 		...(typeof code === "string" && { code }),
 		...(!isPrisma && { message }),
 		stack: isPrisma ? frames.join("\n") : stack,
