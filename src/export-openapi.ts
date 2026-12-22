@@ -20,8 +20,8 @@ const PLACEHOLDER_ENV = {
 	JWT_REFRESH_SECRET: "openapi-export-only-refresh-secret-00000",
 	JWT_ACCESS_EXPIRES_IN: "15m",
 	JWT_REFRESH_EXPIRES_IN: "7d",
-	LOGIN_RATE_LIMIT: "5",
-	LOGIN_RATE_TTL_MS: "60000",
+	TRUST_PROXY_HOPS: "0",
+	LOGIN_FAILURE_LIMIT_PER_IP: "100",
 };
 
 // One level below the root, both in src/ and in dist/.

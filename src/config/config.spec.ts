@@ -28,10 +28,11 @@ describe("validateEnv", () => {
 		);
 	});
 
-	test("allows 5 login attempts when LOGIN_RATE_LIMIT is unset", () => {
+	test("trusts no proxy and allows 100 failed logins per address when unset", () => {
 		const env = validateEnv(buildEnv());
 
-		expect(env.LOGIN_RATE_LIMIT).toBe(5);
+		expect(env.TRUST_PROXY_HOPS).toBe(0);
+		expect(env.LOGIN_FAILURE_LIMIT_PER_IP).toBe(100);
 	});
 
 	test("allows no CORS origin when CORS_ORIGINS is unset", () => {
@@ -218,8 +219,11 @@ describe("an invalid variable", () => {
 		["JWT_REFRESH_SECRET", "too-short-secret"],
 		["JWT_ACCESS_EXPIRES_IN", "soon"],
 		["JWT_REFRESH_EXPIRES_IN", "later"],
-		["LOGIN_RATE_LIMIT", "2.5"],
-		["LOGIN_RATE_TTL_MS", "-7"],
+		["TRUST_PROXY_HOPS", "-7"],
+		["TRUST_PROXY_HOPS", "1.5"],
+		["TRUST_PROXY_HOPS", "true"],
+		["LOGIN_FAILURE_LIMIT_PER_IP", "2.5"],
+		["LOGIN_FAILURE_LIMIT_PER_IP", "-7"],
 	])("is named by the app, without its value: %s=%j", (name, value) => {
 		// `verify-full`, or `DB_SSL_CA` is refused for coming without it.
 		const source = buildEnv({ DB_SSL_MODE: "verify-full", [name]: value });

@@ -5,6 +5,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { SwaggerModule } from "@nestjs/swagger";
+import type { Application } from "express";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 
@@ -21,6 +22,13 @@ export const configureApp = <T extends INestApplication>(app: T): T => {
 	const corsOrigins = config.get("CORS_ORIGINS", { infer: true });
 
 	app.useLogger(app.get(Logger));
+
+	// Counts the socket as the first hop, so `req.ip` is the address the last
+	// trusted proxy saw, and the socket's own when no proxy is trusted.
+	(app.getHttpAdapter().getInstance() as Application).set(
+		"trust proxy",
+		config.get("TRUST_PROXY_HOPS", { infer: true }),
+	);
 
 	app.use(helmet());
 

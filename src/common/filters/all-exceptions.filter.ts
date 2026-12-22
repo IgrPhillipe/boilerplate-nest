@@ -184,6 +184,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 		}
 
 		if (!response.headersSent) {
+			if (exception instanceof DomainException && exception.headers) {
+				response.set(exception.headers);
+			}
 			response.status(body.statusCode).json(body);
 		} else if (!response.writableEnded) {
 			// Ending it would pass the partial body off as complete.

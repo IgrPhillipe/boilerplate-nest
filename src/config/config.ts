@@ -310,16 +310,16 @@ const envSchema = z
 					.map((origin) => origin.trim())
 					.filter(Boolean),
 			),
-		LOGIN_RATE_LIMIT: z.coerce
-			.number({ error: "LOGIN_RATE_LIMIT must be a number" })
+		TRUST_PROXY_HOPS: z.coerce
+			.number({ error: "TRUST_PROXY_HOPS must be a number" })
+			.int()
+			.nonnegative()
+			.default(0),
+		LOGIN_FAILURE_LIMIT_PER_IP: z.coerce
+			.number({ error: "LOGIN_FAILURE_LIMIT_PER_IP must be a number" })
 			.int()
 			.positive()
-			.default(5),
-		LOGIN_RATE_TTL_MS: z.coerce
-			.number({ error: "LOGIN_RATE_TTL_MS must be a number" })
-			.int()
-			.positive()
-			.default(60_000),
+			.default(100),
 		API_TITLE: optional.transform((value) => value ?? "API"),
 		API_VERSION: optional.transform((value) => value ?? "1.0"),
 		API_DESCRIPTION: optional.transform((value) => value ?? "API description"),

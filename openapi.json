@@ -498,7 +498,15 @@
             }
           },
           "429": {
-            "description": "Too many login attempts",
+            "description": "Too many failed logins, for this email or this address",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before another attempt",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

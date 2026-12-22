@@ -3,6 +3,7 @@ import {
 	Controller,
 	HttpCode,
 	HttpStatus,
+	Ip,
 	Post,
 	SerializeOptions,
 	UnauthorizedException,
@@ -17,22 +18,24 @@ import {
 	ApiTooManyRequestsResponse,
 	ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { ThrottlerGuard } from "@nestjs/throttler";
 
 import { CurrentUser, Public } from "@/common/decorators";
 
 import { AuthService } from "./auth.service";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
+import { LoginAttempts } from "./login-attempts.service";
 import { type LoginDto, loginSchema, tokenResponseSchema } from "./schemas";
 import type { RefreshTokenUser } from "./strategies/jwt-refresh.strategy";
 
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
-	constructor(private authService: AuthService) {}
+	constructor(
+		private readonly authService: AuthService,
+		private readonly loginAttempts: LoginAttempts,
+	) {}
 
 	@Public()
-	@UseGuards(ThrottlerGuard)
 	@Post("login")
 	@HttpCode(HttpStatus.OK)
 	@SerializeOptions({ schema: tokenResponseSchema })
@@ -44,9 +47,23 @@ export class AuthController {
 	})
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiUnauthorizedResponse({ description: "Invalid credentials" })
-	@ApiTooManyRequestsResponse({ description: "Too many login attempts" })
-	async login(@Body({ schema: loginSchema }) dto: LoginDto) {
-		const user = await this.authService.validateUser(dto);
+	@ApiTooManyRequestsResponse({
+		description: "Too many failed logins, for this email or this address",
+		headers: {
+			"Retry-After": {
+				description: "Seconds to wait before another attempt",
+				schema: { type: "integer" },
+			},
+		},
+	})
+	async login(
+		@Body({ schema: loginSchema }) dto: LoginDto,
+		@Ip() address: string | undefined,
+	) {
+		const user = await this.loginAttempts.run(
+			{ email: dto.email, address },
+			() => this.authService.validateUser(dto),
+		);
 		if (!user) throw new UnauthorizedException();
 		return this.authService.login(user);
 	}
