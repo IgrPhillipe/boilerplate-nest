@@ -187,11 +187,10 @@ const withSslMode = ({
 }) => {
 	const parsed = new URL(url);
 	const params = parsed.searchParams;
-	const isLibpq = params.get("uselibpqcompat") === "true";
 	const isAlias = ["require", "prefer", "verify-ca"].includes(
 		params.get("sslmode") ?? "",
 	);
-	if (!mode && (!isAlias || isLibpq)) return url;
+	if (!mode && !isAlias) return url;
 
 	if (mode) {
 		for (const name of [

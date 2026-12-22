@@ -426,12 +426,15 @@ describe("database SSL", () => {
 		expect(sslParams(env.DATABASE_URL)).toEqual({ sslmode: "verify-full" });
 	});
 
-	test("leaves a URL that asks for libpq semantics as it is for the app", () => {
+	test("checks the certificate even when the URL asks for libpq semantics", () => {
 		const url = `${URL_FROM_ENV}?uselibpqcompat=true&sslmode=require`;
+		const source = withoutParts({ DATABASE_URL: url });
 
-		const env = validateEnv(withoutParts({ DATABASE_URL: url }));
+		const app = validateEnv(source).DATABASE_URL;
+		const cli = databaseUrlFrom(source) ?? "";
 
-		expect(env.DATABASE_URL).toBe(url);
+		expect(sslParams(app)).toMatchObject({ sslmode: "verify-full" });
+		expect(sslParams(cli)).toMatchObject({ sslaccept: "strict" });
 	});
 
 	test.each([
