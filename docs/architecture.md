@@ -23,7 +23,7 @@ Overview of the architectural decisions for this boilerplate.
 **Dependency rules:**
 
 - `config/` imports nothing from `src/`, and `common/` imports only `common/`
-- `modules/` import `common/`, `config/` and each other's exported pieces (`auth` uses `UsersService` and the user types)
+- `modules/` import `common/`, `config/` and each other's exported pieces (`auth` uses `UsersService` and the user types; `users` uses `LoginAttempts` from `LoginAttemptsModule`, never `AuthModule`, which imports `UsersModule`)
 - `infra/` imports `config/`, and the repository interfaces and record types of `modules/` it implements: the adapter depends on the contract, never the reverse
 - A module imports `infra/` in one place only: its `*.module.ts`, which binds the repository token to the Prisma implementation. Services, controllers, schemas and mappers never import `infra/` or Prisma
 - `main.ts`, `app.module.ts`, `app.setup.ts` and `app.logger.ts` wire everything together. `app.service.ts` injects `PrismaService` for `GET /health/ready`, which has no domain and so no repository
@@ -156,13 +156,17 @@ JWT-based auth with access + refresh token flow in `src/modules/auth/`:
 - **Login** — `AuthService.validateUser` looks the email up in its stored form, so its case and the spaces around it don't matter, and checks the password with Argon2. Unknown emails are verified against a dummy hash so response time does not reveal them. Failed logins are limited, see below
 - **JWT access strategy** — protects all routes by default (global `JwtAuthGuard`). It loads the user on every request, so tokens of deleted users stop working and the email in the token is never compared with the database, and puts `{ userId, email, role }` on the request
 - **JWT refresh strategy** — used only on the refresh endpoint. Refresh tokens are stored hashed and rotated on every refresh; each token carries a random `jti`
-- **Roles** — `RolesGuard` runs after the JWT guard and enforces `@Roles(Role.ADMIN)`. Creating users is admin-only. Admins can update or delete anyone; users can update or delete only themselves and cannot change roles. Changing a password clears the stored refresh token
+- **Roles** — `RolesGuard` runs after the JWT guard and enforces `@Roles(Role.ADMIN)`. Creating and listing users is admin-only. Admins can read, update or delete anyone; users only themselves, and they cannot change roles. `GET /users/:id` refuses another account with a 403 before looking it up, so the answer doesn't tell whether the id exists
+- **Your own password and email** — `PATCH /users/me/password` and `PATCH /users/me/email` ask for the current password and count a wrong one as a failed login, see below. A wrong one is a 400 `INVALID_CREDENTIALS`, never a 401, which a client reads as an access token to refresh. `PUT /users/:id` takes neither field and answers 400 to both
+- **Another person's password** — `PATCH /users/:id/password` is admin-only and needs no current password. It answers 403 on the admin's own id, so a stolen admin session can't skip the current password there. No route changes another person's email
+- **What a new password ends** — the stored refresh token, in the same write as the hash. **The access token stays valid until it expires** (`JWT_ACCESS_EXPIRES_IN`), so keep that short. A new email ends nothing
+- **Changes at the same time** — a change to your own password or email is saved only while the stored hash is still the one the current password was checked against. Of two sent together, the second is a 400 `INVALID_CREDENTIALS`, and so is one that an admin's reset overtakes. Two admins resetting one password aren't compared: the last one wins. A login or a refresh that passed its check just before the change can still save its refresh token after it
 - `@Public()` decorator opts a route out of JWT protection
 - `@CurrentUser()` injects the authenticated user in controllers
 
 ### Failed login limit
 
-`LoginAttempts` (`login-attempts.service.ts`) runs a password check and counts its failures twice, in windows of 15 minutes that start at the first failure:
+`LoginAttempts` (`login-attempts.service.ts`) runs a password check, of the login or of a change to your own password or email, and counts its failures twice, in windows of 15 minutes that start at the first failure:
 
 - **Per email and address:** 10 failures (`LOGIN_FAILURE_LIMIT`). A success clears them. The email is in its stored form, so its case and the spaces around it don't start a new count
 - **Per address, over every email:** `LOGIN_FAILURE_LIMIT_PER_IP`, 100 by default. A success doesn't clear them, or one valid account would reset the limit
@@ -176,7 +180,7 @@ Past either one, the answer is 429 `TOO_MANY_REQUESTS` with `Retry-After`, even 
 - One email guessed from many addresses isn't limited, since a limit per email alone would let anyone lock an account
 - The counts are in the memory of **one instance**. With several, each allows the whole limit, and a restart forgets it: move the counts to a shared store, such as Redis, when that matters. Each count keeps at most 100,000 keys and drops the oldest past that
 
-`LoginAttemptsModule` exports the service, so another module that checks a password can import it and share the counts without importing `AuthModule`.
+`LoginAttemptsModule` exports the service, so another module that checks a password can import it and share the counts without importing `AuthModule`. `UsersModule` does: failures on `PATCH /users/me/password` and `PATCH /users/me/email` block the login and the other way round. Document the 429 of such a route with `@ApiTooManyAttempts()`.
 
 ---
 
