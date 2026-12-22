@@ -2,6 +2,9 @@ import {
 	type ArgumentMetadata,
 	StandardSchemaValidationPipe,
 } from "@nestjs/common";
+import type { z } from "zod";
+
+import { validateForFieldIssues } from "@/common/errors";
 
 import { validationExceptionFactory } from "./validation-exception.factory";
 
@@ -36,5 +39,16 @@ export class SchemaValidationPipe extends StandardSchemaValidationPipe {
 		}
 
 		return super.transform(value, metadata);
+	}
+
+	/** Keeps what the field codes need and Zod's Standard Schema result drops. */
+	protected override validate<T = unknown>(
+		...[value, schema, options]: Parameters<
+			StandardSchemaValidationPipe["validate"]
+		>
+	) {
+		return "_zod" in schema
+			? validateForFieldIssues(schema as unknown as z.core.$ZodType<T>, value)
+			: super.validate<T>(value, schema, options);
 	}
 }

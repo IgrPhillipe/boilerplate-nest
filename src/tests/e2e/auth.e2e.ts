@@ -114,25 +114,28 @@ describe("Auth", () => {
 				problem: "an unknown field is sent",
 				body: { email: EMAIL, password: TEST_PASSWORD, role: "ADMIN" },
 				field: "role",
-				error: "Unrecognized key",
+				errors: ["Unrecognized key"],
 			},
 			{
 				problem: "the password isn't a string",
 				body: { email: EMAIL, password: 12345678 },
 				field: "password",
-				error: "Invalid input: expected string, received number",
+				errors: ["Invalid input: expected string, received number"],
 			},
 			{
 				problem: "the password is missing",
 				body: { email: EMAIL },
 				field: "password",
-				error: "Invalid input: expected string, received undefined",
+				errors: [
+					"Invalid input: expected string, received undefined",
+					"Too small: expected string to have >=1 characters",
+				],
 			},
-		])("answers 400 when $problem", async ({ body, field, error }) => {
+		])("answers 400 when $problem", async ({ body, field, errors }) => {
 			const response = await t.api().post("/auth/login").send(body);
 
 			expect(response.status).toBe(400);
-			expect(response.body.details.fields).toEqual({ [field]: [error] });
+			expect(response.body.details.fields).toEqual({ [field]: errors });
 		});
 
 		test("answers 400 when the email has a control character", async () => {

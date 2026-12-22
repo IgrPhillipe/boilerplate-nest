@@ -1,5 +1,5 @@
 import type { StandardSchemaValidationPipeOptions } from "@nestjs/common";
-import type { z } from "zod";
+import { z } from "zod";
 
 import { FieldIssueCode, isFieldIssueCode } from "./field-issue-code";
 
@@ -17,10 +17,15 @@ export type FieldIssueDetails = {
 	issues: Record<string, FieldIssue[]>;
 };
 
-/** A Zod issue as the validation pipe hands it over, a Standard Schema issue. */
+/**
+ * A Zod issue as the validation pipe hands it over, a Standard Schema issue.
+ * `validateForFieldIssues` adds what a finalized Zod issue no longer says: the
+ * schema or check that raised it (`inst`) and whether the value was missing or
+ * `null` (`absent`).
+ */
 export type SchemaIssue = Parameters<
 	NonNullable<StandardSchemaValidationPipeOptions["exceptionFactory"]>
->[0][number];
+>[0][number] & { inst?: unknown; absent?: boolean };
 
 type ZodIssue = z.core.$ZodIssue;
 
@@ -36,14 +41,20 @@ const CODE_BY_TYPE: Record<string, FieldIssueCode> = {
 	object: FieldIssueCode.nestedValidation,
 };
 
-/** `invalid_format`, by the string format. */
+/** `invalid_format`, or the format of a schema given the wrong type. */
 const CODE_BY_FORMAT: Record<string, FieldIssueCode> = {
 	email: FieldIssueCode.isEmail,
 	uuid: FieldIssueCode.isUuid,
 	guid: FieldIssueCode.isUuid,
 	date: FieldIssueCode.isIso8601,
 	datetime: FieldIssueCode.isDateTime,
+	safeint: FieldIssueCode.isInt,
+	int32: FieldIssueCode.isInt,
+	uint32: FieldIssueCode.isInt,
 };
+
+/** Zod's own wording, for the "not empty" a missing string also fails. */
+const NOT_EMPTY_MESSAGE = "Too small: expected string to have >=1 characters";
 
 const INVALID: FieldIssue = { code: FieldIssueCode.invalid };
 
@@ -102,10 +113,42 @@ const custom = ({ params }: z.core.$ZodIssueCustom): FieldIssue => {
 		: { code };
 };
 
+type RuleDef = { format?: string; check?: string; minimum?: number };
+
+/** The definitions of a schema and of its checks. */
+const defsOf = (inst: unknown): RuleDef[] => {
+	const def = (inst as z.core.$ZodType | undefined)?._zod.def as
+		| (RuleDef & { checks?: { _zod: { def: RuleDef } }[] })
+		| undefined;
+	return def ? [def, ...(def.checks ?? []).map((check) => check._zod.def)] : [];
+};
+
+/**
+ * A missing value, or one of the wrong type, gets what `class-validator` would
+ * give: the code of its format instead of the type's and, when it is missing or
+ * `null`, "not empty" too. Limits such as `maxLength` are left out.
+ */
+const wrongType = (
+	{ expected }: z.core.$ZodIssueInvalidType,
+	{ inst, absent }: SchemaIssue,
+): FieldIssue[] => {
+	const defs = defsOf(inst);
+	const format = defs
+		.map((def) => CODE_BY_FORMAT[def.format ?? ""])
+		.find(Boolean);
+	const notEmpty =
+		absent &&
+		expected === "string" &&
+		defs.some((def) => def.check === "min_length" && def.minimum === 1);
+
+	return [
+		codeOnly(format ?? CODE_BY_TYPE[expected]),
+		...(notEmpty ? [{ code: FieldIssueCode.isNotEmpty }] : []),
+	];
+};
+
 const toFieldIssue = (issue: ZodIssue): FieldIssue => {
 	switch (issue.code) {
-		case "invalid_type":
-			return codeOnly(CODE_BY_TYPE[issue.expected]);
 		case "too_small":
 			return tooSmall(issue);
 		case "too_big":
@@ -147,20 +190,51 @@ const problemsOf = (issue: SchemaIssue): Problem[] => {
 	// An invalid element of an array is reported on the array, as
 	// `class-validator` does with `each: true`. A field inside an element
 	// keeps its full path.
-	return [
-		{
-			path: typeof path.at(-1) === "number" ? path.slice(0, -1) : path,
-			message: issue.message,
-			issue: toFieldIssue(zodIssue),
-		},
-	];
+	const found =
+		zodIssue.code === "invalid_type"
+			? wrongType(zodIssue, issue)
+			: [toFieldIssue(zodIssue)];
+
+	return found.map((fieldIssue) => ({
+		path: typeof path.at(-1) === "number" ? path.slice(0, -1) : path,
+		// The issues of a wrong type share one Zod message, except "not empty".
+		message:
+			zodIssue.code === "invalid_type" &&
+			fieldIssue.code === FieldIssueCode.isNotEmpty
+				? NOT_EMPTY_MESSAGE
+				: issue.message,
+		issue: fieldIssue,
+	}));
+};
+
+/**
+ * Validates like the schema's Standard Schema `validate`, but each issue also
+ * carries its `inst` and `absent`. Zod's public result drops both, so this runs
+ * the schema through `zod/v4/core`, without touching Zod's global config.
+ */
+export const validateForFieldIssues = async <T>(
+	schema: z.core.$ZodType<T>,
+	value: unknown,
+): Promise<{ value: T; issues?: undefined } | { issues: SchemaIssue[] }> => {
+	const context = { async: true };
+	const result = await schema._zod.run({ value, issues: [] }, context);
+	if (!result.issues.length) return { value: result.value as T };
+
+	return {
+		issues: result.issues.map((raw) => ({
+			...z.core.util.finalizeIssue(raw, context, z.config()),
+			inst: raw.inst,
+			absent: raw.input === undefined || raw.input === null,
+		})),
+	};
 };
 
 /**
  * Turns the issues of a Zod schema into the field errors of the API: messages
  * in `fields` and, in the same order, codes and params in `issues`, both keyed
  * by dotted path (`items.0.name`). A problem with the whole input has the key
- * `""`.
+ * `""`. The issues come from `validateForFieldIssues`; without what it
+ * adds, a wrong type gets the code of the type alone.
  */
 export const toFieldIssueDetails = (
 	issues: readonly SchemaIssue[],

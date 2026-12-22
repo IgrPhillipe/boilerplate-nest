@@ -1,14 +1,20 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 
-import { toFieldIssueDetails } from "./field-issues";
+import { toFieldIssueDetails, validateForFieldIssues } from "./field-issues";
 
-const detailsOf = (schema: z.ZodType, input: unknown) =>
-	toFieldIssueDetails(schema.safeParse(input).error?.issues ?? []);
+const detailsOf = async (schema: z.ZodType, input: unknown) =>
+	toFieldIssueDetails(
+		(await validateForFieldIssues(schema, input)).issues ?? [],
+	);
 
 /** The codes of the value given to `field`, checked against `schema`. */
-const issuesOf = (schema: z.ZodType, value: unknown) =>
-	detailsOf(z.object({ field: schema }), { field: value }).issues.field;
+const issuesOf = async (schema: z.ZodType, value: unknown) =>
+	(await detailsOf(z.object({ field: schema }), { field: value })).issues.field;
+
+/** The codes alone, in any order. */
+const codesOf = async (schema: z.ZodType, value: unknown) =>
+	(await issuesOf(schema, value))?.map((issue) => issue.code).sort();
 
 describe("toFieldIssueDetails", () => {
 	test.each([
@@ -28,8 +34,8 @@ describe("toFieldIssueDetails", () => {
 		{ code: "isNotEmpty", schema: z.string().min(1), value: "" },
 		{ code: "isNotEmpty", schema: z.string().nonempty(), value: "" },
 		{ code: "arrayNotEmpty", schema: z.array(z.string()).min(1), value: [] },
-	])("gives $code for $value", ({ code, schema, value }) => {
-		expect(issuesOf(schema, value)).toEqual([{ code }]);
+	])("gives $code for $value", async ({ code, schema, value }) => {
+		expect(await issuesOf(schema, value)).toEqual([{ code }]);
 	});
 
 	test.each([
@@ -83,25 +89,25 @@ describe("toFieldIssueDetails", () => {
 		},
 	])(
 		"gives $code and its params for $value",
-		({ code, schema, value, params }) => {
-			expect(issuesOf(schema, value)).toEqual([{ code, params }]);
+		async ({ code, schema, value, params }) => {
+			expect(await issuesOf(schema, value)).toEqual([{ code, params }]);
 		},
 	);
 
-	test("lists the values of a discriminated union when none matches", () => {
+	test("lists the values of a discriminated union when none matches", async () => {
 		const schema = z.discriminatedUnion("kind", [
 			z.object({ kind: z.literal("a") }),
 		]);
 
-		const details = detailsOf(schema, { kind: "z" });
+		const details = await detailsOf(schema, { kind: "z" });
 
 		expect(details.issues).toEqual({
 			kind: [{ code: "isIn", params: { values: ["a"] } }],
 		});
 	});
 
-	test("gives each limit its own code when a string breaks both", () => {
-		const issues = issuesOf(z.string().nonempty().min(8), "");
+	test("gives each limit its own code when a string breaks both", async () => {
+		const issues = await issuesOf(z.string().nonempty().min(8), "");
 
 		expect(issues).toEqual([
 			{ code: "isNotEmpty" },
@@ -148,11 +154,11 @@ describe("toFieldIssueDetails", () => {
 				.refine(() => false, { params: { issueCode: "isSomething" } }),
 			value: "",
 		},
-	])("gives invalid for $rule", ({ schema, value }) => {
-		expect(issuesOf(schema, value)).toEqual([{ code: "invalid" }]);
+	])("gives invalid for $rule", async ({ schema, value }) => {
+		expect(await issuesOf(schema, value)).toEqual([{ code: "invalid" }]);
 	});
 
-	test("takes the code and params a custom check names", () => {
+	test("takes the code and params a custom check names", async () => {
 		const unique = z.array(z.string()).refine(() => false, {
 			params: { issueCode: "arrayUnique" },
 		});
@@ -160,29 +166,111 @@ describe("toFieldIssueDetails", () => {
 			params: { issueCode: "maxLength", issueParams: { max: 3 } },
 		});
 
-		expect(issuesOf(unique, [])).toEqual([{ code: "arrayUnique" }]);
-		expect(issuesOf(short, "")).toEqual([
+		expect(await issuesOf(unique, [])).toEqual([{ code: "arrayUnique" }]);
+		expect(await issuesOf(short, "")).toEqual([
 			{ code: "maxLength", params: { max: 3 } },
 		]);
 	});
 
-	test("keys nested fields and fields inside arrays by dotted path", () => {
+	test("keys nested fields and fields inside arrays by dotted path", async () => {
 		const schema = z.object({
 			slots: z.array(z.object({ time: z.object({ start: z.int() }) })),
 		});
 
-		const details = detailsOf(schema, {
+		const details = await detailsOf(schema, {
 			slots: [{ time: { start: 1 } }, { time: { start: "x" } }],
 		});
 
 		expect(Object.keys(details.fields)).toEqual(["slots.1.time.start"]);
 		expect(details.issues).toEqual({
-			"slots.1.time.start": [{ code: "isNumber" }],
+			"slots.1.time.start": [{ code: "isInt" }],
 		});
 	});
 
-	test("reports invalid elements once, on the array", () => {
-		const details = detailsOf(z.object({ tags: z.array(z.string()) }), {
+	test.each([
+		{ name: "email", schema: z.email(), code: "isEmail" },
+		{ name: "string().email()", schema: z.string().email(), code: "isEmail" },
+		{ name: "uuid", schema: z.uuid(), code: "isUuid" },
+		{ name: "uuidv7", schema: z.uuidv7(), code: "isUuid" },
+		{ name: "iso.date", schema: z.iso.date(), code: "isIso8601" },
+		{ name: "iso.datetime", schema: z.iso.datetime(), code: "isDateTime" },
+		{ name: "int", schema: z.int(), code: "isInt" },
+		{ name: "int32", schema: z.int32(), code: "isInt" },
+		{ name: "number().int()", schema: z.number().int(), code: "isInt" },
+	])(
+		"gives $code to a $name that is missing or of the wrong type",
+		async ({ schema, code }) => {
+			const bounded = z.object({ field: schema });
+
+			for (const input of [{}, { field: null }, { field: true }]) {
+				expect((await detailsOf(bounded, input)).issues).toEqual({
+					field: [{ code }],
+				});
+			}
+		},
+	);
+
+	test.each([
+		{ value: "3", schema: z.int().min(1).max(5) },
+		{ value: "abc", schema: z.number().int().min(1) },
+		{ value: "abc", schema: z.coerce.number().int().min(1) },
+		{ value: undefined, schema: z.coerce.number().int().min(1) },
+	])("gives isInt alone to $value", async ({ schema, value }) => {
+		expect(await issuesOf(schema, value)).toEqual([{ code: "isInt" }]);
+	});
+
+	test.each([
+		{ name: "plain", schema: z.string().min(1).max(3) },
+		{ name: "trimmed", schema: z.string().trim().min(1) },
+		{ name: "nonempty", schema: z.string().nonempty() },
+		{ name: "optional", schema: z.string().min(1).optional(), value: null },
+		{ name: "nullable", schema: z.string().min(1).nullable() },
+		{ name: "defaulted", schema: z.string().min(1).default("a"), value: null },
+	])(
+		"gives isString and isNotEmpty to a missing $name string",
+		async ({ schema, value }) => {
+			expect(await codesOf(schema, value)).toEqual(["isNotEmpty", "isString"]);
+		},
+	);
+
+	test("gives each code of a missing non-empty string its own message", async () => {
+		const details = await detailsOf(z.object({ name: z.string().min(1) }), {});
+
+		expect(details.fields.name).toEqual([
+			"Invalid input: expected string, received undefined",
+			"Too small: expected string to have >=1 characters",
+		]);
+	});
+
+	test("gives a non-empty string of the wrong type only isString", async () => {
+		expect(await codesOf(z.string().min(1), 1)).toEqual(["isString"]);
+	});
+
+	test.each([
+		{ schema: z.email().min(1), codes: ["isEmail", "isNotEmpty"] },
+		{ schema: z.string().min(8), codes: ["isString"] },
+		{ schema: z.number().min(1), codes: ["isNumber"] },
+		{ schema: z.boolean(), codes: ["isBoolean"] },
+	])("gives $codes to a missing value", async ({ schema, codes }) => {
+		expect(await codesOf(schema, undefined)).toEqual(codes);
+	});
+
+	test("keeps the format of a field in nested objects and arrays", async () => {
+		const schema = z.strictObject({
+			owner: z.strictObject({ email: z.email() }),
+			ids: z.array(z.uuid()),
+		});
+
+		const details = await detailsOf(schema, { owner: {}, ids: [1] });
+
+		expect(details.issues).toEqual({
+			"owner.email": [{ code: "isEmail" }],
+			ids: [{ code: "isUuid" }],
+		});
+	});
+
+	test("reports invalid elements once, on the array", async () => {
+		const details = await detailsOf(z.object({ tags: z.array(z.string()) }), {
 			tags: [1, "a", 2],
 		});
 
@@ -192,12 +280,12 @@ describe("toFieldIssueDetails", () => {
 		expect(details.issues).toEqual({ tags: [{ code: "isString" }] });
 	});
 
-	test("gives each unknown key its own field, at any depth", () => {
+	test("gives each unknown key its own field, at any depth", async () => {
 		const schema = z.strictObject({
 			items: z.array(z.strictObject({})),
 		});
 
-		const details = detailsOf(schema, {
+		const details = await detailsOf(schema, {
 			items: [{ extra: 1 }],
 			role: "ADMIN",
 			constructor: 1,
@@ -211,8 +299,8 @@ describe("toFieldIssueDetails", () => {
 		expect(details.fields.role).toEqual(["Unrecognized key"]);
 	});
 
-	test("uses the empty key when the whole input is wrong", () => {
-		const details = detailsOf(z.object({}), []);
+	test("uses the empty key when the whole input is wrong", async () => {
+		const details = await detailsOf(z.object({}), []);
 
 		expect(details.issues).toEqual({ "": [{ code: "nestedValidation" }] });
 	});

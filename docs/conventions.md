@@ -317,7 +317,7 @@ Every error answers the same body, built by `AllExceptionsFilter` (`src/common/f
 
 | Schema                                                | Code (params)                                                                        |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| wrong type, or a missing field                        | `isString`, `isNumber`, `isInt`, `isBoolean`, `isArray`, `nestedValidation` (object) |
+| wrong type, or a missing field, with no format        | `isString`, `isNumber`, `isInt`, `isBoolean`, `isArray`, `nestedValidation` (object) |
 | `.min(1)` on a string or an array                     | `isNotEmpty`, `arrayNotEmpty`                                                        |
 | `.min(n)`, `.max(n)` on a string                      | `minLength` (`min`), `maxLength` (`max`)                                             |
 | `.min(n)`, `.max(n)` on a number                      | `min` (`min`), `max` (`max`)                                                         |
@@ -328,7 +328,7 @@ Every error answers the same body, built by `AllExceptionsFilter` (`src/common/f
 | `.refine(fn, { params: { issueCode, issueParams } })` | the code it names                                                                    |
 | anything else                                         | `invalid`                                                                            |
 
-A missing field, or one of the wrong type, gets only the code of the type, whatever other rules the schema has. A missing `z.enum` gets `isIn`.
+A missing field, or one of the wrong type, gets what `class-validator` would give. A format gives its own code instead of the type's: `isEmail`, `isUuid`, `isIso8601`, `isDateTime`, and `isInt` for `z.int()` and `z.number().int()`. A `.min(1)` string adds `isNotEmpty` to `isString` when the value is missing or `null`, and only then. Other limits, such as `max` or `maxLength`, are left out. A missing `z.enum` gets `isIn`.
 
 ### OpenAPI
 

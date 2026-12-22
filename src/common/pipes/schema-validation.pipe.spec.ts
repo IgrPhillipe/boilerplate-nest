@@ -36,9 +36,27 @@ describe("SchemaValidationPipe", () => {
 				sort: ["Unrecognized key"],
 			},
 			issues: {
-				page: [{ code: "isNumber" }],
+				page: [{ code: "isInt" }],
 				sort: [{ code: "whitelistValidation" }],
 			},
+		});
+	});
+
+	test("validates a Standard Schema that isn't Zod's", async () => {
+		const schema: ArgumentMetadata["schema"] = {
+			"~standard": {
+				version: 1,
+				vendor: "other",
+				validate: () => ({ issues: [{ message: "No", path: ["page"] }] }),
+			},
+		};
+
+		const error = await pipe
+			.transform({}, metadata({ schema }))
+			.catch((thrown: unknown) => thrown);
+
+		expect((error as DomainException).details).toMatchObject({
+			fields: { page: ["No"] },
 		});
 	});
 
