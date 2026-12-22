@@ -48,6 +48,7 @@ API: `http://localhost:3001`. Swagger, outside production: `/docs`. Variables: [
 | `pnpm validate`       | Format, lint fixes and types            |
 | `pnpm docker:up`      | API and database in Docker              |
 | `pnpm openapi:export` | Regenerate `openapi.json`               |
+| `pnpm db:drift`       | Schema against migrations (CI does it)  |
 
 ## Docs
 

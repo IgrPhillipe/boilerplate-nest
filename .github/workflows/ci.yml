@@ -61,6 +61,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
       - run: pnpm db:generate
+      # The schema against the migrations, which Prisma applies to a database of
+      # their own: it wipes it.
+      - name: No schema change without a migration
+        env:
+          SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shadow
+        run: |
+          echo 'CREATE DATABASE shadow' | pnpm exec prisma db execute --stdin
+          pnpm db:drift
       # Rule and contract tests together, with the coverage thresholds.
       - run: pnpm test:coverage
 

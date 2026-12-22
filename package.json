@@ -39,6 +39,7 @@
 		"db:migrate:deploy": "prisma migrate deploy",
 		"db:seed": "tsx src/infra/prisma/seed.ts",
 		"db:generate": "prisma generate",
+		"db:drift": "prisma migrate diff --from-migrations src/infra/prisma/migrations --to-schema src/infra/prisma/schema.prisma --exit-code",
 		"db:studio": "prisma studio",
 		"docker:up": "docker compose up --build",
 		"standards": "node standards/check-standards.mjs",
