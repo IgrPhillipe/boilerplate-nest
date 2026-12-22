@@ -6,6 +6,7 @@
 			"**",
 			"!dist/**",
 			"!pnpm-workspace.yaml",
+			"!openapi.json",
 			"!node_modules/**",
 			"!.claude/**",
 			"!.cursor/**",
