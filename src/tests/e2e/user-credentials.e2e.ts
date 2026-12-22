@@ -1,3 +1,4 @@
+import type { Test as Request } from "supertest";
 import {
 	afterAll,
 	beforeAll,
@@ -5,6 +6,7 @@ import {
 	describe,
 	expect,
 	test,
+	vi,
 } from "vitest";
 
 import { LOGIN_FAILURE_LIMIT } from "@/modules/auth/login-attempts.service";
@@ -58,6 +60,47 @@ const statusOfRefresh = async (t: TestApp, { refreshToken }: TokenPair) =>
 
 const stored = (t: TestApp, { id }: Account) =>
 	t.prisma.user.findUniqueOrThrow({ where: { id } });
+
+/** Waits until `count` requests are stopped at a write by the lock of another one. */
+const untilBlocked = (t: TestApp, count: number) =>
+	vi.waitFor(
+		async () => {
+			const [{ blocked }] = await t.prisma.$queryRaw<{ blocked: number }[]>`
+				SELECT count(*)::int AS blocked FROM pg_stat_activity
+				WHERE datname = current_database()
+					AND cardinality(pg_blocking_pids(pid)) > 0`;
+			expect(blocked).toBe(count);
+		},
+		{ timeout: 5_000 },
+	);
+
+/**
+ * Sends both requests and saves `first` between the check and the write of
+ * `second`: with the row locked, both read it and then queue up to write it,
+ * and Postgres serves that queue in order.
+ */
+const saveInBetween = async (
+	t: TestApp,
+	{
+		account,
+		first,
+		second,
+	}: { account: Account; first: () => Request; second: () => Request },
+) => {
+	const sent = await t.prisma.$transaction(
+		async (tx) => {
+			await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${account.id} FOR UPDATE`;
+			// A Supertest request is only sent once it has a `then`.
+			const change = first().then((response) => response);
+			await untilBlocked(t, 1);
+			const overtaken = second().then((response) => response);
+			await untilBlocked(t, 2);
+			return [change, overtaken];
+		},
+		{ timeout: 15_000 },
+	);
+	return Promise.all(sent);
+};
 
 describe("User credentials", () => {
 	let t: TestApp;
@@ -503,6 +546,74 @@ describe("User credentials", () => {
 			expect(response.status).toBe(400);
 			expect(Object.keys(response.body.details.fields)).toEqual([field]);
 		});
+	});
+
+	describe("a session opened during a change", () => {
+		const sessions = [
+			{
+				session: "a login",
+				open: () =>
+					t
+						.api()
+						.post("/auth/login")
+						.send({ email: "user@example.com", password: TEST_PASSWORD }),
+			},
+			{
+				session: "a refresh",
+				open: () =>
+					t
+						.api()
+						.post("/auth/refresh")
+						.auth(user.refreshToken, { type: "bearer" }),
+			},
+		];
+		const changes = [
+			{
+				event: "the user changes the password",
+				change: () =>
+					patch(t, {
+						path: "/users/me/password",
+						by: user,
+						body: { currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD },
+					}),
+			},
+			{
+				event: "an admin sets the password",
+				change: () =>
+					patch(t, {
+						path: `/users/${user.id}/password`,
+						by: admin,
+						body: { password: NEW_PASSWORD },
+					}),
+			},
+			{
+				event: "the account is deleted",
+				change: () =>
+					t
+						.api()
+						.delete(`/users/${user.id}`)
+						.auth(admin.accessToken, { type: "bearer" }),
+			},
+		];
+
+		test.each(
+			sessions.flatMap((session) =>
+				changes.map((change) => ({ ...session, ...change })),
+			),
+		)(
+			"refuses $session with a 401 when $event after its check",
+			async ({ open, change }) => {
+				const [changed, opened] = await saveInBetween(t, {
+					account: user,
+					first: change,
+					second: open,
+				});
+
+				expect(changed.status).toBe(204);
+				expect(opened.status).toBe(401);
+				expect((await stored(t, user)).refreshToken).toBeNull();
+			},
+		);
 	});
 });
 

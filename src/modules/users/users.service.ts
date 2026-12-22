@@ -94,6 +94,20 @@ export class UsersService {
 		return this.usersRepository.updateRefreshToken(data);
 	}
 
+	/** Saves nothing and returns null once the stored hash isn't `password` anymore. */
+	updateRefreshTokenIfPassword({
+		id,
+		password,
+		refreshToken,
+	}: UpdateRefreshTokenData &
+		Pick<UserRecord, "password">): Promise<UserRecord | null> {
+		return this.usersRepository.updateIfPassword({
+			id,
+			password,
+			data: { refreshToken },
+		});
+	}
+
 	/** Admins update anyone; users update only themselves and cannot change roles. */
 	async update({
 		actor,
