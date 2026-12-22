@@ -25,7 +25,18 @@ Every file listed in `manifest.json`: this folder (the check script and the shar
 
 ## In an app made from a boilerplate
 
-The app keeps `pnpm standards`, so it knows when it drifts from the standard it was made from. `standards.migration` in its `package.json` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard, first make sure every file the app owns is in `standards.exclude`, then apply the migrations after `standards.migration` in order, copying the shared files and the manifest from the boilerplate of its stack, except the excluded files (`docs/standards.md`, "Updating a project made from a boilerplate"). From an entry with `"block": true`, copy only its shared block.
+The app keeps `pnpm standards`, so it knows when it drifts from the standard it was made from. `standards.migration` in its `package.json` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard, use the `sync-boilerplate` skill, or run the pull yourself from an updated boilerplate checkout and then apply the pending migrations:
+
+```sh
+pnpm standards:pull ../my-app                  # --stack <stack> if it has no "standards" field
+```
+
+The pull:
+
+- copies the shared files of the app's stack and the manifest, keeping file modes, except those in `standards.exclude`; from an entry with `"block": true` it replaces only the shared block;
+- sets `standards.base` and adds the `standards` scripts to `package.json`, leaving `standards.migration` to the skill;
+- lists the files it replaced although the app had changed or owned them, and those no longer shared, which it never deletes;
+- changes nothing when the app or the checkout has uncommitted changes, when a file in its way isn't committed or is a symbolic link, or when the app is a boilerplate or of an unknown stack.
 
 Both fields below are for apps. A boilerplate has `"base": null`, and the check refuses it with exclusions or with another stack, so set `standards.base` in an app before using them.
 

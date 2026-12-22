@@ -8,7 +8,12 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "77d3320ed960c45d3aa0c14c3f4bb169f56a414d3e48688fbdd859fe181f0754"
+			"sha256": "6678a2a9cb80b604ed337f2ff9dc60a0277f5ed8ae15e492cf304adbbbb34150"
+		},
+		{
+			"path": "standards/pull-standards.mjs",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "69827462c5469fcacc0621da64436d42ebb28c0ed85b9c66bd40c2295c604c7c"
 		},
 		{
 			"path": "standards/check-standards.mjs",
@@ -71,6 +76,11 @@
 			"sha256": "e91fa9b11e7c5fcbb9375a5c77b4e4cff429f9d33032b38c8f1f0e26b36e22cd"
 		},
 		{
+			"path": "standards/migrations/0011-sync-projects.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "370ce443700ab6a305d91bfc26bdfe79a8cc1d2495365696bbcf2ba10b4faf30"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "30a49e19b4f1fe0c5791fda63278bb5fc330e80353a5725f977101faf1277a36"
@@ -109,7 +119,12 @@
 			"path": "AGENTS.md",
 			"stacks": ["nest", "next", "vite"],
 			"block": true,
-			"sha256": "add6ef64ee661ee02b9fe0efcae81e1753c4ab1676e4c5eb8a74b93241286145"
+			"sha256": "9313b010ff48e765442ee8641ae646256778582f9f14536087dd87e411ca66fa"
+		},
+		{
+			"path": ".agents/skills/sync-boilerplate/SKILL.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "546225159f9ac125b2071c9e4dd14b31e51f0454b383d0d27263ed87c38a350a"
 		},
 		{
 			"path": "CLAUDE.md",
@@ -119,7 +134,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "f4c0895bb82eb4288970cb28866c87405b81b21bc959aecf45f82c621a77c52c"
+			"sha256": "fd60400fff754ebfe454bc9349dfa85340f3516dfd8b22403920d6081ae256d7"
 		},
 		{
 			"path": "docs/testing.md",
@@ -174,7 +189,7 @@
 		{
 			"path": "src/tests/standards.spec.ts",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "5813b0813bba8b649d4239269aaa656a9b2eb00266af4eeb5c9edeba6fdb2867"
+			"sha256": "83bfa14a95da49a34ebb7ca885d8523e6e0f11d62fe4c7f03efa66351a969bcf"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",

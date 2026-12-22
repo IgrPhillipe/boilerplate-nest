@@ -153,13 +153,9 @@ Besides each stack's type check, lint, tests and build, the CI of every project 
 
 ## Updating a project made from a boilerplate
 
-A project records in `package.json` where it stands: `standards.migration` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard:
+A project records in `package.json` where it stands: `standards.migration` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard, use the `sync-boilerplate` skill (`.agents/skills/sync-boilerplate/SKILL.md`), which ends in a pull request:
 
-1. List the files the project owns in `standards.exclude`, before copying anything: the copy would overwrite them. `standards.base` has to be set for this (`standards/README.md`).
-2. Read the migrations in `standards/migrations/` of the boilerplate of its stack that come after `standards.migration`, and apply them in order, skipping those whose `stacks` don't include it.
-3. Copy the shared files (every path in `standards/manifest.json` for its stack, except the excluded ones) and the manifest itself from that boilerplate. From an entry with `"block": true`, copy only its shared block.
-4. Set `standards.migration` to the last migration applied and `standards.base` to the boilerplate commit, then run `pnpm check`.
+1. `pnpm standards:pull <project>`, run from the boilerplate checkout, copies the shared files and the manifest, except those in `standards.exclude`.
+2. The pending migrations in `standards/migrations/` are applied to the project's own code, one commit each.
 
-A project with a stack of its own, one with no boilerplate, takes them from any of the three: it copies only the files whose `stacks` include `nest`, `next` and `vite`, and applies only the migrations whose `stacks` include all three.
-
-Steps 3 and 4 are done by hand.
+A project with a stack of its own, one with no boilerplate, syncs from any of the three: it takes only the files whose `stacks` include `nest`, `next` and `vite`, and applies only the migrations whose `stacks` include all three.

@@ -2,11 +2,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+	chmodSync,
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
+	readlinkSync,
 	rmSync,
+	statSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { devNull, tmpdir } from "node:os";
@@ -382,4 +388,380 @@ describe("check-standards", () => {
 		);
 		expect(result.output).toContain('set "standards.base"');
 	});
+});
+
+const PULL = "standards/pull-standards.mjs";
+const SKILL = ".agents/skills/sync/SKILL.md";
+const HOOK = ".husky/pre-push";
+
+/** A temporary folder that can become a git repository. */
+const createRepository = () => {
+	const root = mkdtempSync(join(tmpdir(), "standards-"));
+	folders.push(root);
+	const path = (file: string) => join(root, file);
+	const write = (file: string, text: string) => {
+		mkdirSync(dirname(path(file)), { recursive: true });
+		writeFileSync(path(file), text);
+	};
+	const read = (file: string) => readFileSync(path(file), "utf8");
+	const git = (...args: string[]) =>
+		execFileSync("git", args, { cwd: root, env, encoding: "utf8" }).trim();
+	const commit = () => {
+		git("add", "--all");
+		git("commit", "--quiet", "--allow-empty", "--message", "change");
+	};
+	/** Every file of the folder with its content, to tell that nothing changed. */
+	const snapshot = () =>
+		readdirSync(root, { recursive: true, encoding: "utf8" })
+			.filter((file) => !file.startsWith(".git/") && file !== ".git")
+			.sort()
+			.map((file) => [
+				file,
+				statSync(path(file), { throwIfNoEntry: false })?.isFile()
+					? read(file)
+					: null,
+			]);
+	git("init", "--quiet");
+	return { root, path, write, read, git, commit, snapshot };
+};
+
+type Repository = ReturnType<typeof createRepository>;
+
+/** The next boilerplate: an older commit, then the standard as it is now. */
+const createBoilerplate = () => {
+	const boilerplate = createRepository();
+	const { write, read, path, commit } = boilerplate;
+	const files = [
+		...FILES,
+		{ path: SKILL, stacks: ALL, text: "sync\n" },
+		{ path: HOOK, stacks: ALL, text: "pnpm check\n" },
+	];
+	mkdirSync(path("standards"));
+	copyFileSync(SCRIPT, path(SCRIPT));
+	copyFileSync(PULL, path(PULL));
+	write("common.txt", "older\n");
+	write("agents.md", BLOCK.replace("shared", "older"));
+	commit();
+	for (const file of files) {
+		if (file.text !== undefined) write(file.path, file.text);
+	}
+	write("agents.md", `# Boilerplate\n\n${BLOCK}\n`);
+	chmodSync(path(HOOK), 0o755);
+	mkdirSync(path(".claude/skills"), { recursive: true });
+	symlinkSync("../../.agents/skills/sync", path(".claude/skills/sync"));
+	const manifest = {
+		repositories: Object.fromEntries(
+			ALL.map((stack) => [stack, `example/boilerplate-${stack}`]),
+		),
+		files: files.map(({ path: file, stacks, block }) => ({
+			path: file,
+			stacks,
+			block,
+			sha256: hash(block === true ? BLOCK : read(file)),
+		})),
+	};
+	write("standards/manifest.json", JSON.stringify(manifest));
+	write(
+		"package.json",
+		JSON.stringify({
+			standards: { stack: "next", migration: "0001", base: null },
+		}),
+	);
+	commit();
+	return boilerplate;
+};
+
+const PACKAGE = `{
+\t"name": "app",
+\t"keywords": ["one", "two"],
+\t"scripts": {
+\t\t"test": "echo {}"
+\t}
+}
+`;
+
+/** An app with these files committed. */
+const createApp = (files: Record<string, string> = {}) => {
+	const app = createRepository();
+	for (const [file, text] of Object.entries({
+		"package.json": PACKAGE,
+		...files,
+	})) {
+		app.write(file, text);
+	}
+	app.commit();
+	return app;
+};
+
+const packageWith = (standards: Record<string, unknown>) =>
+	JSON.stringify({ standards });
+
+const pull = (
+	boilerplate: Repository,
+	app: { root: string },
+	...args: string[]
+) => {
+	const result = spawnSync(
+		process.execPath,
+		[boilerplate.path(PULL), app.root, ...args],
+		{ encoding: "utf8", env },
+	);
+	return { status: result.status, output: result.stdout + result.stderr };
+};
+
+const checkApp = (app: Repository) =>
+	spawnSync(process.execPath, [app.path(SCRIPT)], { encoding: "utf8", env });
+
+describe("standards:pull", { timeout: 30_000 }, () => {
+	test("updates an app at an older migration without advancing it", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp({
+			"package.json": packageWith({
+				stack: "next",
+				migration: "0001",
+				base: "abc123",
+			}),
+			"common.txt": "older\n",
+		});
+
+		const result = pull(boilerplate, app);
+
+		expect(result.status).toBe(0);
+		expect(result.output).not.toContain("REPLACED");
+		expect(app.read("common.txt")).toBe("common\n");
+		expect(app.read("web.txt")).toBe("web\n");
+		expect(JSON.parse(app.read("package.json"))).toMatchObject({
+			standards: {
+				migration: "0001",
+				base: boilerplate.git("rev-parse", "HEAD"),
+			},
+		});
+		expect(checkApp(app).status).toBe(0);
+	});
+
+	test("sets up an app that has no standards field", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp({ "common.txt": "mine\n" });
+
+		const result = pull(boilerplate, app, "--stack", "next");
+
+		expect(result.status).toBe(0);
+		expect(result.output).toMatch(/REPLACED[^\n]*\n {2}common\.txt\n/);
+		expect(app.read("package.json")).toBe(`{
+\t"name": "app",
+\t"keywords": ["one", "two"],
+\t"scripts": {
+\t\t"test": "echo {}",
+\t\t"standards": "node standards/check-standards.mjs",
+\t\t"standards:update": "node standards/check-standards.mjs --update"
+\t},
+\t"standards": {
+\t\t"stack": "next",
+\t\t"migration": "0000",
+\t\t"base": "${boilerplate.git("rev-parse", "HEAD")}"
+\t}
+}
+`);
+		expect(statSync(app.path(HOOK)).mode & 0o111).not.toBe(0);
+		expect(readlinkSync(app.path(".claude/skills/sync"))).toBe(
+			"../../.agents/skills/sync",
+		);
+		expect(checkApp(app).status).toBe(0);
+	});
+
+	test("changes nothing on a second run", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp();
+		pull(boilerplate, app, "--stack", "next");
+		app.commit();
+
+		const result = pull(boilerplate, app);
+
+		expect(result).toEqual({
+			status: 0,
+			output: "standards: nothing to change.\n",
+		});
+		expect(app.git("status", "--porcelain")).toBe("");
+	});
+
+	test.each([
+		[`# Mine\n\nBefore.\n\n${BLOCK.replace("shared", "older")}\n\nAfter.\n`],
+		["# Mine\n\nBefore.\n\nAfter.\n"],
+	])("keeps the app's own text around the shared block of %j", (text) => {
+		const boilerplate = createBoilerplate();
+		const app = createApp({ "agents.md": text });
+
+		const result = pull(boilerplate, app, "--stack", "next");
+
+		expect(result.status).toBe(0);
+		expect(app.read("agents.md")).toBe(
+			text.includes("older")
+				? text.replace("older", "shared")
+				: `${text}\n${BLOCK}\n`,
+		);
+	});
+
+	test("leaves the excluded files alone", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp({
+			"package.json": packageWith({
+				stack: "next",
+				base: "abc123",
+				exclude: ["common.txt", SKILL],
+			}),
+			"common.txt": "mine\n",
+		});
+
+		const result = pull(boilerplate, app);
+
+		expect(result.status).toBe(0);
+		expect(app.read("common.txt")).toBe("mine\n");
+		expect(existsSync(app.path(".claude/skills/sync"))).toBe(false);
+		expect(checkApp(app).status).toBe(0);
+	});
+
+	test("copies only the common files to a stack with no boilerplate", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp();
+
+		const result = pull(boilerplate, app, "--stack", "expo");
+
+		expect(result.status).toBe(0);
+		expect(existsSync(app.path("common.txt"))).toBe(true);
+		expect(existsSync(app.path("web.txt"))).toBe(false);
+		expect(checkApp(app).status).toBe(0);
+	});
+
+	test("lists a file dropped from the manifest and keeps it", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp({
+			"package.json": packageWith({ stack: "next", base: "abc123" }),
+			"standards/manifest.json": JSON.stringify({
+				files: [{ path: "old.txt", sha256: hash("old\n") }],
+			}),
+			"old.txt": "old\n",
+		});
+
+		const result = pull(boilerplate, app);
+
+		expect(result.status).toBe(0);
+		expect(result.output).toMatch(/No longer shared[^\n]*\n {2}old\.txt\n/);
+		expect(app.read("old.txt")).toBe("old\n");
+	});
+
+	type Setup = (app: Repository, boilerplate: Repository) => void;
+
+	test.each<[string, Setup, string]>([
+		[
+			"a change that isn't committed",
+			(app) => app.write("package.json", `${app.read("package.json")}\n`),
+			"uncommitted changes",
+		],
+		[
+			"an untracked file in the way",
+			(app) => app.write("common.txt", "mine\n"),
+			"common.txt isn't committed",
+		],
+		[
+			"an ignored file in the way",
+			(app) => {
+				app.write(".gitignore", "common.txt\n");
+				app.commit();
+				app.write("common.txt", "mine\n");
+			},
+			"common.txt isn't committed",
+		],
+		[
+			"a boilerplate with uncommitted changes",
+			(_app, boilerplate) => boilerplate.write("common.txt", "draft\n"),
+			"boilerplate has uncommitted changes",
+		],
+		[
+			"a folder that isn't a git repository",
+			(app) => rmSync(app.path(".git"), { recursive: true }),
+			"Not the root of a git repository",
+		],
+		[
+			"a boilerplate as the project",
+			(app) => {
+				app.write("package.json", packageWith({ stack: "vite", base: null }));
+				app.commit();
+			},
+			"marks a boilerplate",
+		],
+		[
+			"a project of another boilerplate's stack",
+			(app) => {
+				app.write("package.json", packageWith({ stack: "nest", base: "abc" }));
+				app.commit();
+			},
+			"takes the standard from example/boilerplate-nest",
+		],
+		[
+			"a shared block with no end",
+			(app) => {
+				app.write("agents.md", "<!-- standards:start -->\nmine\n");
+				app.commit();
+			},
+			"broken shared block",
+		],
+	])("refuses %s and changes nothing", (_case, setup, message) => {
+		const boilerplate = createBoilerplate();
+		const app = createApp({
+			"package.json": packageWith({ stack: "next", base: "abc123" }),
+		});
+		setup(app, boilerplate);
+		const before = app.snapshot();
+
+		const result = pull(boilerplate, app);
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain(message);
+		expect(app.snapshot()).toEqual(before);
+	});
+
+	test("refuses a project whose stack it can't tell", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp();
+		const before = app.snapshot();
+
+		const result = pull(boilerplate, app);
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("Can't tell the stack");
+		expect(app.snapshot()).toEqual(before);
+	});
+
+	test("refuses the boilerplate itself", () => {
+		const boilerplate = createBoilerplate();
+
+		const result = pull(boilerplate, boilerplate);
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("marks a boilerplate");
+		expect(boilerplate.git("status", "--porcelain")).toBe("");
+	});
+
+	test.each([["common.txt"], [".agents"]])(
+		"refuses a symbolic link at %s and writes nothing outside",
+		(link) => {
+			const boilerplate = createBoilerplate();
+			const outside = createRepository();
+			outside.write("common.txt", "outside\n");
+			const app = createApp();
+			symlinkSync(
+				link === "common.txt" ? outside.path(link) : outside.root,
+				app.path(link),
+			);
+			app.commit();
+			const before = outside.snapshot();
+
+			const result = pull(boilerplate, app, "--stack", "next");
+
+			expect(result.status).toBe(1);
+			expect(result.output).toContain(`${link} is a symbolic link`);
+			expect(outside.snapshot()).toEqual(before);
+			expect(existsSync(app.path("web.txt"))).toBe(false);
+		},
+	);
 });

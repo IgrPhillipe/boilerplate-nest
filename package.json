@@ -43,7 +43,8 @@
 		"db:studio": "prisma studio",
 		"docker:up": "docker compose up --build",
 		"standards": "node standards/check-standards.mjs",
-		"standards:update": "node standards/check-standards.mjs --update"
+		"standards:update": "node standards/check-standards.mjs --update",
+		"standards:pull": "node standards/pull-standards.mjs"
 	},
 	"dependencies": {
 		"@nestjs/common": "^12.7.2",
@@ -99,7 +100,7 @@
 	},
 	"standards": {
 		"stack": "nest",
-		"migration": "0010",
+		"migration": "0011",
 		"base": null
 	}
 }
