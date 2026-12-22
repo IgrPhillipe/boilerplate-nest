@@ -41,7 +41,7 @@ A hook that fails is fixed, never skipped with `--no-verify`.
 
 ## Imports
 
-- One alias, `@/*`, which is `./src/*` in `tsconfig.json`, the bundler and the test runner: `import { http } from "@/lib/http"`. The three boilerplates use it for every import that leaves the current folder, so a file keeps its imports when it moves and an import reads the same from anywhere.
+- One alias, `@/*`, which is `./src/*` in `tsconfig.json`, the bundler and the test runner: the config is imported from `"@/config"`. The three boilerplates use it for every import that leaves the current folder, so a file keeps its imports when it moves and an import reads the same from anywhere.
 - `./` is for a file next to it or a folder's barrel (`./index.ts`). `../` (also `./../`) is forbidden, and so is a per-folder alias (`@lib`, `@features`, `@common`). ESLint fails on both: `no-restricted-imports` for `import` and `export ... from` (`IMPORT_PATTERNS` in `standards/eslint.base.mjs`), and `no-restricted-syntax` for `import()`, `import("...")` types, `require` and the module path of `vi.mock`, `vi.doMock`, `vi.importActual` and the like (`IMPORT_SYNTAX`), in app code, specs and journeys. A rule of your own spreads both, because in flat config the last one wins. A path built at run time (a template or a variable) is not checked: review it.
 - Generated code (the Prisma client, shadcn's `components/ui/`, `routeTree.gen.ts`) keeps what its generator writes.
 - Biome sorts the imports (`standards/biome.base.json`): packages, then `@/` imports, then `./` ones.
@@ -63,27 +63,31 @@ A hook that fails is fixed, never skipped with `--no-verify`.
 Files follow each framework's generator:
 
 - nest: kebab-case, then `.` and the type, as `nest generate` writes them: `users.service.ts`, `jwt-auth.guard.ts`, `create-user.schema.ts`.
-- next and vite: a file is named after what it exports, in the case of the export: `HomePage.tsx`, `useGetUsers.ts`, `parseCents.ts`.
+- next and vite: a file is named after what it exports, in the case of the export: `HomePage.tsx`, `useZodForm.ts`, `parseCents.ts`.
 
-A file has one main export, named like the file. A file that holds a small pair or group of related functions is named after what they share, not after one of them: vite's `storedValue.ts` holds `readStoredValue` and `writeStoredValue`. A role file is named for what it holds in its folder instead, and may export several things. These are the role names in use:
+A file has one main export, named like the file. A file that holds a small pair or group of related functions is named after what they share, not after one of them: `storedValue.ts` (next, vite) holds `readStoredValue` and `writeStoredValue`. A role file is named for what it holds in its folder instead, and may export several things. These are the role names in use:
 
-| Role file                                                              | Holds                                                                                                                               | Stacks           |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `index.ts`                                                             | a barrel of its folder, or the entry of a module (next's `src/server/auth/`, `db/`, `trpc/`)                                        | nest, next, vite |
-| `<name>.schema.ts`                                                     | a schema, the schemas it builds on and their inferred types                                                                         | nest, next, vite |
-| `config.ts`                                                            | a config schema and its parsed values (`src/config/`; next's `src/server/auth/`)                                                    | nest, next, vite |
-| `client.ts`, `server.ts`                                               | the browser and server config (`src/config/`)                                                                                       | next             |
-| `types.ts`, `endpoints.ts`, `requests.ts`, `query-keys.ts`             | a service's types, paths, request functions and TanStack Query keys                                                                 | next, vite       |
-| `factories.ts`, `handlers.ts`                                          | a service's fake responses and MSW handlers (`mocks/`)                                                                              | next, vite       |
-| `constants.ts`, `primitives.ts`                                        | the messages and Zod primitives of `features/shared/schemas/`                                                                       | next, vite       |
-| `browser.ts`, `failures.ts`                                            | the MSW worker and the failures a journey can ask for (`src/mocks/`)                                                                | next, vite       |
-| `utils.ts`                                                             | shadcn's `cn` (`src/lib/`)                                                                                                          | next, vite       |
-| `ai.ts`, `flags.ts`, `trpc.ts`                                         | a library set up for the app (`src/lib/`)                                                                                           | next             |
-| `actions.ts`, `flows.ts`, `session.ts`, `context.ts`, `routers/app.ts` | Better Auth's server actions, flows and session helpers; tRPC's context and app router                                              | next             |
-| `<entity>.types.ts`, `<entity>.record.ts`                              | a repository's types and the stored record                                                                                          | nest             |
-| `main.ts`, `main.tsx`, `seed.ts`, `proxy.ts`                           | the app's entry point (nest's `src/main.ts`, vite's `src/main.tsx`), nest's database seed, Next.js's request proxy (`src/proxy.ts`) | nest, next, vite |
-| `setup.ts`, `setup-db.ts`, `setup-clock.ts`, `global-setup.ts`         | the test runners' setup files (`src/tests/`)                                                                                        | nest, next, vite |
-| `e2e/app.ts`, `database.ts`, `fixtures/<topic>.ts`                     | the test app, the test databases and the test fixtures (`src/tests/`)                                                               | nest, next, vite |
+| Role file                                                                                        | Holds                                                                                                                                                                           | Stacks           |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `index.ts`                                                                                       | a barrel of its folder, or the entry of a module (next's `src/server/auth/`, `db/`, `trpc/`)                                                                                    | nest, next, vite |
+| `<name>.schema.ts`                                                                               | a schema, the schemas it builds on and their inferred types                                                                                                                     | nest, next, vite |
+| `config.ts`                                                                                      | a config schema and its parsed values (`src/config/`; next's `src/server/auth/`)                                                                                                | nest, next, vite |
+| `client.ts`, `server.ts`                                                                         | the browser and server config (`src/config/`)                                                                                                                                   | next             |
+| `types.ts`, `endpoints.ts`, `requests.ts`, `query-keys.ts`                                       | a service's types, paths, request functions and TanStack Query keys                                                                                                             | next, vite       |
+| `factories.ts`, `handlers.ts`                                                                    | a service's fake responses and MSW handlers (`mocks/`)                                                                                                                          | next, vite       |
+| `constants.ts`, `primitives.ts`                                                                  | the messages and Zod primitives of `features/shared/schemas/`                                                                                                                   | next, vite       |
+| `browser.ts`, `failures.ts`                                                                      | the MSW worker and the failures a journey can ask for (`src/mocks/`)                                                                                                            | next, vite       |
+| `utils.ts`                                                                                       | shadcn's `cn` (`src/lib/`)                                                                                                                                                      | next, vite       |
+| `ready.ts`                                                                                       | the wait for the mock worker (`src/mocks/`)                                                                                                                                     | next             |
+| `startup.ts`                                                                                     | the check that stops a server with an invalid environment (`src/config/`)                                                                                                       | next             |
+| `trpc.ts`, `retry.ts`                                                                            | a library set up for the app and the retry rules (`src/lib/`)                                                                                                                   | next             |
+| `actions.ts`, `flows.ts`, `session.ts`, `context.ts`, `routers/app.ts`                           | Better Auth's server actions, flows and session helpers; tRPC's context and app router                                                                                          | next             |
+| `<entity>.types.ts`, `<entity>.record.ts`                                                        | a repository's types and the stored record                                                                                                                                      | nest             |
+| `main.ts`, `main.tsx`, `seed.ts`, `proxy.ts`, `instrumentation.ts`                               | the app's entry point (nest's `src/main.ts`, vite's `src/main.tsx`), nest's database seed, Next.js's request proxy (`src/proxy.ts`) and startup hook (`src/instrumentation.ts`) | nest, next, vite |
+| `setup.ts` (nest), `setup-db.ts` (next), `setup-clock.ts` (vite), `global-setup.ts` (nest, next) | the test runners' setup files (`src/tests/`)                                                                                                                                    | nest, next, vite |
+| `e2e/app.ts`, `database.ts` (next), `fixtures/<topic>.ts`                                        | the test app, the test databases and the test fixtures (`src/tests/`)                                                                                                           | nest, next, vite |
+
+next has no service and no `<name>.schema.ts` file yet: it takes these names with its first one.
 
 Biome's `useFilenamingConvention` checks the case of every file name: kebab-case unless a folder says otherwise (`standards/biome.base.json`), with one override per folder in each stack's `biome.json`, listed in its `docs/conventions.md`. It checks only the case: that a file is named after its export is checked in review.
 
@@ -106,8 +110,8 @@ Biome's `useFilenamingConvention` checks the case of every file name: kebab-case
 
 ## Errors
 
-- No swallowed errors: never an empty `catch`. Catch an error to handle it (a fallback value counts), to add context (rethrow with `{ cause }`), or to turn it into a boundary error. Logging it and carrying on is fine only when carrying on is intended, such as the mock worker in development that fails to start.
-- Throw typed errors that say what went wrong (not found, conflict, not allowed); in Nest these are its HTTP exceptions. Errors from outside the app (the database, another service) are mapped to them in one place at the boundary, as nest's `PrismaExceptionFilter` maps Prisma errors to 404 and 409.
+- No swallowed errors: never an empty `catch`. Catch an error to handle it (a fallback value counts), to add context (rethrow with `{ cause }`), or to turn it into a boundary error. Logging it and carrying on is fine only when carrying on is intended.
+- Throw typed errors that say what went wrong (not found, conflict, not allowed); in Nest these are its HTTP exceptions. Errors from outside the app (the database, another service) are mapped to them in one place at the boundary, as nest's `AllExceptionsFilter` maps Prisma errors to 404 and 409.
 - Clients never get a stack trace, a database message or an internal path: they get a status and a stable message, and the details go to the log.
 - Invalid input is the client's error (400 or a form message), never a 500.
 
@@ -150,4 +154,4 @@ A project records in `package.json` where it stands: `standards.migration` is th
 
 A project with a stack of its own, one with no boilerplate, takes them from any of the three: it copies only the files whose `stacks` include `nest`, `next` and `vite`, and applies only the migrations whose `stacks` include all three.
 
-A `pnpm standards:pull` script that does steps 3 and 4 is planned; until then, copy by hand.
+Steps 3 and 4 are done by hand.

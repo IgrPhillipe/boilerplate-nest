@@ -78,7 +78,7 @@ The test title is one English sentence that says what happens and when. Read tog
 
 A test passes or fails the same way every time, on any machine, in any order, on any date.
 
-- **Clock:** fixed. Every test starts at `NOW` from `src/tests/fixtures/clock.ts`. Only the date is faked, and it ticks forward from `NOW` so code that measures elapsed time still works; timers stay real. A test about expiry moves the clock itself. Rules that depend on time take `now` as a parameter where they can.
+- **Clock:** fixed. Every test starts at `NOW` from `src/tests/fixtures/clock.ts`. Only the date is faked, and it ticks forward from `NOW` so code that measures elapsed time still works; timers stay real, except in a spec about a wait, such as the delay between retries, which fakes them too. A test about expiry moves the clock itself. Rules that depend on time take `now` as a parameter where they can.
 - **Time zone:** fixed, `TIME_ZONE` from the same file, in every runner and in the app under test. A test about local days never relies on the machine's zone.
 - **Random:** seeded or irrelevant. A test never asserts on a random value; code that shuffles or generates ids takes a seed, and the test fixes it.
 - **Network:** none outside the machine. Journeys reach only the app; any other request fails the test. Contracts reach only the test database. Outside services are replaced in the test app.
