@@ -37,7 +37,7 @@ Imports go through the `@/*` alias — see `docs/standards.md`, "Imports".
 `src/main.ts` creates the app and calls `configureApp` from `src/app.setup.ts`, which the e2e tests reuse:
 
 - `ConfigModule.forRoot({ validate: validateEnv })` in `AppModule` loads `.env` and validates it before any provider reads it
-- Trusts `TRUST_PROXY_HOPS` proxies, so `req.ip` is the address the outermost one of them saw (README, "Behind a proxy")
+- Trusts `TRUST_PROXY_HOPS` proxies, so `req.ip` is the address the outermost one of them saw ([deploy.md](deploy.md), "Behind a proxy")
 - Sends the security headers of `helmet`, with its defaults, on every response. `/docs` leaves out `upgrade-insecure-requests`, which would make Swagger UI ask for its scripts over HTTPS on a host without it
 - Enables CORS from `CORS_ORIGINS` (dev default: `http://localhost:3000` and `http://localhost:5173`)
 - Registers the global `SchemaValidationPipe`, which checks every `@Body`, `@Query` and `@Param` against its Zod schema (unknown fields rejected, query and params coerced), and the global `StandardSchemaSerializerInterceptor`, which sends only the fields of each response schema
