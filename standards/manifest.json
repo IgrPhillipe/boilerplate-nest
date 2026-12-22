@@ -18,7 +18,7 @@
 		{
 			"path": "standards/migrations/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "60ace8c9fdcdef9f088b0f2ee6900301c80d5293c6eb6bca72d9f5b6babd32ac"
+			"sha256": "75a80ad5c60c762e1318bea437ae9b7b0326d4c993325c812475845354fb56be"
 		},
 		{
 			"path": "standards/migrations/0001-node-26.md",
