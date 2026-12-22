@@ -7,6 +7,7 @@ import {
 	beforeEach,
 	describe,
 	expect,
+	onTestFinished,
 	test,
 } from "vitest";
 
@@ -84,6 +85,29 @@ describe("pnpm db:seed", () => {
 		expect(result.code).toBe(0);
 		expect(result.output).not.toContain(EMAIL);
 		expect(await t.prisma.user.count()).toBe(1);
+	});
+
+	test("redacts the email a database error quotes", async () => {
+		// A rule of the database can quote the row it refuses.
+		await t.prisma.$executeRawUnsafe(`
+			CREATE FUNCTION refuse_user() RETURNS trigger LANGUAGE plpgsql
+			AS $$ BEGIN RAISE EXCEPTION 'refused %', NEW.email; END $$`);
+		await t.prisma.$executeRawUnsafe(`
+			CREATE TRIGGER refuse_user BEFORE INSERT ON "User"
+			FOR EACH ROW EXECUTE FUNCTION refuse_user()`);
+
+		onTestFinished(async () => {
+			await t.prisma.$executeRawUnsafe("DROP FUNCTION refuse_user CASCADE");
+		});
+
+		const result = await seed({
+			NODE_ENV: "test",
+			ADMIN_PASSWORD: "a-real-password",
+		});
+
+		expect(result.code).toBe(1);
+		expect(result.output).toContain("refused [ADMIN_EMAIL]");
+		expect(result.output).not.toContain(EMAIL);
 	});
 
 	// DATABASE_URL alone, without the DB_* variables, down to its `?schema=`.
