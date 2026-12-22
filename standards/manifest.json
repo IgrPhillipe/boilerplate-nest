@@ -58,7 +58,7 @@
 		{
 			"path": "standards/migrations/0008-brazilian-utilities-and-local-storage.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "98b17f82c4848cb3b4fe9977fef0b0a88b6f50423635929486b3fbbb6fd03225"
+			"sha256": "23a0282493ce76c60e409249c710764f2ec5ca0e5decca6184369b0c62e78de9"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
@@ -179,7 +179,7 @@
 		{
 			"path": "src/features/shared/utils/formatters/formatInTimeZone.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "d4fedc3d893903a6854bd98b82a45cca404217c33613a2ee7bb1a8c3ad2d3167"
+			"sha256": "9af79a7ffe368523f4dde46cf5ab96ab757dcbe4202ede784f3b6c664b2c81c8"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/index.ts",
@@ -219,7 +219,7 @@
 		{
 			"path": "src/features/shared/utils/formatters/toDateTime.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "87f68f67ee86342e9c901131ad0797761b46d7d252213e84d1010e8c412a9641"
+			"sha256": "3412351cf7b227d88b615abc39b37a6b48b0119dc8b83b60450bcf78b7ee7134"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toDateTime.ts",
@@ -229,12 +229,12 @@
 		{
 			"path": "src/features/shared/utils/formatters/toMask.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "a339e0f10d55c97e0e4965e6d64c3823c4326a2abdedf332f7565573e466d58d"
+			"sha256": "2d66420e64cca1b8cea9da3ee69549ecbe59d89e7f0cd7b2e5bee6f2e1ffa07b"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toMask.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "e956d0f1cd334b6fd9b0c95d28968c26d73f6e7670e79af1a58f5c79d0467c85"
+			"sha256": "27988f0ca2d1a496128233ed30b5edf3b619c18449de92c877b34fac64287378"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/toPercentage.spec.ts",
@@ -289,7 +289,7 @@
 		{
 			"path": "src/features/shared/utils/parser/hasMinusSign.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "cca4a9214935f63791e5ce5ebaf82fbcac49544926285701ff45d986aaf32412"
+			"sha256": "ddabab87356107b98a4b617623f904b1eba342adbf05b8672189904ecd52f9c2"
 		},
 		{
 			"path": "src/features/shared/utils/parser/index.ts",
@@ -299,12 +299,12 @@
 		{
 			"path": "src/features/shared/utils/parser/parseBRLInput.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "eafe827070b1de98cea4f686ebf538efa690bb9e499b4bba9c037adc506abc99"
+			"sha256": "350e2ec6ec5a8b9c9bf1f4ad8fb9dab32c18d2883bbce6907b0ae54fa1b86e60"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseBRLInput.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "f4b7e60c69be23f01b0c27ffc498a14e14befd203388952d095ecc313400d4ac"
+			"sha256": "9b601f7f1762474f89ca9fe47b59051b5fdf07b07e34828d255f1e6240452bb8"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseCents.spec.ts",
@@ -319,7 +319,7 @@
 		{
 			"path": "src/features/shared/utils/parser/parseNumber.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "54b6594f6938b3af0aacf4f2aa62074d6778856a00831178fab646ad92d094d8"
+			"sha256": "18967d6ac25627e6df496bbbe6c36c1822a447fa9a3cc6d68dea4d12d72c7c9f"
 		},
 		{
 			"path": "src/features/shared/utils/parser/parseNumber.ts",
@@ -349,7 +349,7 @@
 		{
 			"path": "src/features/shared/utils/regex/cnpjRegexp.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "a53cdf9732bb579f89837ce98d26740e95d49bfbfd61dddb807636796fcb3357"
+			"sha256": "03c318312cd15cf66c40bfd1e420a9bbb521efff8fd56a889bd4693099376eab"
 		},
 		{
 			"path": "src/features/shared/utils/regex/cnpjRegexp.ts",
@@ -359,7 +359,7 @@
 		{
 			"path": "src/features/shared/utils/regex/cpfRegexp.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "0f6832b6a2413a0cdb4d971b7b2628d3f33834bd57e9ff8763cebb96a9738b9e"
+			"sha256": "cc624243d1cf6908bcc1b81268525d756ce404e5655b85490ec1fd81bef42e11"
 		},
 		{
 			"path": "src/features/shared/utils/regex/cpfRegexp.ts",
@@ -419,12 +419,12 @@
 		{
 			"path": "src/features/shared/schemas/primitives.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "5e3fac61a505f12e565ece4c928426df54888324f2073dee42b614fd12dc654b"
+			"sha256": "b9d43210662921e692a733c8c0edcff5ec3958cd80808c5aa809dcb8deb3a58a"
 		},
 		{
 			"path": "src/features/shared/schemas/primitives.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "6933f1c5c4dcda668bfe06d3041bf7c83b8a73186ab68fe843001a5ce50b4b23"
+			"sha256": "6eb6e5d6eece0130acb63d26e720cd59ece45454a37ec9e2ba9b0a921274a6d5"
 		},
 		{
 			"path": "src/features/shared/utils/storage/index.ts",
@@ -434,12 +434,12 @@
 		{
 			"path": "src/features/shared/utils/storage/storedValue.spec.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "0f275f53935ef98ff34e4fbd62c61b9353345d2222b3d101c6066d282eb342af"
+			"sha256": "85d9812678d9eadabba64e3b5eac8fec342d8ace06041c56e46d299407f54012"
 		},
 		{
 			"path": "src/features/shared/utils/storage/storedValue.ts",
 			"stacks": ["next", "vite"],
-			"sha256": "076b838e44bf8ba1586b1573a3756e72d2f63d10ba112465378567d83853df6c"
+			"sha256": "a8f1f034661b8ea49b611e66daac9ebde4cca0b710d45d2d7175ce311fa0fa80"
 		}
 	]
 }
