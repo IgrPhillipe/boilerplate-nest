@@ -166,8 +166,8 @@ export class UsersService {
 	}
 
 	/**
-	 * For admins, on another person's account. Their own is refused, or a stolen
-	 * admin session would change it without the current password.
+	 * For admins, on another person's account. Their own is refused here: it
+	 * changes in `changeOwnPassword`, which asks for the current password.
 	 */
 	async setPassword({
 		actor,
