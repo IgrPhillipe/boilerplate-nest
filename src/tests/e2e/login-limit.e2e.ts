@@ -180,6 +180,7 @@ describe("Login limit per address", () => {
 
 	beforeAll(async () => {
 		t = await createLimitedTestApp(LIMIT);
+		await t.app.listen(0);
 	});
 	beforeEach(async () => {
 		await reset(t);
@@ -203,6 +204,16 @@ describe("Login limit per address", () => {
 
 		expect(before.status).toBe(200);
 		expect(after.status).toBe(429);
+	});
+
+	test("checks no more passwords than the limit when guesses at many emails arrive together", async () => {
+		const responses = await Promise.all(
+			strangers(LIMIT * 3).map((stranger) => sendLogin(t, stranger)),
+		);
+
+		const statuses = responses.map(({ status }) => status);
+		expect(count(statuses, 401)).toBe(LIMIT);
+		expect(count(statuses, 429)).toBe(LIMIT * 2);
 	});
 
 	test("keeps the count of the address when one of its accounts logs in", async () => {
