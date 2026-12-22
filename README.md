@@ -131,12 +131,22 @@ pnpm exec prisma migrate resolve --rolled-back 20261222120000_normalize_user_ema
 pnpm db:migrate:deploy
 ```
 
+### Login limit variables that changed
+
+`LOGIN_RATE_LIMIT` and `LOGIN_RATE_TTL_MS` are gone, and the app ignores them: delete them from your `.env` and your deployment. They counted every login of an address. `LOGIN_FAILURE_LIMIT_PER_IP` replaces them and counts only failed ones, in a window of 15 minutes that isn't configurable. If a proxy is in front of the app, set `TRUST_PROXY_HOPS` too (see the next section).
+
 ## Behind a proxy
 
 The failed login limit counts by client address, so the app must know which address is the client's. Set `TRUST_PROXY_HOPS` to the number of reverse proxies between the internet and the app, each of which adds the address it saw to `X-Forwarded-For`: `0` (the default) when clients connect straight to the app, `1` behind one load balancer or nginx, `2` behind a CDN and a load balancer.
 
 - **Too low:** every client seems to come from the proxy, so they share one address and one limit. One person's failures can block everyone's login.
 - **Too high:** the app believes an entry of `X-Forwarded-For` that the client wrote, so a client can forge a new address for each request and escape the limit.
+
+Each proxy must add the address itself, or the app trusts the header the client sent. In nginx:
+
+```nginx
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
 
 The app must also be reachable only through those proxies: a client that connects straight to it skips the hops you counted.
 
