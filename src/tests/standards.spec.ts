@@ -522,12 +522,14 @@ describe("standards:pull", { timeout: 30_000 }, () => {
 				base: "abc123",
 			}),
 			"common.txt": "older\n",
+			[HOOK]: "pnpm check\n",
 		});
 
 		const result = pull(boilerplate, app);
 
 		expect(result.status).toBe(0);
 		expect(result.output).not.toContain("REPLACED");
+		expect(statSync(app.path(HOOK)).mode & 0o111).not.toBe(0);
 		expect(app.read("common.txt")).toBe("common\n");
 		expect(app.read("web.txt")).toBe("web\n");
 		expect(JSON.parse(app.read("package.json"))).toMatchObject({
@@ -586,6 +588,12 @@ describe("standards:pull", { timeout: 30_000 }, () => {
 
 	test.each([
 		[`# Mine\n\nBefore.\n\n${BLOCK.replace("shared", "older")}\n\nAfter.\n`],
+		[
+			`Before.\n\n${BLOCK.replace("shared", "older")}\n\nAfter.\n`.replaceAll(
+				"\n",
+				"\r\n",
+			),
+		],
 		["# Mine\n\nBefore.\n\nAfter.\n"],
 	])("keeps the app's own text around the shared block of %j", (text) => {
 		const boilerplate = createBoilerplate();
@@ -632,6 +640,22 @@ describe("standards:pull", { timeout: 30_000 }, () => {
 		expect(checkApp(app).status).toBe(0);
 	});
 
+	test("lists a file that differs from what the app's manifest says it took", () => {
+		const boilerplate = createBoilerplate();
+		const app = createApp({
+			"package.json": packageWith({ stack: "next", base: "abc123" }),
+			"standards/manifest.json": JSON.stringify({
+				files: [{ path: "common.txt", sha256: hash("another\n") }],
+			}),
+			"common.txt": "older\n",
+		});
+
+		const result = pull(boilerplate, app);
+
+		expect(result.status).toBe(0);
+		expect(result.output).toMatch(/REPLACED[^\n]*\n {2}common\.txt\n$/);
+	});
+
 	test("lists a file dropped from the manifest and keeps it", () => {
 		const boilerplate = createBoilerplate();
 		const app = createApp({
@@ -667,6 +691,26 @@ describe("standards:pull", { timeout: 30_000 }, () => {
 			(app) => {
 				app.write(".gitignore", "common.txt\n");
 				app.commit();
+				app.write("common.txt", "mine\n");
+			},
+			"common.txt isn't committed",
+		],
+		[
+			"a file marked skip-worktree, whose edits git doesn't show",
+			(app) => {
+				app.write("common.txt", "older\n");
+				app.commit();
+				app.git("update-index", "--skip-worktree", "common.txt");
+				app.write("common.txt", "mine\n");
+			},
+			"common.txt isn't committed",
+		],
+		[
+			"a file marked assume-unchanged, whose edits git doesn't show",
+			(app) => {
+				app.write("common.txt", "older\n");
+				app.commit();
+				app.git("update-index", "--assume-unchanged", "common.txt");
 				app.write("common.txt", "mine\n");
 			},
 			"common.txt isn't committed",

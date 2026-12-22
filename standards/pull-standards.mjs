@@ -256,6 +256,7 @@ for (const { path, block } of entries) {
 	// The project's own when the boilerplate never had it, or when it differs
 	// from what the project's manifest says it took.
 	if (
+		path !== MANIFEST &&
 		hash !== null &&
 		hash !== digest(sourceText, block) &&
 		!((oldHashes.get(path) ?? hash) === hash && published(path, block, hash))
@@ -300,7 +301,14 @@ if (packageChanged && !isDeepStrictEqual(JSON.parse(edited), expected)) {
 if (git(project, "status", "--porcelain", "--untracked-files=no") !== "") {
 	problems.push("the project has uncommitted changes; commit or stash them");
 }
-const tracked = new Set(git(project, "ls-files", "-z").split("\0"));
+// "H" is a file git watches: one marked skip-worktree or assume-unchanged can
+// hold edits that `git status` doesn't show.
+const tracked = new Set(
+	git(project, "ls-files", "-v", "-z")
+		.split("\0")
+		.filter((line) => line.startsWith("H "))
+		.map((line) => line.slice(2)),
+);
 const changing = [
 	...writes.map((write) => write.path),
 	...(packageChanged ? ["package.json"] : []),

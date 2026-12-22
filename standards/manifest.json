@@ -13,7 +13,7 @@
 		{
 			"path": "standards/pull-standards.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "69827462c5469fcacc0621da64436d42ebb28c0ed85b9c66bd40c2295c604c7c"
+			"sha256": "368ca5fc011c51deda087959520b8677c1475f017652fea21892f3d42bff340e"
 		},
 		{
 			"path": "standards/check-standards.mjs",
@@ -189,7 +189,7 @@
 		{
 			"path": "src/tests/standards.spec.ts",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "83bfa14a95da49a34ebb7ca885d8523e6e0f11d62fe4c7f03efa66351a969bcf"
+			"sha256": "d55590cf95192afbbf4a7047465002819bc1f49d9b9a55245e9baa3669395085"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",
