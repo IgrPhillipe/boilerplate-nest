@@ -1,6 +1,6 @@
 import type { Role, UserRecord } from "./user.record";
 
-export type User = Omit<UserRecord, "password" | "refreshToken" | "deletedAt">;
+export type User = Omit<UserRecord, "password" | "refreshToken">;
 
 export type CreateUserData = {
 	email: string;
@@ -15,10 +15,6 @@ export type UpdateUserData = {
 		Pick<UserRecord, "email" | "name" | "password" | "role" | "refreshToken">
 	>;
 };
-
-/** `password` is the stored hash the change was allowed with. */
-export type UpdateIfPasswordData = UpdateUserData &
-	Pick<UserRecord, "password">;
 
 export type ListUsersParams = {
 	page: number;

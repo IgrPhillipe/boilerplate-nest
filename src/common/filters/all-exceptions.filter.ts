@@ -48,7 +48,7 @@ const messageOf = (exception: HttpException): string => {
  * a message that names no field.
  */
 const UNIQUE_CONSTRAINTS: Record<string, { message: string; field: string }> = {
-	User_email_active_key: {
+	User_email_key: {
 		message: "This email is already in use",
 		field: "email",
 	},

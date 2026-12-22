@@ -5,7 +5,6 @@ import {
 	Get,
 	HttpCode,
 	HttpStatus,
-	Ip,
 	Param,
 	Patch,
 	Post,
@@ -28,22 +27,17 @@ import {
 } from "@nestjs/swagger";
 
 import { CurrentUser, Roles } from "@/common/decorators";
-import { ApiTooManyAttempts } from "@/modules/auth/api-too-many-attempts.decorator";
 import type { AuthenticatedUser } from "@/modules/auth/types";
 import { Role } from "@/modules/users/repositories";
 
 import {
-	type ChangeEmailDto,
 	type ChangePasswordDto,
 	type CreateUserDto,
-	changeEmailSchema,
 	changePasswordSchema,
 	createUserSchema,
 	type ListUsersQueryDto,
 	listUsersQuerySchema,
-	type SetEmailDto,
 	type SetPasswordDto,
-	setEmailSchema,
 	setPasswordSchema,
 	type UpdateUserDto,
 	type UserDto,
@@ -104,40 +98,17 @@ export class UsersController {
 	@ApiOperation({
 		summary: "Change your own password",
 		description:
-			"Ends the refresh token; the access token stays valid until it expires. A wrong `currentPassword` is a 400 `INVALID_CREDENTIALS`, not a 401, and counts as a failed login.",
+			"Ends the refresh token; the access token stays valid until it expires. A wrong `currentPassword` is a 400 `INVALID_CREDENTIALS`, not a 401.",
 	})
 	@ApiNoContentResponse({ description: "Password changed" })
 	@ApiBadRequestResponse({
 		description: "Validation error, or a wrong current password",
 	})
-	@ApiTooManyAttempts()
 	async changePassword(
 		@CurrentUser() actor: AuthenticatedUser,
-		@Ip() address: string | undefined,
 		@Body({ schema: changePasswordSchema }) dto: ChangePasswordDto,
 	): Promise<void> {
-		await this.usersService.changeOwnPassword({ actor, address, dto });
-	}
-
-	@Patch("me/email")
-	@ApiOperation({
-		summary: "Change your own email",
-		description:
-			"The session stays open. A wrong `currentPassword` is a 400 `INVALID_CREDENTIALS`, not a 401, and counts as a failed login.",
-	})
-	@SerializeOptions({ schema: userSchema })
-	@ApiOkResponse({ standardSchema: userSchema })
-	@ApiBadRequestResponse({
-		description: "Validation error, or a wrong current password",
-	})
-	@ApiConflictResponse({ description: "Email already in use" })
-	@ApiTooManyAttempts()
-	async changeEmail(
-		@CurrentUser() actor: AuthenticatedUser,
-		@Ip() address: string | undefined,
-		@Body({ schema: changeEmailSchema }) dto: ChangeEmailDto,
-	): Promise<UserDto> {
-		return await this.usersService.changeOwnEmail({ actor, address, dto });
+		await this.usersService.changeOwnPassword({ actor, dto });
 	}
 
 	@Get(":id")
@@ -162,15 +133,16 @@ export class UsersController {
 	@ApiOperation({
 		summary: "Update user by ID (admins: anyone; users: themselves)",
 		description:
-			"Takes no `email` or `password`: they change with `PATCH /users/me/email`, `PATCH /users/me/password`, `PATCH /users/:id/email` and `PATCH /users/:id/password`.",
+			"Only admins can send `role` or `email`, even unchanged. The password changes with `PATCH /users/me/password` and `PATCH /users/:id/password`.",
 	})
 	@SerializeOptions({ schema: userSchema })
 	@ApiOkResponse({ standardSchema: userSchema })
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiForbiddenResponse({
-		description: "Not your account, or a non-admin changing a role",
+		description: "Not your account, or a non-admin sending a role or an email",
 	})
 	@ApiNotFoundResponse({ description: "User not found" })
+	@ApiConflictResponse({ description: "Email already in use" })
 	async update(
 		@CurrentUser() actor: AuthenticatedUser,
 		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,
@@ -199,28 +171,6 @@ export class UsersController {
 		@Body({ schema: setPasswordSchema }) dto: SetPasswordDto,
 	): Promise<void> {
 		await this.usersService.setPassword({ actor, id: params.id, dto });
-	}
-
-	@Patch(":id/email")
-	@Roles(Role.ADMIN)
-	@ApiOperation({
-		summary: "Set another person's email (admins only)",
-		description: "That person's session stays open.",
-	})
-	@SerializeOptions({ schema: userSchema })
-	@ApiOkResponse({ standardSchema: userSchema })
-	@ApiBadRequestResponse({ description: "Validation error" })
-	@ApiForbiddenResponse({
-		description: "Caller is not an admin, or sent their own ID",
-	})
-	@ApiNotFoundResponse({ description: "User not found" })
-	@ApiConflictResponse({ description: "Email already in use" })
-	async setEmail(
-		@CurrentUser() actor: AuthenticatedUser,
-		@Param({ schema: userIdParamSchema }) params: UserIdParamDto,
-		@Body({ schema: setEmailSchema }) dto: SetEmailDto,
-	): Promise<UserDto> {
-		return await this.usersService.setEmail({ actor, id: params.id, dto });
 	}
 
 	@Delete(":id")

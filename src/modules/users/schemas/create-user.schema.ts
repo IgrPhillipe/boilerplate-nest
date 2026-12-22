@@ -17,14 +17,13 @@ import { Role } from "@/modules/users/repositories";
 const EMAIL =
 	/^ *[^\s@"]{1,64}@(?=[^\s@]{1,255} *$)[^\s@.]+(?:\.[^\s@.]+)+ *$/u;
 
-/** The email of an account, wherever one is saved. */
-export const emailSchema = z
+const emailSchema = z
 	.email({ pattern: EMAIL })
 	.refine(hasNoControlCharacters, NO_CONTROL_CHARACTERS)
 	.overwrite(normalizeEmail)
 	.meta({
 		description:
-			"User email. Saved without spaces around it and with A to Z in lower case.",
+			"User email. Saved without spaces around it and in lower case.",
 	});
 
 export const createUserSchema = z

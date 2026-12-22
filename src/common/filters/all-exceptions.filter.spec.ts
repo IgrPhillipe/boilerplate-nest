@@ -119,7 +119,7 @@ describe("toErrorResponse", () => {
 		});
 
 	test("names the field of a known unique index", () => {
-		const body = toErrorResponse(uniqueError("User_email_active_key"));
+		const body = toErrorResponse(uniqueError("User_email_key"));
 
 		expect(body).toEqual({
 			statusCode: 409,

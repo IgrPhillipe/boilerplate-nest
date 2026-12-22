@@ -14,5 +14,4 @@ export type UserRecord = {
 	refreshToken: string | null;
 	createdAt: Date;
 	updatedAt: Date;
-	deletedAt: Date | null;
 };
