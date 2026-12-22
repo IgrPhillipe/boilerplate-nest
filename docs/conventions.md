@@ -379,22 +379,22 @@ this.config.get("PORT", { infer: true }); // number
 this.config.get("DATABASE_URL", { infer: true }); // DATABASE_URL, or built from DB_*
 ```
 
-| Key                          | Env var                                                                             | Usage                                                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `PORT`                       | `PORT`                                                                              | HTTP server port                                                                  |
-| `NODE_ENV`                   | `NODE_ENV`                                                                          | `development`, `production` or `test`: log level, Swagger, CORS default           |
-| `DB_*`                       | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`                           | Database connection when `DATABASE_URL` is unset; the Docker Compose Postgres     |
-| `DATABASE_URL`               | `DATABASE_URL`                                                                      | Prisma connection string (default: built from `DB_*`)                             |
-| `JWT_ACCESS_SECRET`          | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                           |
-| `JWT_REFRESH_SECRET`         | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                             |
-| `JWT_ACCESS_EXPIRES_IN`      | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL, with a unit (`15m`)                                             |
-| `JWT_REFRESH_EXPIRES_IN`     | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL, with a unit (`7d`)                                             |
-| `CORS_ORIGINS`               | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                             |
-| `TRUST_PROXY_HOPS`           | `TRUST_PROXY_HOPS`                                                                  | Reverse proxies in front of the app (default 0); see the README, "Behind a proxy" |
-| `LOGIN_FAILURE_LIMIT_PER_IP` | `LOGIN_FAILURE_LIMIT_PER_IP`                                                        | Failed logins per client address in 15 minutes, over every email (default 100)    |
-| `API_*`                      | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                                    |
+| Key                          | Env var                                                                             | Usage                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `PORT`                       | `PORT`                                                                              | HTTP server port                                                               |
+| `NODE_ENV`                   | `NODE_ENV`                                                                          | `development`, `production` or `test`: log level, Swagger, CORS default        |
+| `DB_*`                       | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`                           | Database connection when `DATABASE_URL` is unset; the Docker Compose Postgres  |
+| `DATABASE_URL`               | `DATABASE_URL`                                                                      | Prisma connection string (default: built from `DB_*`)                          |
+| `JWT_ACCESS_SECRET`          | `JWT_ACCESS_SECRET`                                                                 | Access token secret (32+ chars, no placeholder in prod)                        |
+| `JWT_REFRESH_SECRET`         | `JWT_REFRESH_SECRET`                                                                | Refresh token secret (32+ chars, differs from access)                          |
+| `JWT_ACCESS_EXPIRES_IN`      | `JWT_ACCESS_EXPIRES_IN`                                                             | Access token TTL, with a unit (`15m`)                                          |
+| `JWT_REFRESH_EXPIRES_IN`     | `JWT_REFRESH_EXPIRES_IN`                                                            | Refresh token TTL, with a unit (`7d`)                                          |
+| `CORS_ORIGINS`               | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                          |
+| `TRUST_PROXY_HOPS`           | `TRUST_PROXY_HOPS`                                                                  | Reverse proxies in front of the app (default 0); see `docs/deploy.md`          |
+| `LOGIN_FAILURE_LIMIT_PER_IP` | `LOGIN_FAILURE_LIMIT_PER_IP`                                                        | Failed logins per client address in 15 minutes, over every email (default 100) |
+| `API_*`                      | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                                 |
 
-`DB_SSL_MODE` (`verify-full`, `no-verify` or `disable`) and `DB_SSL_CA` are applied to the URL before it reaches `Env`; see the README, "Database connection".
+`DB_SSL_MODE` (`verify-full`, `no-verify` or `disable`) and `DB_SSL_CA` are applied to the URL before it reaches `Env`; see `docs/deploy.md`, "Database connection".
 
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` are read only by the seed script, through `validateSeedEnv`; they aren't part of `Env`.
 

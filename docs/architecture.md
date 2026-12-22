@@ -37,7 +37,7 @@ Imports go through the `@/*` alias — see `docs/standards.md`, "Imports".
 `src/main.ts` creates the app and calls `configureApp` from `src/app.setup.ts`, which the e2e tests reuse:
 
 - `ConfigModule.forRoot({ validate: validateEnv })` in `AppModule` loads `.env` and validates it before any provider reads it
-- Trusts `TRUST_PROXY_HOPS` proxies, so `req.ip` is the address the outermost one of them saw (README, "Behind a proxy")
+- Trusts `TRUST_PROXY_HOPS` proxies, so `req.ip` is the address the outermost one of them saw ([deploy.md](deploy.md), "Behind a proxy")
 - Sends the security headers of `helmet`, with its defaults, on every response. `/docs` leaves out `upgrade-insecure-requests`, which would make Swagger UI ask for its scripts over HTTPS on a host without it
 - Enables CORS from `CORS_ORIGINS` (dev default: `http://localhost:3000` and `http://localhost:5173`)
 - Registers the global `SchemaValidationPipe`, which checks every `@Body`, `@Query` and `@Param` against its Zod schema (unknown fields rejected, query and params coerced), and the global `StandardSchemaSerializerInterceptor`, which sends only the fields of each response schema
@@ -122,7 +122,7 @@ A database that stops answering without closing its connections would hold the p
 - **`SILENCE_TIMEOUT_MS`, 30 seconds:** how long a connection may pass no data before the app closes it. This also cuts a slow query that sends nothing back for that long, such as a heavy report, and a transaction left idle, and the request gets a 500. Postgres rolls an open `$transaction` back, but **a single write may still finish and be saved after the 500**: closing the connection doesn't stop it, so check before sending it again. **Raise the limit when a query needs longer.** The Prisma CLI has its own connection, so migrations aren't cut
 - **`READINESS_TIMEOUT_MS`, 2 seconds:** how long `GET /health/ready` waits. Requests share one check, on one connection of the app's pool, and a check that hangs closes that connection
 
-Stopping the app waits for the queries that are running, so during an outage it can take over 30 seconds after SIGTERM. `docker-compose.yml` gives it 40 (`stop_grace_period`; README, "Docker").
+Stopping the app waits for the queries that are running, so during an outage it can take over 30 seconds after SIGTERM. `docker-compose.yml` gives it 40 (`stop_grace_period`; [deploy.md](deploy.md), "Docker").
 
 ---
 
