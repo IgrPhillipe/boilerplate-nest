@@ -88,7 +88,7 @@
 		{
 			"path": "standards/migrations/0013-shorter-shared-utilities.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "08abd609cf5cb37c25aed93d243edaa1a2d83f7915b34e026648f906afff33bd"
+			"sha256": "16ce3157cded41edd74bfdaa8b8ff9a0c244c46ac0f3816e1f751836d32c2ceb"
 		},
 		{
 			"path": "standards/eslint.base.mjs",

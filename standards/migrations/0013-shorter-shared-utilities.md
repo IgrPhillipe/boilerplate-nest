@@ -24,7 +24,7 @@ A `next` or `vite` project:
 
 1. Before the pull (if you already pulled, take the old code from the commit before it), look for `rgSchema`, `REQUIRED_RG`, `formatCNJ`, `toMask.cnj`, `cnjRegexp`, `isValidCNJ`, `readStoredValue`, `writeStoredValue`, `updateStoredValue`, `subscribeToStoredValue` and imports of `utils/storage`. A project that uses one keeps its own copy, in a file of its own outside the shared paths, and points its imports there. A project that wants a whole old file instead lists it in `standards.exclude`, while it is still in the manifest. Keeping the old `primitives.ts`, for its RG schema, needs `constants.ts` excluded too: the new one has no `REQUIRED_RG`.
 2. Take the shared files.
-3. A project with `formatInTimeZone.ts` in `standards.exclude` also adds `src/features/shared/utils/formatters/formatInTimeZone.spec.ts` to it, because the new spec imports that file. Delete the copied spec if the project doesn't have the function.
+3. A project with `formatInTimeZone.ts` in `standards.exclude` also adds `src/features/shared/utils/formatters/formatInTimeZone.spec.ts` to it, because the new spec imports that file. Delete the copied spec if the project doesn't have the function; adapt or delete it if the project's own version gives other results.
 4. Delete these files, unless the project keeps them as its own: a pull only lists them.
    - `src/features/shared/utils/storage/index.ts`
    - `src/features/shared/utils/storage/storedValue.ts`
