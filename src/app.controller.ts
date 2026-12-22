@@ -1,5 +1,10 @@
 import { Controller, Get, SerializeOptions } from "@nestjs/common";
-import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import {
+	ApiOkResponse,
+	ApiOperation,
+	ApiServiceUnavailableResponse,
+	ApiTags,
+} from "@nestjs/swagger";
 
 import { Public } from "@/common/decorators";
 
@@ -14,12 +19,27 @@ export class AppController {
 	@Public()
 	@Get("health")
 	@SerializeOptions({ schema: healthSchema })
-	@ApiOperation({ summary: "Health check" })
+	@ApiOperation({ summary: "Health check, without the database" })
 	@ApiOkResponse({
 		description: "Service is healthy",
 		standardSchema: healthSchema,
 	})
 	getHealth(): HealthDto {
 		return this.appService.getHealth();
+	}
+
+	@Public()
+	@Get("health/ready")
+	@SerializeOptions({ schema: healthSchema })
+	@ApiOperation({ summary: "Readiness check, with a database query" })
+	@ApiOkResponse({
+		description: "Service and database are ready",
+		standardSchema: healthSchema,
+	})
+	@ApiServiceUnavailableResponse({
+		description: "The database is down or too slow to answer",
+	})
+	getReadiness(): Promise<HealthDto> {
+		return this.appService.getReadiness();
 	}
 }
