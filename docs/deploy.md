@@ -36,7 +36,7 @@ DATABASE_URL=postgresql://user:password@host:5432/database?sslmode=require&sslac
 `DB_SSL_MODE` and `DB_SSL_CA` are gone, and the app, the seed and the Prisma CLI refuse to start while either has a value: delete them from your `.env` and your deployment, and set SSL in `DATABASE_URL`, in place of the `DB_*` variables.
 
 - `DB_SSL_MODE=verify-full`: end the URL with `?sslmode=require&sslaccept=strict`.
-- `DB_SSL_MODE=no-verify`: `?sslmode=no-verify` for the app. The Prisma CLI would connect without SSL with it, so run the migrations in a step of its own (`MIGRATE_ON_START=false`) with `?sslmode=require`.
+- `DB_SSL_MODE=no-verify`: `?sslmode=no-verify` for the app. With it, the Prisma CLI would silently connect without SSL to a server that doesn't offer it, so run the migrations in a step of its own (`MIGRATE_ON_START=false`) with `?sslmode=require`.
 - `DB_SSL_MODE=disable`: nothing to write, since `DB_*` connect without SSL.
 - `DB_SSL_CA=<path>` (a private CA): add `&sslrootcert=<path>&sslcert=<path>` to the `verify-full` value.
 
