@@ -4,8 +4,9 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 
 ## Features
 
-- Email and password login (the case of the email doesn't matter) with Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed, and a limit on failed logins per email and per address. A global JWT guard protects every route; `@Public()` opts one out (login, refresh and the health routes are public)
-- `USER` and `ADMIN` roles: admins create and manage anyone, users can update or delete only their own account
+- Email and password login (the case of the email doesn't matter) with Argon2 hashing and JWT access and refresh tokens (`POST /auth/login`, `/auth/refresh`, `/auth/logout`), with refresh tokens rotated and stored hashed, and a limit on failed logins per email and per address, which wrong current passwords count towards. A global JWT guard protects every route; `@Public()` opts one out (login, refresh and the health routes are public)
+- `USER` and `ADMIN` roles: admins create, list and manage anyone, users can read, update or delete only their own account (`GET /users/me`)
+- Password and email changes on their own routes: `PATCH /users/me/password` and `PATCH /users/me/email` ask for the current password, and admins set another person's with `PATCH /users/:id/password`. A new password ends the refresh token; the access token lasts until it expires
 - Users CRUD with pagination (`{ data, total }`, up to 100 per page) and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
 - Swagger UI at `/docs` with bearer auth (outside production), and two health routes: `GET /health` (the process answers) and `GET /health/ready` (the database answers too)
 - Security headers on every response with `helmet`

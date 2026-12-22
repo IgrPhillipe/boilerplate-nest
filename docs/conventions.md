@@ -165,6 +165,7 @@ export interface UsersRepository {
 	detail(id: string): Promise<UserRecord | null>;
 	byEmail(params: FindByEmailParams): Promise<UserRecord | null>;
 	update(data: UpdateUserData): Promise<UserRecord>;
+	updateIfPassword(data: UpdateIfPasswordData): Promise<UserRecord | null>;
 	updateRefreshToken(data: UpdateRefreshTokenData): Promise<UserRecord>;
 	delete(id: string): Promise<void>;
 }
@@ -172,7 +173,7 @@ export interface UsersRepository {
 
 Rules:
 
-- Verbs: `create` | `list` | `detail` | `byX` (natural unique lookup) | `update` | `updateX` (one field the service sets on its own, such as the refresh token) | `delete`
+- Verbs: `create` | `list` | `detail` | `byX` (natural unique lookup) | `update` | `updateX` (one field the service sets on its own, such as the refresh token) | `updateIfX` (only while the stored `X` is still the one given, in one statement; `null` when it isn't) | `delete`
 - `create`, `update`, `updateX`, `detail` and `byX` return `*Record`; `delete` returns nothing
 - `list` returns the public domain type (no secrets / no `deletedAt`)
 - Soft-delete: adapters filter `deletedAt: null` on `list`, `detail`, and `byX`
@@ -246,17 +247,14 @@ The one alias is `@/*`, which is `src/*` (`docs/standards.md`, "Imports"): `@/co
 Request and response shapes are Zod schemas, one per file in the module's `schemas/` folder, each with its type inferred next to it. The same schema validates the input, documents it in Swagger and, for a response, decides which fields leave.
 
 ```typescript
-// modules/users/schemas/create-user.schema.ts (emailSchema is defined above it)
+// modules/users/schemas/create-user.schema.ts (emailSchema, with its description, is defined above it)
 import { textSchema } from "@/common/schemas";
 import { Role } from "@/modules/users/repositories";
 import { z } from "zod";
 
 export const createUserSchema = z
 	.strictObject({
-		email: emailSchema.meta({
-			description:
-				"User email. Saved without spaces around it and with A to Z in lower case.",
-		}),
+		email: emailSchema,
 		name: textSchema.min(1).nullish().meta({ description: "User name" }),
 		password: z.string().min(8).meta({ description: "User password" }),
 		role: z.enum(Role).optional().meta({
@@ -286,7 +284,7 @@ Rules:
 - Request objects are `z.strictObject`, so an unknown field answers 400. Bodies are never coerced: a number sent for a string is a 400. A nullable column takes `.nullish()`, so `null` clears it.
 - A rule on a value that is already stored (an email, a username) never gets stricter than the one that saved it: login takes any non-empty email, and new emails use the pattern in `create-user.schema.ts` (one `@`, no quotes or inner spaces, a dot in the domain, Unicode included), which accepts the addresses `IsEmail` did (`josé@example.com`, `a!b@example.com`) except quoted local parts.
 - An email is stored in one form, the one `normalizeEmail` (`@/common/utils`) returns: no ASCII space around it, `A` to `Z` in lower case, any other character as it was sent. JavaScript and Postgres disagree on the case of some other letters and on what a space is, so `JOSÉ@example.com` becomes `josÉ@example.com`, a different email from `josé@example.com`. A schema that takes an email to save ends in `.overwrite(normalizeEmail)`; a lookup by exact email normalizes its argument, as `UsersService.findByEmail` does. Never use `trim()` or `toLowerCase()` for it: the database has the same rule in a `CHECK`, and answers 500 to any other form.
-- A string a user sends that is stored or searched (email, name, `search`) is built on `textSchema` or refined with `hasNoControlCharacters` (`@/common/schemas`): a control character such as NUL answers 400, where Postgres would fail with a 500. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
+- A string a user sends that is stored or searched (email, name, `search`, an id in the path) is built on `textSchema` or refined with `hasNoControlCharacters` (`@/common/schemas`): a control character such as NUL answers 400, where Postgres would fail with a 500. Query and route params arrive as strings, so their numbers use `z.coerce.number()`, with `.default()` when optional.
 - Invalid input answers `400` with code `VALIDATION_ERROR` and each field's errors in `details` (see Errors).
 - A response schema is a plain `z.object`, which strips what it doesn't list. The global `StandardSchemaSerializerInterceptor` passes what a handler returns through the schema of its `@SerializeOptions({ schema })`, so a password, refresh token or `deletedAt` never leaves, even when a handler returns a whole record.
 - Every route handler has `@SerializeOptions({ schema })`, on the handler or its controller, unless it answers `@HttpCode(HttpStatus.NO_CONTENT)` and sends no body. `validation.e2e.ts` runs `findUnserializedHandlers` on every controller and fails on one without. A handler that writes the response itself with `@Res()` isn't covered: don't.
@@ -294,7 +292,7 @@ Rules:
 - Request types are `z.infer<typeof schema>` (what the pipe hands the handler); response types are `z.input<typeof schema>` (what the handler returns, before the serializer).
 - `.meta({ id: "CreateUserDto" })` names the Swagger component of a request or response object, and `.meta({ description })` documents a field. Swagger reads the schemas: no `@ApiProperty`.
 - Always export schemas and their types via the folder's `index.ts` barrel.
-- Every controller has `@ApiTags`. Every method has `@ApiOperation`, its success response with the response schema (`@ApiOkResponse({ standardSchema })`, `@ApiCreatedResponse`, or `@ApiResponse({ status, standardSchema })` when it answers 200 to a `POST`; a 204 takes `@ApiNoContentResponse` or `@ApiResponse({ status: 204 })`), `@ApiBadRequestResponse` on every route with a body or a query (today `POST /auth/login`, `GET /users`, `POST /users`, `PUT /users/:id`, plus `POST /auth/refresh`; `POST /auth/logout`, `GET /users/:id` and `DELETE /users/:id` have none, since a path param can't be invalid over HTTP), and the error responses it can answer (401, 403, 404, 409, 429). An error response needs only its status and description: `openapi.ts` gives each one the error envelope, and adds a `default` response for the rest.
+- Every controller has `@ApiTags`. Every method has `@ApiOperation`, its success response with the response schema (`@ApiOkResponse({ standardSchema })`, `@ApiCreatedResponse`, or `@ApiResponse({ status, standardSchema })` when it answers 200 to a `POST`; a 204 takes `@ApiNoContentResponse` or `@ApiResponse({ status: 204 })`), `@ApiBadRequestResponse` on every route with a body, a query or a path param, which is invalid with a control character such as `%00` (today every route of `users` but `GET /users/me`, plus `POST /auth/login` and `POST /auth/refresh`; `GET /users/me` and `POST /auth/logout` have none), and the error responses it can answer (401, 403, 404, 409, 429). An error response needs only its status and description: `openapi.ts` gives each one the error envelope, and adds a `default` response for the rest.
 
 ---
 
@@ -317,6 +315,7 @@ Two cases don't: a `StreamableFile` whose stream fails before the headers answer
 
 - Throw Nest's exceptions (`NotFoundException`, `ForbiddenException`...) when the status says enough: the code follows the status. Throw `DomainException` (`{ status, code, message, details, headers }`) for a failure a client has to tell apart, after adding its code to `ErrorCode`. `headers` is for a response header the failure needs, such as `Retry-After`.
 - A 5xx never sends a stack or a database detail, nor the message of anything but a `DomainException`, whose message and details always reach the client. The filter logs the error of every 5xx. The log keeps its type, message, code, stack and causes, and no other property; a Prisma error's message is left out, since it quotes the query. So never put request data or a secret in an error message.
+- A 401 only ever means the token is missing or no longer good, or the login failed: a client answers it by refreshing the token or signing in. A signed-in user who sends a wrong current password gets a 400 `INVALID_CREDENTIALS`.
 - A new unique index gets its message and field in `UNIQUE_CONSTRAINTS`, in the filter, by index name. `P2003` answers 409 and `P2025` 404; any other database error is a 500.
 - A 400 about fields carries `details.fields` (messages) and `details.issues` (codes and params), by dotted path, in the same order. `toFieldIssueDetails` makes both from the Zod issues. A field inside an array keeps its index (`items.0.name`), and so does an element that should be an object (`items.1`); an invalid scalar element is reported once, on the array (`tags`). A problem with the whole input has the key `""`.
 - The field codes are `FieldIssueCode`, named after the `class-validator` decorators:
