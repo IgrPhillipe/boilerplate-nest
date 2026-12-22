@@ -10,6 +10,7 @@
 //
 // package.json "standards.exclude" lists the shared files a project skips, and a
 // "standards.stack" with no boilerplate checks only the files all of them share.
+// Both are for apps: a boilerplate ("standards.base": null) is refused with either.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -124,6 +125,29 @@ const readExclude = (manifest, { stack, exclude = [] }) => {
 	return exclude;
 };
 
+/**
+ * A boilerplate (no base to sync from) is the source of the shared files, so
+ * nothing may narrow its check: an exclusion or a typo would hide drift.
+ */
+const refuseNarrowed = (manifest, stack, exclude) => {
+	const problems = [];
+	if (!hasBoilerplate(manifest, stack)) {
+		problems.push(
+			`"standards.stack" must be ${Object.keys(manifest.repositories).join(", ")}; got ${JSON.stringify(stack)}`,
+		);
+	}
+	if (exclude.length > 0) problems.push('"standards.exclude" must be empty');
+	if (problems.length > 0) {
+		refuse(
+			[
+				'package.json "standards.base" is null, which marks a boilerplate:',
+				...problems.map((problem) => `  ${problem}`),
+				'In an app made from a boilerplate, set "standards.base" to the boilerplate commit it synced from.',
+			].join("\n"),
+		);
+	}
+};
+
 /** The `standards` field of package.json: stack, migration, base and exclude. */
 const readStandards = (manifest) => {
 	const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -134,7 +158,9 @@ const readStandards = (manifest) => {
 			`package.json "standards.stack" must be ${Object.keys(manifest.repositories).join(", ")} or the lowercase name of another stack; got ${JSON.stringify(stack)}.`,
 		);
 	}
-	return { ...standards, exclude: readExclude(manifest, standards) };
+	const exclude = readExclude(manifest, standards);
+	if (standards.base === null) refuseNarrowed(manifest, stack, exclude);
+	return { ...standards, exclude };
 };
 
 /**
@@ -432,6 +458,8 @@ const git = (...args) =>
  * was added, so every change to the standard says how a project takes it.
  */
 const requireMigration = (base) => {
+	// An exclusion keeps a hash out of --update, which would hide the change.
+	readStandards(readManifest());
 	try {
 		git("cat-file", "-e", `${base}^{commit}`);
 	} catch {

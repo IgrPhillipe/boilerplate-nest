@@ -8,12 +8,12 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "fc3c85075a13a30a7e96670d1e51a193cc9b69d23af780b2042ba91de656a717"
+			"sha256": "39a0773eeb77c75cc06f44b69f0213ded25b481aeb2429b90d12e24b18381d7c"
 		},
 		{
 			"path": "standards/check-standards.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "64752e3f1d80d38aadf094b5bf5f49326f6bf40ce786077ce1114ecd14d2c355"
+			"sha256": "3c5a1a41ac193ca78fbc9157158726ffa1db222fdfc87e22b59337ba9e8acf2f"
 		},
 		{
 			"path": "standards/migrations/README.md",
@@ -159,7 +159,7 @@
 		{
 			"path": "src/tests/standards.spec.ts",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "5f0aed276803fcef8bed483b6651ea95fe4d0d24908e89b5c768fba67d826f09"
+			"sha256": "eccf6bd507e86ab129bf6ab3b730caabdacf7244d0f2ad7ef528c4962f22d01c"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",

@@ -252,4 +252,42 @@ describe("check-standards", () => {
 			expect(result.output).toContain('"standards.stack" must be');
 		},
 	);
+
+	test.each([
+		["check", []],
+		["--update", ["--update"]],
+		["--siblings", ["--siblings"]],
+		["--require-migration", ["--require-migration", "HEAD"]],
+	])("refuses an exclusion in a boilerplate on %s", (_mode, args) => {
+		const project = createProject({
+			stack: "next",
+			base: null,
+			exclude: ["common.txt"],
+		});
+		commitBase(project);
+
+		const result = project.run(...args);
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('"standards.exclude" must be empty');
+		expect(result.output).toContain('set "standards.base"');
+	});
+
+	test.each([
+		["check", []],
+		["--update", ["--update"]],
+		["--siblings", ["--siblings"]],
+		["--require-migration", ["--require-migration", "HEAD"]],
+	])("refuses another stack in a boilerplate on %s", (_mode, args) => {
+		const project = createProject({ stack: "nxt", base: null });
+		commitBase(project);
+
+		const result = project.run(...args);
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain(
+			'"standards.stack" must be nest, next, vite; got "nxt"',
+		);
+		expect(result.output).toContain('set "standards.base"');
+	});
 });
