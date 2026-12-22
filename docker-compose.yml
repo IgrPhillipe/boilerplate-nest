@@ -1,18 +1,16 @@
 services:
   api:
     build: .
-    # Stopping waits for the queries that are running, which in a database outage
-    # takes over 30 seconds (SILENCE_TIMEOUT_MS). Docker kills after 10.
+    # Time for the running requests, or a migration, to end. Docker kills after
+    # 10 seconds by default.
     stop_grace_period: 40s
     ports:
       - "${PORT:-3001}:${PORT:-3001}"
     env_file: .env
     environment:
-      # This stack uses its own Postgres, without SSL, whatever .env says about
-      # an outside database.
+      # This stack uses its own Postgres, whatever .env says about an
+      # outside database.
       DATABASE_URL: ""
-      DB_SSL_MODE: ""
-      DB_SSL_CA: ""
       DB_HOST: db
       DB_PORT: 5432
     depends_on:

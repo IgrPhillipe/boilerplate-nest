@@ -14,8 +14,6 @@ const PLACEHOLDER_ENV = {
 	NODE_ENV: "test",
 	PORT: "3001",
 	DATABASE_URL: "postgresql://openapi:openapi@localhost:5432/openapi",
-	DB_SSL_MODE: "",
-	DB_SSL_CA: "",
 	JWT_ACCESS_SECRET: "openapi-export-only-access-secret-000000",
 	JWT_REFRESH_SECRET: "openapi-export-only-refresh-secret-00000",
 	JWT_ACCESS_EXPIRES_IN: "15m",
