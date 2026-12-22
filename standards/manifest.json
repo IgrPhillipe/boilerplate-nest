@@ -8,17 +8,17 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "9d983af34156de01963f41c5933f1cdf22b3a5c7a3152ecfd1149bf5f454498c"
+			"sha256": "a2765ae480183fa7fa06b2df139eeab964f76515d33c0f4400137d83dbf192f2"
 		},
 		{
 			"path": "standards/check-standards.mjs",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "0e33c79826f7b760cf64c96a232b3d1723b2132a6e52a8938ce37c31b5c90733"
+			"sha256": "3c5a1a41ac193ca78fbc9157158726ffa1db222fdfc87e22b59337ba9e8acf2f"
 		},
 		{
 			"path": "standards/migrations/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "60ace8c9fdcdef9f088b0f2ee6900301c80d5293c6eb6bca72d9f5b6babd32ac"
+			"sha256": "75a80ad5c60c762e1318bea437ae9b7b0326d4c993325c812475845354fb56be"
 		},
 		{
 			"path": "standards/migrations/0001-node-26.md",
@@ -49,6 +49,11 @@
 			"path": "standards/migrations/0006-import-aliases.md",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "64b3ce76d832bfdd2e2fc03b6e445049ebd32edb94f0f211c601b1d698a6c17a"
+		},
+		{
+			"path": "standards/migrations/0007-project-exclusions.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "9daa32af01f130c13a0d0ac287e6e7d8fa87801cd1ec837c2d49273eadee2951"
 		},
 		{
 			"path": "standards/eslint.base.mjs",
@@ -99,12 +104,12 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "67074120e6cd49fb1e34e5d903efa6d20dffa2a8586cc2d3b97e6693611d4225"
+			"sha256": "34dbc9ea51f402fbb84dd572b5cf2cdd855b2018b60bf0fa0716f795ee2beeb8"
 		},
 		{
 			"path": "docs/testing.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "d2f2be0cce7640081e6d439f562fef4a841b947a815bd1dd7862e4d1e916ddbd"
+			"sha256": "696fd1f2b79f6f31c6d5d2c071167cfee5268c4a1488c840d2e5f066b5f0fd3c"
 		},
 		{
 			"path": ".editorconfig",
@@ -150,6 +155,11 @@
 			"path": ".github/dependabot.yml",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "7bdb08fb4f9a87cde78f34cf7adb46ce4a244e663d0828af421734fcf388b646"
+		},
+		{
+			"path": "src/tests/standards.spec.ts",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "fa67c2a14c9cb1b83640cee6ef74779b79606e86927f907b576fcc7ea73f00c1"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",

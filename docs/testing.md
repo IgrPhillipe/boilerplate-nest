@@ -38,6 +38,7 @@ Each app adds the rules of its own domain to this list in `testing-stack.md` (gr
 - Rule and content: `<file>.spec.ts`, next to the file it tests.
 - Journey and contract: `src/tests/e2e/<area>.e2e.ts`, flat, one file per area or module. When a file grows past about 800 lines, split it by topic with a flat name: `enrollments-window.e2e.ts`.
 - The test app or app fixture: `src/tests/e2e/app.ts`. Fixtures, builders and factories: `src/tests/fixtures/`.
+- A spec of a script the boilerplates share, such as `standards/check-standards.mjs`, lives in `src/tests/`, as `standards.spec.ts`.
 - Test files never reach the production build.
 
 ### Titles

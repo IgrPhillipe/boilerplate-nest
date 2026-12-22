@@ -24,4 +24,27 @@ Every file listed in `manifest.json`: this folder (the check script and the shar
 
 ## In an app made from a boilerplate
 
-The app keeps `pnpm standards`, so it knows when it drifts from the standard it was made from. `standards.migration` in its `package.json` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard, apply the migrations after `standards.migration` in order, copying the shared files and the manifest from the boilerplate of its stack. To leave the standard on purpose, change the file and run `pnpm standards:update`; the app then owns that file.
+The app keeps `pnpm standards`, so it knows when it drifts from the standard it was made from. `standards.migration` in its `package.json` is the last migration it applied, and `standards.base` the boilerplate commit it last synced from. To take a newer standard, first make sure every file the app owns is in `standards.exclude`, then apply the migrations after `standards.migration` in order, copying the shared files and the manifest from the boilerplate of its stack, except the excluded files (`docs/standards.md`, "Updating a project made from a boilerplate"). From an entry with `"block": true`, copy only its shared block.
+
+Both fields below are for apps. A boilerplate has `"base": null`, and the check refuses it with exclusions or with another stack, so set `standards.base` in an app before using them.
+
+### Files the app doesn't use or has made its own
+
+List their manifest paths in `standards.exclude`:
+
+```json
+"standards": {
+	"stack": "next",
+	"migration": "0007",
+	"base": "<boilerplate commit>",
+	"exclude": [".github/dependabot.yml", "docs/testing.md"]
+}
+```
+
+The check skips these files and prints the list, and `pnpm standards:update` leaves their hashes alone, even when a file is gone. This is how an app leaves the standard on purpose: don't rewrite the manifest with `standards:update` to own a file, because the next sync copies the boilerplate's manifest over it.
+
+The check refuses a list that isn't an array of paths, a path listed twice, a path that isn't in the manifest or that doesn't apply to the app's stack (it would exclude nothing), and a migration or `standards/check-standards.mjs` (without them the check is off). When a newer standard drops a file, remove it from the list too.
+
+### A stack with no boilerplate
+
+`standards.stack` can name a stack that none of the boilerplates covers, such as `expo`, in lowercase letters, digits and hyphens. The check then covers only the files whose `stacks` include all of `nest`, `next` and `vite`, and says so on every run, so read that line: a typo such as `nxt` shows up there as a smaller check. Such an app syncs from any of the three boilerplates, copies only those files and the manifest, and applies the migrations whose `stacks` include all three. `standards.exclude` works the same.
