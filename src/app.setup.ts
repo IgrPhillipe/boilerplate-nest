@@ -5,6 +5,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { SwaggerModule } from "@nestjs/swagger";
+import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 
 import { AllExceptionsFilter } from "@/common/filters";
@@ -20,6 +21,8 @@ export const configureApp = <T extends INestApplication>(app: T): T => {
 	const corsOrigins = config.get("CORS_ORIGINS", { infer: true });
 
 	app.useLogger(app.get(Logger));
+
+	app.use(helmet());
 
 	app.enableCors({
 		origin:
@@ -40,6 +43,16 @@ export const configureApp = <T extends INestApplication>(app: T): T => {
 	app.useGlobalFilters(new AllExceptionsFilter());
 
 	if (nodeEnv !== "production") {
+		// Over plain HTTP, browsers would ask for the scripts of the page with
+		// HTTPS, which this server doesn't speak.
+		app.use(
+			"/docs",
+			helmet({
+				contentSecurityPolicy: {
+					directives: { upgradeInsecureRequests: null },
+				},
+			}),
+		);
 		SwaggerModule.setup(
 			"/docs",
 			app,
