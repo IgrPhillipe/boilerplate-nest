@@ -12,7 +12,7 @@ Overview of the architectural decisions for this boilerplate.
 ├─────────────────────────────────┤
 │        src/modules/             │  Domain modules: controller → service → repository interface
 ├─────────────────────────────────┤
-│        src/common/              │  Cross-cutting: decorators, validation pipe, shared schemas
+│        src/common/              │  Cross-cutting: decorators, validation, errors, schemas
 ├─────────────────────────────────┤
 │        src/infra/               │  Infrastructure: Prisma client, repository implementations
 ├─────────────────────────────────┤
@@ -39,7 +39,8 @@ Imports go through the `@/*` alias — see `docs/standards.md`, "Imports".
 - `ConfigModule.forRoot({ validate: validateEnv })` in `AppModule` loads `.env` and validates it before any provider reads it
 - Enables CORS from `CORS_ORIGINS` (dev default: `http://localhost:3000` and `http://localhost:5173`)
 - Registers the global `SchemaValidationPipe`, which checks every `@Body`, `@Query` and `@Param` against its Zod schema (unknown fields rejected, query and params coerced), and the global `StandardSchemaSerializerInterceptor`, which sends only the fields of each response schema
-- Sets up Swagger UI at `/docs`, except in production
+- Registers the global `AllExceptionsFilter`, which gives every error one body (`docs/conventions.md`, "Errors")
+- Sets up Swagger UI at `/docs`, except in production, from the document of `src/openapi.ts`, which `pnpm openapi:export` also writes to `openapi.json`
 - Starts the HTTP server on `PORT`
 
 ---
@@ -91,7 +92,6 @@ infra/
 └── prisma/
     ├── prisma.module.ts         # global PrismaModule
     ├── prisma.service.ts        # PrismaClient wrapper (OnModuleInit/OnModuleDestroy)
-    ├── prisma-exception.filter.ts  # global filter: P2002/P2003 → 409, P2025 → 404
     ├── schema.prisma            # Prisma schema
     ├── adapter.ts               # driver adapter of a database URL
     ├── seed.ts                  # pnpm db:seed: creates the admin user
@@ -102,7 +102,7 @@ infra/
         └── <module>.prisma.repository.ts   # implements module interface
 ```
 
-`PrismaModule` is global — import it once in `AppModule`, inject `PrismaService` anywhere. It also registers `PrismaExceptionFilter`, so constraint errors answer 409/404 instead of 500.
+`PrismaModule` is global — import it once in `AppModule`, inject `PrismaService` anywhere.
 
 Tables and columns keep the Prisma model and field names (`User`, `createdAt`), with no `@@map` or `@map`, so raw SQL quotes them: `"User"`, `"deletedAt"`.
 
@@ -120,10 +120,11 @@ common/
 │   ├── current-user.decorator.ts   # @CurrentUser() — the authenticated user (or one field)
 │   ├── public.decorator.ts         # @Public() — skips JWT guard
 │   └── roles.decorator.ts          # @Roles(...) — checked by RolesGuard
-├── filters/                        # exception filters (empty for now)
+├── errors/                         # ErrorCode, DomainException, field issues from Zod, the error schema
+├── filters/                        # AllExceptionsFilter: the error body, Prisma errors → 409/404
 ├── interceptors/                   # response interceptors (empty for now)
 ├── middlewares/                    # NestJS middlewares (empty for now)
-├── pipes/                          # SchemaValidationPipe, the 400 format, findUnvalidatedParams, findUnserializedHandlers
+├── pipes/                          # SchemaValidationPipe and its 400, findUnvalidatedParams, findUnserializedHandlers
 ├── schemas/                        # shared Zod schemas (dateTimeSchema, textSchema)
 ├── utils/                          # shared pure helpers (empty for now)
 └── index.ts

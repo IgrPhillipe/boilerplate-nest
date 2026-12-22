@@ -9,7 +9,7 @@ Starter template for NestJS REST APIs. It comes with JWT authentication, a users
 - Users CRUD with pagination (`{ data, total }`, up to 100 per page) and search, using a repository interface and injection token in the module and a Prisma implementation in `src/infra/`
 - Swagger UI at `/docs` with bearer auth (outside production), and a `GET /health` endpoint
 - Environment variables validated with Zod at startup (`src/config/config.ts`) and read through `ConfigService`
-- Request validation and response serialization with Zod schemas (unknown fields rejected, secrets never sent), Prisma errors mapped to 404/409, structured logging with pino and CORS from `CORS_ORIGINS`
+- Request validation and response serialization with Zod schemas (unknown fields rejected, secrets never sent), one error body (`{ statusCode, code, message, details }`) with Prisma errors mapped to 404/409, a committed `openapi.json` checked in CI, structured logging with pino and CORS from `CORS_ORIGINS`
 - Prisma migrations, a seed script that creates an admin user, a multi-stage Dockerfile that runs as a non-root user with production dependencies only and a Docker Compose setup for the API and database
 
 ## Tech Stack
@@ -84,9 +84,10 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 - `pnpm docker:up`: build and run the API and database in Docker (the API applies pending migrations on start; set real JWT secrets and `NODE_ENV=production` in `.env` for a production image)
 - `pnpm db:down`: stop the Docker containers, the database and the API
 - `pnpm db:studio`: open Prisma Studio; `pnpm db:migrate:deploy` applies migrations in production
+- `pnpm openapi:export`: write `openapi.json`, the API contract; `pnpm openapi:check` fails when it is stale. Neither needs a database or `.env`
 - `pnpm test`: run the rule tests (`src/**/*.spec.ts`)
 - `pnpm test:e2e`: run the contract tests (`src/tests/e2e/*.e2e.ts`) against the Docker Postgres (`pnpm db:up` first). They use a separate `<DB_NAME>_e2e` database, created and migrated on the first run, and always connect with `DB_*`, never with `DATABASE_URL`
-- `pnpm test:coverage`: run both, with 90% line and branch thresholds per file on the auth module, the permission rules and the request validation pipe
+- `pnpm test:coverage`: run both, with 90% line and branch thresholds per file on the auth module, the permission rules, the request validation and the error handling
 - `pnpm lint`: run Biome and ESLint
 - `pnpm check`: check the shared files (`pnpm standards`), lint, type-check and test without changing files (runs on `git push` through Husky)
 - `pnpm validate`: format, fix lint issues and type-check
@@ -95,10 +96,10 @@ The API listens on `PORT` (3001 in `.env.example`), with Swagger UI at `/docs`. 
 
 ```text
 src/
-  main.ts          Bootstrap; app.setup.ts holds CORS, validation pipe, serializer, Swagger
+  main.ts          Bootstrap; app.setup.ts holds CORS, validation pipe, serializer, error filter, Swagger
   modules/         Domain modules: auth, users (controller, service, Zod schemas, repository contract)
   infra/prisma/    PrismaService, schema, migrations, seed, repository implementations
-  common/          Decorators (@Public, @CurrentUser, @Roles), the validation pipe, shared schemas
+  common/          Decorators (@Public, @CurrentUser, @Roles), validation, errors, shared schemas
   config/          Zod-validated environment variables
   tests/           Contract tests (e2e/), fixtures and the test setup
 docs/              Architecture, coding conventions, the shared standard and the test standard
