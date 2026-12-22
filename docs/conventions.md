@@ -343,7 +343,7 @@ this.config.get("DATABASE_URL", { infer: true }); // built from DB_*
 | `CORS_ORIGINS`           | `CORS_ORIGINS`                                                                      | Allowed origins, comma-separated (parsed into a list)                   |
 | `LOGIN_RATE_LIMIT`       | `LOGIN_RATE_LIMIT`                                                                  | Login attempts per IP per window (default 5)                            |
 | `LOGIN_RATE_TTL_MS`      | `LOGIN_RATE_TTL_MS`                                                                 | Login rate-limit window in milliseconds (default 60000)                 |
-| `API_*`                  | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata                                                        |
+| `API_*`                  | `API_TITLE`, `API_VERSION`, `API_DESCRIPTION`, `API_SERVER_URL`, `API_SERVER_TITLE` | Swagger metadata, all optional                                          |
 
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` are read only by the seed script, through `validateSeedEnv`; they aren't part of `Env`.
 

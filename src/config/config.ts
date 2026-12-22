@@ -18,6 +18,11 @@ const PLACEHOLDER_SECRET = /change[-_ ]?me|your[-_ ]|placeholder|example/i;
 const jwtSecret = (name: string) =>
 	required(name).min(32, `${name} must be at least 32 characters`);
 
+const optional = z
+	.string()
+	.optional()
+	.transform((value) => value?.trim() || undefined);
+
 const DURATION =
 	/^(\d*\.?\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)$/i;
 
@@ -93,11 +98,11 @@ const envSchema = databaseSchema
 			.int()
 			.positive()
 			.default(60_000),
-		API_TITLE: required("API_TITLE"),
-		API_VERSION: required("API_VERSION"),
-		API_DESCRIPTION: required("API_DESCRIPTION"),
-		API_SERVER_URL: required("API_SERVER_URL"),
-		API_SERVER_TITLE: required("API_SERVER_TITLE"),
+		API_TITLE: optional.transform((value) => value ?? "API"),
+		API_VERSION: optional.transform((value) => value ?? "1.0"),
+		API_DESCRIPTION: optional.transform((value) => value ?? "API description"),
+		API_SERVER_URL: optional,
+		API_SERVER_TITLE: optional.transform((value) => value ?? "Local API"),
 	})
 	.superRefine((env, ctx) => {
 		if (env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET) {
@@ -120,7 +125,11 @@ const envSchema = databaseSchema
 			}
 		}
 	})
-	.transform((env) => ({ ...env, DATABASE_URL: toDatabaseUrl(env) }));
+	.transform((env) => ({
+		...env,
+		API_SERVER_URL: env.API_SERVER_URL ?? `http://localhost:${env.PORT}`,
+		DATABASE_URL: toDatabaseUrl(env),
+	}));
 
 const seedSchema = z.object({
 	ADMIN_EMAIL: z.email({ error: "ADMIN_EMAIL must be an email address" }),

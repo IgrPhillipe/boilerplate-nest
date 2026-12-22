@@ -48,7 +48,7 @@ pnpm install
 cp .env.example .env
 ```
 
-`.env` holds the port and `NODE_ENV`, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the login rate limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and the Swagger metadata (`API_*`).
+`.env` holds the port and `NODE_ENV`, the database connection (`DB_*`, also used by the Docker Postgres service; change `DB_PORT` if 5432 is taken), the JWT secrets and lifetimes, the login rate limit, the CORS origins, the seed admin credentials (`ADMIN_*`) and, optionally, the Swagger metadata (`API_*`).
 
 The JWT secrets must be at least 32 characters and different from each other. The `.env.example` placeholders work in development, but the app refuses to start with them when `NODE_ENV=production`.
 

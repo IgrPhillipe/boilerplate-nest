@@ -131,6 +131,33 @@ describe.each(LIFETIMES)("%s", (name) => {
 	});
 });
 
+describe("API variables", () => {
+	test("have defaults, with PORT in the server URL, when unset or empty", () => {
+		const env = validateEnv({
+			...buildEnv({ PORT: "4000" }),
+			API_TITLE: "",
+			API_VERSION: "",
+			API_DESCRIPTION: "",
+			API_SERVER_URL: "",
+			API_SERVER_TITLE: "",
+		});
+
+		expect(env).toMatchObject({
+			API_TITLE: "API",
+			API_VERSION: "1.0",
+			API_DESCRIPTION: "API description",
+			API_SERVER_URL: "http://localhost:4000",
+			API_SERVER_TITLE: "Local API",
+		});
+	});
+
+	test("keep the value given", () => {
+		const env = validateEnv(buildEnv({ API_TITLE: "Orders" }));
+
+		expect(env.API_TITLE).toBe("Orders");
+	});
+});
+
 describe("validateSeedEnv", () => {
 	test("names both variables when the admin email and password are invalid", () => {
 		const env = buildEnv({ ADMIN_EMAIL: "nope", ADMIN_PASSWORD: "x" });
