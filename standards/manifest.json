@@ -61,6 +61,11 @@
 			"sha256": "826d6d23842a75d74cd7edd55eaeab18cee4ce2d87c6c849e9970b31ff642595"
 		},
 		{
+			"path": "standards/migrations/0009-phase-3-docs.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "28d5d669c3f580971ae2fa8d786b85941a70ef2b22b3a7a879f78dc8050bee38"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "30a49e19b4f1fe0c5791fda63278bb5fc330e80353a5725f977101faf1277a36"
@@ -109,12 +114,12 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "34dbc9ea51f402fbb84dd572b5cf2cdd855b2018b60bf0fa0716f795ee2beeb8"
+			"sha256": "dde6f9f0f65677e0fa0900e6746f0a7cd61fef2a09e74264a5599db72985db0e"
 		},
 		{
 			"path": "docs/testing.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "696fd1f2b79f6f31c6d5d2c071167cfee5268c4a1488c840d2e5f066b5f0fd3c"
+			"sha256": "4f16ab7d8484bda00da6d87d0f9c659d4dcca9a0cfdaf7178ac8b0dd2344b32e"
 		},
 		{
 			"path": ".editorconfig",
