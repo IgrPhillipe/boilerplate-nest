@@ -396,6 +396,8 @@ this.config.get("DATABASE_URL", { infer: true }); // DATABASE_URL, or built from
 
 `DB_SSL_MODE` (`verify-full`, `no-verify` or `disable`) and `DB_SSL_CA` are applied to the URL before it reaches `Env`; see `docs/deploy.md`, "Database connection".
 
+`SHADOW_DATABASE_URL` is read only by `prisma.config.ts`; the app never sees it. `pnpm db:drift` and `pnpm db:migrate` wipe that database (`docs/standards.md`, "CI").
+
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` are read only by the seed script, through `validateSeedEnv`; they aren't part of `Env`.
 
 ---

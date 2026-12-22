@@ -151,6 +151,15 @@ describe("check-standards", () => {
 		expect(result.output).toContain("missing: common.txt");
 	});
 
+	test("passes text of its own around the shared block", () => {
+		const project = createProject({ stack: "next" });
+		project.write("agents.md", `# Own title\n\n${BLOCK}\n\nOwn rules.\n`);
+
+		const result = project.run();
+
+		expect(result.status).toBe(0);
+	});
+
 	test("fails when the shared block of a file changes", () => {
 		const project = createProject({ stack: "next" });
 		project.write("agents.md", `own\n${BLOCK.replace("shared", "edited")}\n`);

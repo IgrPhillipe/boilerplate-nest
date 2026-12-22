@@ -24,11 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -38,6 +38,21 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
 
+  # A tag can be moved to other code; a commit SHA can't. Dependabot updates the
+  # SHA and the version in the comment.
+  pinned-actions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Every action is pinned by its full commit SHA
+        run: |
+          if grep -rnE --include='*.yml' --include='*.yaml' '^[[:space:]]*(-[[:space:]]+)?uses:' .github |
+            grep -vE 'uses:[[:space:]]+(\./[^[:space:]]*|[^@[:space:]]+@[0-9a-f]{40}|docker://[^@[:space:]]+@sha256:[0-9a-f]{64})([[:space:]]+#.*)?$'; then
+            echo "::error::Pin each action above by its full commit SHA, with its version in a comment (docs/standards.md, \"CI\")."
+            exit 1
+          fi
+
   # The three boilerplates have the same manifest. Runs only in the
   # boilerplates themselves, never in an app made from them.
   siblings:
@@ -45,10 +60,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - run: node standards/check-standards.mjs

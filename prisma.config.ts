@@ -12,5 +12,12 @@ export default defineConfig({
 	migrations: {
 		path: "src/infra/prisma/migrations",
 	},
-	...(url && { datasource: { url } }),
+	// The shadow database is what `pnpm db:drift` applies the migrations to.
+	// Prisma wipes it, so it is never one that holds data.
+	...(url && {
+		datasource: {
+			url,
+			shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL || undefined,
+		},
+	}),
 });

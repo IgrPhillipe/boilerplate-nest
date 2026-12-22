@@ -101,7 +101,7 @@ Biome's `useFilenamingConvention` checks the case of every file name: kebab-case
 
 ## Environment variables
 
-- A Zod schema validates them when the app starts or first loads its config (Next.js validates on the first import of `src/config/`). A missing or invalid variable stops the app with an error that names it.
+- A Zod schema validates them when the app starts or first loads its config (Next.js validates the public variables on the first import of `src/config/`, and the server ones when a production server starts or on first use). A missing or invalid variable stops the app with an error that names it.
 - Every variable the app uses is in the schema, even one a library reads by itself; such an entry only validates it.
 - One config module (`src/config/`) reads them; the rest of `src/` imports the parsed, typed values from it. Two exceptions: values the framework provides (`process.env.NODE_ENV`, `import.meta.env.DEV`, `import.meta.env.MODE`) may be read directly, and a CLI script such as the seed passes `process.env` to a validator of the config module. Tool configs at the root (Prisma, Vitest, Playwright) read what they need.
 - `.env.example` lists every variable, with a placeholder value. A new variable goes into the schema, `.env.example` and the table in `docs/conventions.md` in the same change.
@@ -125,6 +125,14 @@ Biome's `useFilenamingConvention` checks the case of every file name: kebab-case
 ## Testing
 
 What to test and how to write a test is in `docs/testing.md`, the same in every boilerplate. How this stack meets it (runners, the sensitive list, the test app, commands) is in `docs/testing-stack.md`.
+
+## CI
+
+Besides each stack's type check, lint, tests and build, the CI of every project checks three things:
+
+- **Known advisories:** `pnpm audit --prod --audit-level=high`, in a job of its own (`audit`), so a new advisory is told apart from a broken change. It can turn red with no change of yours: fix it in a pull request of its own, by updating the package or, when its parent doesn't allow the patched version yet, with an entry in `overrides` in `pnpm-workspace.yaml`, as narrow as possible and with a comment naming the advisory and when it can go. Ignore an advisory only when no version fixes it, and say so in the pull request.
+- **Migration drift** (projects with a Prisma schema): `pnpm db:drift` fails when the schema and the migrations differ. Prisma applies the migrations to the database of `SHADOW_DATABASE_URL` and wipes it, and so does `pnpm db:migrate` when the variable is set: give it an empty one of its own, never one that holds data. It doesn't see SQL that Prisma doesn't model, such as a `CHECK` constraint.
+- **Pinned actions:** every `uses:` in a workflow names a full commit SHA (a Docker image, its digest), with the version in a comment, which Dependabot keeps current. The `Standards` workflow fails on any other form.
 
 ## Runtime
 

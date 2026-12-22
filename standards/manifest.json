@@ -8,7 +8,7 @@
 		{
 			"path": "standards/README.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "a2765ae480183fa7fa06b2df139eeab964f76515d33c0f4400137d83dbf192f2"
+			"sha256": "77d3320ed960c45d3aa0c14c3f4bb169f56a414d3e48688fbdd859fe181f0754"
 		},
 		{
 			"path": "standards/check-standards.mjs",
@@ -66,6 +66,11 @@
 			"sha256": "28d5d669c3f580971ae2fa8d786b85941a70ef2b22b3a7a879f78dc8050bee38"
 		},
 		{
+			"path": "standards/migrations/0010-common-ci.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "e91fa9b11e7c5fcbb9375a5c77b4e4cff429f9d33032b38c8f1f0e26b36e22cd"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "30a49e19b4f1fe0c5791fda63278bb5fc330e80353a5725f977101faf1277a36"
@@ -114,7 +119,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "dde6f9f0f65677e0fa0900e6746f0a7cd61fef2a09e74264a5599db72985db0e"
+			"sha256": "f4c0895bb82eb4288970cb28866c87405b81b21bc959aecf45f82c621a77c52c"
 		},
 		{
 			"path": "docs/testing.md",
@@ -169,7 +174,7 @@
 		{
 			"path": "src/tests/standards.spec.ts",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "a484299c2dc551304b79d27357a04442cc684c881677fb696ac3395c4abd7e93"
+			"sha256": "5813b0813bba8b649d4239269aaa656a9b2eb00266af4eeb5c9edeba6fdb2867"
 		},
 		{
 			"path": "src/features/shared/utils/formatters/centsToNumber.spec.ts",
