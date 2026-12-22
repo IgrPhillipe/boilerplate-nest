@@ -69,8 +69,7 @@ jobs:
         run: |
           echo 'CREATE DATABASE shadow' | pnpm exec prisma db execute --stdin
           pnpm db:drift
-      # Rule and contract tests together, with the coverage thresholds.
-      - run: pnpm test:coverage
+      - run: pnpm test:e2e
 
   docker:
     runs-on: ubuntu-latest

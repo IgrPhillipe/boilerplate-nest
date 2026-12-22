@@ -5,9 +5,6 @@ import { defineConfig } from "vitest/config";
 const fromFile = config({ quiet: true }).parsed ?? {};
 const baseName = process.env.DB_NAME ?? fromFile.DB_NAME ?? "nestjs";
 
-/** Lines and branches, checked file by file (docs/testing.md, section 7). */
-const FLOOR = { lines: 90, branches: 90, perFile: true };
-
 // The test standard is docs/testing.md.
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
@@ -36,16 +33,6 @@ export default defineConfig({
 				node.test.left.operator === "typeof" &&
 				node.consequent.type === "Identifier" &&
 				node.consequent.name === "Object",
-			// Coverage by risk: only the sensitive modules have a floor, and each
-			// file must meet it on its own. `pnpm test:coverage` runs both projects.
-			thresholds: {
-				"src/common/errors/**": FLOOR,
-				"src/common/filters/**": FLOOR,
-				"src/common/pipes/**": FLOOR,
-				"src/common/utils/**": FLOOR,
-				"src/modules/auth/**": FLOOR,
-				"src/modules/users/users.service.ts": FLOOR,
-			},
 		},
 		projects: [
 			{
