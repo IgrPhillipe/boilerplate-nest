@@ -16,33 +16,19 @@ const prisma = new PrismaClient({
 	adapter: createPrismaAdapter(env.DATABASE_URL),
 });
 
-/** Creates the admin user, or promotes and re-activates it if the email exists. */
+/** Creates the admin user, or gives the ADMIN role to the one with that email. */
 const main = async () => {
-	const email = env.ADMIN_EMAIL;
-	const existing = await prisma.user.findFirst({
-		where: { email, deletedAt: null },
-	});
-
-	if (existing) {
-		await prisma.user.update({
-			where: { id: existing.id },
-			data: { role: "ADMIN" },
-		});
-		console.log(
-			"Seed: the admin already exists, made sure it has the ADMIN role",
-		);
-		return;
-	}
-
-	await prisma.user.create({
-		data: {
+	await prisma.user.upsert({
+		where: { email: env.ADMIN_EMAIL },
+		update: { role: "ADMIN" },
+		create: {
 			name: "Admin",
-			email,
+			email: env.ADMIN_EMAIL,
 			password: await hash(env.ADMIN_PASSWORD),
 			role: "ADMIN",
 		},
 	});
-	console.log("Seed: created the admin from ADMIN_EMAIL and ADMIN_PASSWORD");
+	console.log("Seed: the user of ADMIN_EMAIL is an admin");
 };
 
 main()

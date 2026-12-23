@@ -37,15 +37,17 @@ export class PrismaService
 	}
 
 	/**
-	 * Runs a cheap query on a connection of the app's pool. Past `timeoutMs` the
-	 * pool closes that connection, which a query of the Prisma client can't ask
-	 * for. It throws the error of `pg`, whose message can name the host or user.
+	 * Runs `SELECT 1`, and throws past `timeoutMs`. `query_timeout` closes the
+	 * connection of a query that hangs, but doesn't cover the wait for one.
 	 */
 	async ping(timeoutMs: number): Promise<void> {
 		const query: QueryConfig & { query_timeout: number } = {
 			text: "SELECT 1",
 			query_timeout: timeoutMs,
 		};
-		await this.pool.query(query);
+		const timeout = new Promise<never>((_, reject) => {
+			setTimeout(() => reject(new Error("Timeout")), timeoutMs).unref();
+		});
+		await Promise.race([this.pool.query(query), timeout]);
 	}
 }

@@ -2,9 +2,6 @@ import {
 	type ArgumentMetadata,
 	StandardSchemaValidationPipe,
 } from "@nestjs/common";
-import type { z } from "zod";
-
-import { validateForFieldIssues } from "@/common/errors";
 
 import { validationExceptionFactory } from "./validation-exception.factory";
 
@@ -20,7 +17,7 @@ const VALIDATED_TYPES = new Set<ArgumentMetadata["type"]>([
  * schema given to its decorator (`@Body({ schema })`), and answers 400 with
  * `validationExceptionFactory` when the input doesn't match. One without a
  * schema fails the request with a 500 instead of reaching the handler
- * unchecked; `findUnvalidatedParams` catches it before that, in the tests.
+ * unchecked.
  */
 export class SchemaValidationPipe extends StandardSchemaValidationPipe {
 	constructor() {
@@ -39,16 +36,5 @@ export class SchemaValidationPipe extends StandardSchemaValidationPipe {
 		}
 
 		return super.transform(value, metadata);
-	}
-
-	/** Keeps what the field codes need and Zod's Standard Schema result drops. */
-	protected override validate<T = unknown>(
-		...[value, schema, options]: Parameters<
-			StandardSchemaValidationPipe["validate"]
-		>
-	) {
-		return "_zod" in schema
-			? validateForFieldIssues(schema as unknown as z.core.$ZodType<T>, value)
-			: super.validate<T>(value, schema, options);
 	}
 }

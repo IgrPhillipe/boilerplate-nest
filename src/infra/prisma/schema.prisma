@@ -1,8 +1,7 @@
 generator client {
-  provider        = "prisma-client"
-  output          = "./generated"
-  moduleFormat    = "cjs"
-  previewFeatures = ["partialIndexes"]
+  provider     = "prisma-client"
+  output       = "./generated"
+  moduleFormat = "cjs"
 }
 
 datasource db {
@@ -15,18 +14,12 @@ enum Role {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String
+  id           String   @id @default(cuid())
+  email        String   @unique
   name         String?
   password     String
-  role         Role      @default(USER)
+  role         Role     @default(USER)
   refreshToken String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  deletedAt    DateTime?
-
-  // Soft-deleted users keep their row, so only active emails must be unique.
-  // "User_email_normalized_check", which Prisma can't declare, accepts only what
-  // normalizeEmail returns.
-  @@unique([email], map: "User_email_active_key", where: raw("\"deletedAt\" IS NULL"))
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }

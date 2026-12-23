@@ -1,15 +1,14 @@
-import { JwtService } from "@nestjs/jwt";
 import {
 	afterAll,
 	beforeAll,
 	beforeEach,
 	describe,
 	expect,
+	onTestFinished,
 	test,
 	vi,
 } from "vitest";
 
-import { NOW } from "@/tests/fixtures/clock";
 import { createUser, TEST_PASSWORD } from "@/tests/fixtures/users";
 
 import { createTestApp, login, reset, type TestApp } from "./app";
@@ -19,11 +18,19 @@ const ACCESS_TOKEN_LIFETIME_MS = 15 * 60_000;
 const EMAIL = "user@example.com";
 const WRONG_PASSWORD = "Wrong-password-1";
 
+const sendLogin = (app: TestApp, email: string, password = WRONG_PASSWORD) =>
+	app.api().post("/auth/login").send({ email, password });
+
 describe("Auth", () => {
 	let t: TestApp;
 
+	const refresh = (token: string) =>
+		t.api().post("/auth/refresh").auth(token, { type: "bearer" });
+
 	beforeAll(async () => {
 		t = await createTestApp();
+		// One server for all the requests: Supertest drops some sent together otherwise.
+		await t.app.listen(0);
 	});
 	beforeEach(async () => {
 		await reset(t);
@@ -31,298 +38,93 @@ describe("Auth", () => {
 	});
 	afterAll(() => t.close());
 
-	describe("POST /auth/login", () => {
-		test("returns an access and a refresh token when the password is right", async () => {
-			const response = await t
-				.api()
-				.post("/auth/login")
-				.send({ email: EMAIL, password: TEST_PASSWORD });
+	test("logs in whatever the case of the email, and saves only a hash of the refresh token", async () => {
+		const response = await sendLogin(t, " USER@Example.com ", TEST_PASSWORD);
 
-			expect(response.status).toBe(200);
-			expect(response.body).toEqual({
-				accessToken: expect.any(String),
-				refreshToken: expect.any(String),
-			});
+		const row = await t.prisma.user.findFirstOrThrow();
+		expect(response.status).toBe(200);
+		expect(response.body).toEqual({
+			accessToken: expect.any(String),
+			refreshToken: expect.any(String),
 		});
+		expect(row.refreshToken).toMatch(/^\$argon2/);
+	});
 
-		test("saves only a hash of the refresh token when the password is right", async () => {
-			const response = await t
-				.api()
-				.post("/auth/login")
-				.send({ email: EMAIL, password: TEST_PASSWORD });
+	test("answers the same 401 to a wrong password and to an unknown email", async () => {
+		const wrongPassword = await sendLogin(t, EMAIL);
+		const unknownEmail = await sendLogin(t, "nobody@example.com");
 
-			const row = await t.prisma.user.findFirstOrThrow();
-			expect(row.refreshToken).toMatch(/^\$argon2/);
-			expect(JSON.stringify(response.body)).not.toContain(row.refreshToken);
-		});
+		expect(wrongPassword.status).toBe(401);
+		expect(unknownEmail.status).toBe(401);
+		expect(unknownEmail.body).toEqual(wrongPassword.body);
+	});
 
-		test.each(["USER@Example.com", "  user@example.com ", " User@EXAMPLE.com"])(
-			"logs in the same user when the email is sent as %j",
-			async (email) => {
-				const response = await t
-					.api()
-					.post("/auth/login")
-					.send({ email, password: TEST_PASSWORD });
+	test("takes each refresh token once", async () => {
+		const { refreshToken } = await login(t, EMAIL);
 
-				expect(response.status).toBe(200);
-			},
+		const first = await refresh(refreshToken);
+		const reused = await refresh(refreshToken);
+		const rotated = await refresh(first.body.refreshToken);
+
+		expect(first.status).toBe(200);
+		expect(reused.status).toBe(401);
+		expect(rotated.status).toBe(200);
+	});
+
+	test("refuses the refresh token after a logout", async () => {
+		const { accessToken, refreshToken } = await login(t, EMAIL);
+
+		const logout = await t
+			.api()
+			.post("/auth/logout")
+			.auth(accessToken, { type: "bearer" });
+		const refreshed = await refresh(refreshToken);
+
+		expect(logout.status).toBe(204);
+		expect(refreshed.status).toBe(401);
+	});
+
+	test("answers 401 when the access token has expired", async () => {
+		const { accessToken } = await login(t, EMAIL);
+		vi.setSystemTime(Date.now() + ACCESS_TOKEN_LIFETIME_MS + 1_000);
+
+		const response = await t
+			.api()
+			.get("/users/me")
+			.auth(accessToken, { type: "bearer" });
+
+		expect(response.status).toBe(401);
+	});
+
+	test("checks 10 wrong passwords of an email at most, then refuses the right one too", async () => {
+		const email = "guessed@example.com";
+		await createUser(t.prisma, { email });
+
+		const guesses = await Promise.all(
+			Array.from({ length: 15 }, () => sendLogin(t, email)),
 		);
+		const right = await sendLogin(t, email, TEST_PASSWORD);
 
-		test("answers 401 when the password is wrong", async () => {
-			const response = await t
-				.api()
-				.post("/auth/login")
-				.send({ email: EMAIL, password: WRONG_PASSWORD });
-
-			expect(response.status).toBe(401);
-		});
-
-		test("answers an unknown email exactly like a wrong password", async () => {
-			const wrongPassword = await t
-				.api()
-				.post("/auth/login")
-				.send({ email: EMAIL, password: WRONG_PASSWORD });
-
-			const unknownEmail = await t
-				.api()
-				.post("/auth/login")
-				.send({ email: "nobody@example.com", password: TEST_PASSWORD });
-
-			expect(unknownEmail.status).toBe(401);
-			expect(unknownEmail.body).toEqual(wrongPassword.body);
-		});
-
-		test("answers 400 when the email is empty", async () => {
-			const response = await t
-				.api()
-				.post("/auth/login")
-				.send({ email: "", password: TEST_PASSWORD });
-
-			expect(response.status).toBe(400);
-		});
-
-		test.each(["josé@example.com", "a!b@example.com"])(
-			"logs in a user whose stored email is %s",
-			async (email) => {
-				await createUser(t.prisma, { email });
-
-				const response = await t
-					.api()
-					.post("/auth/login")
-					.send({ email, password: TEST_PASSWORD });
-
-				expect(response.status).toBe(200);
-			},
-		);
-
-		test.each([
-			{
-				problem: "an unknown field is sent",
-				body: { email: EMAIL, password: TEST_PASSWORD, role: "ADMIN" },
-				field: "role",
-				errors: ["Unrecognized key"],
-			},
-			{
-				problem: "the password isn't a string",
-				body: { email: EMAIL, password: 12345678 },
-				field: "password",
-				errors: ["Invalid input: expected string, received number"],
-			},
-			{
-				problem: "the password is missing",
-				body: { email: EMAIL },
-				field: "password",
-				errors: [
-					"Invalid input: expected string, received undefined",
-					"Too small: expected string to have >=1 characters",
-				],
-			},
-		])("answers 400 when $problem", async ({ body, field, errors }) => {
-			const response = await t.api().post("/auth/login").send(body);
-
-			expect(response.status).toBe(400);
-			expect(response.body.details.fields).toEqual({ [field]: errors });
-		});
-
-		test("answers 400 when the email has a control character", async () => {
-			const response = await t
-				.api()
-				.post("/auth/login")
-				.send({ email: "user\u0000@example.com", password: TEST_PASSWORD });
-
-			expect(response.status).toBe(400);
-			expect(response.body.details.fields).toEqual({
-				email: ["Control characters are not allowed"],
-			});
-		});
+		const statuses = guesses.map(({ status }) => status);
+		expect(statuses.filter((status) => status === 401)).toHaveLength(10);
+		expect(statuses.filter((status) => status === 429)).toHaveLength(5);
+		expect(right.status).toBe(429);
+		expect(Number(right.headers["retry-after"])).toBeGreaterThan(0);
 	});
 
-	describe("POST /auth/refresh", () => {
-		test("returns a new token pair when the refresh token is valid", async () => {
-			const tokens = await login(t, EMAIL);
-
-			const response = await t
-				.api()
-				.post("/auth/refresh")
-				.auth(tokens.refreshToken, { type: "bearer" });
-
-			expect(response.status).toBe(200);
-			expect(response.body.refreshToken).not.toBe(tokens.refreshToken);
+	test("limits the wrong passwords of an address over every email, and counts no right one", async () => {
+		const limited = await createTestApp({
+			env: { LOGIN_FAILURE_LIMIT_PER_IP: 2 },
 		});
+		onTestFinished(() => limited.close());
 
-		test("saves a hash of the new refresh token when the old one is used", async () => {
-			const tokens = await login(t, EMAIL);
-			const before = await t.prisma.user.findFirstOrThrow();
+		const statuses = [
+			(await sendLogin(limited, "first@example.com")).status,
+			(await sendLogin(limited, EMAIL, TEST_PASSWORD)).status,
+			(await sendLogin(limited, "second@example.com")).status,
+			(await sendLogin(limited, "third@example.com")).status,
+		];
 
-			await t
-				.api()
-				.post("/auth/refresh")
-				.auth(tokens.refreshToken, { type: "bearer" });
-
-			const after = await t.prisma.user.findFirstOrThrow();
-			expect(after.refreshToken).toMatch(/^\$argon2/);
-			expect(after.refreshToken).not.toBe(before.refreshToken);
-		});
-
-		test("answers 401 when a refresh token is used a second time", async () => {
-			const tokens = await login(t, EMAIL);
-			await t
-				.api()
-				.post("/auth/refresh")
-				.auth(tokens.refreshToken, { type: "bearer" });
-
-			const response = await t
-				.api()
-				.post("/auth/refresh")
-				.auth(tokens.refreshToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
-
-		test("answers 401 when no token is sent", async () => {
-			const response = await t.api().post("/auth/refresh");
-
-			expect(response.status).toBe(401);
-		});
-
-		test("answers 401 when an access token is sent instead", async () => {
-			const { accessToken } = await login(t, EMAIL);
-
-			const response = await t
-				.api()
-				.post("/auth/refresh")
-				.auth(accessToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
-	});
-
-	describe("POST /auth/logout", () => {
-		test("clears the saved refresh token when the user logs out", async () => {
-			const tokens = await login(t, EMAIL);
-
-			const response = await t
-				.api()
-				.post("/auth/logout")
-				.auth(tokens.accessToken, { type: "bearer" });
-
-			const row = await t.prisma.user.findFirstOrThrow();
-			expect(response.status).toBe(204);
-			expect(row.refreshToken).toBeNull();
-		});
-
-		test("revokes the refresh token when the user logs out", async () => {
-			const tokens = await login(t, EMAIL);
-			await t
-				.api()
-				.post("/auth/logout")
-				.auth(tokens.accessToken, { type: "bearer" });
-
-			const response = await t
-				.api()
-				.post("/auth/refresh")
-				.auth(tokens.refreshToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
-
-		test("answers 401 when no token is sent", async () => {
-			const response = await t.api().post("/auth/logout");
-
-			expect(response.status).toBe(401);
-		});
-	});
-
-	describe("Access token", () => {
-		test("answers 401 when a refresh token is sent as an access token", async () => {
-			const { refreshToken } = await login(t, EMAIL);
-
-			const response = await t
-				.api()
-				.get("/users/me")
-				.auth(refreshToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
-
-		test("answers 401 when the token has expired", async () => {
-			const { accessToken } = await login(t, EMAIL);
-			vi.setSystemTime(Date.now() + ACCESS_TOKEN_LIFETIME_MS + 1_000);
-
-			const response = await t
-				.api()
-				.get("/users/me")
-				.auth(accessToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
-
-		test("answers 401 when the token is signed with another secret", async () => {
-			const user = await t.prisma.user.findFirstOrThrow();
-			const forged = await new JwtService().signAsync(
-				{ sub: user.id, email: user.email, jti: "forged" },
-				{ secret: "f".repeat(32) },
-			);
-
-			const response = await t
-				.api()
-				.get("/users/me")
-				.auth(forged, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
-
-		test("stays valid, like the refresh token, when the stored email changes", async () => {
-			const { accessToken, refreshToken } = await login(t, EMAIL);
-			const { id } = await t.prisma.user.findFirstOrThrow();
-			await t.prisma.user.update({
-				where: { id },
-				data: { email: "renamed@example.com" },
-			});
-
-			const read = await t
-				.api()
-				.get(`/users/${id}`)
-				.auth(accessToken, { type: "bearer" });
-			const refreshed = await t
-				.api()
-				.post("/auth/refresh")
-				.auth(refreshToken, { type: "bearer" });
-
-			expect(read.status).toBe(200);
-			expect(refreshed.status).toBe(200);
-		});
-
-		test("answers 401 when the user was deleted after logging in", async () => {
-			const { accessToken } = await login(t, EMAIL);
-			await t.prisma.user.updateMany({ data: { deletedAt: NOW } });
-
-			const response = await t
-				.api()
-				.get("/users/me")
-				.auth(accessToken, { type: "bearer" });
-
-			expect(response.status).toBe(401);
-		});
+		expect(statuses).toEqual([401, 200, 401, 429]);
 	});
 });

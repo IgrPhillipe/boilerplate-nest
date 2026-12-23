@@ -6,7 +6,7 @@ NestJS REST API template with authentication, user management, Swagger and Postg
 
 - JWT login with rotating refresh tokens
 - `USER` and `ADMIN` roles
-- Password and email change routes
+- Password change routes
 - Users CRUD with pagination and search
 - Swagger UI and committed `openapi.json`
 - Zod validation for requests, responses and environment
@@ -52,7 +52,7 @@ API: `http://localhost:3001`. Swagger, outside production: `/docs`. Variables: [
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [Conventions](docs/conventions.md) · [Testing](docs/testing.md) · [Deploy](docs/deploy.md) · [Shared standard](standards/README.md) · [Duplicate emails](docs/duplicate-emails.md)
+[Architecture](docs/architecture.md) · [Conventions](docs/conventions.md) · [Testing](docs/testing.md) · [Deploy](docs/deploy.md) · [Shared standard](standards/README.md)
 
 ## License
 

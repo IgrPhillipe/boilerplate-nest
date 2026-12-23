@@ -48,7 +48,7 @@ const messageOf = (exception: HttpException): string => {
  * a message that names no field.
  */
 const UNIQUE_CONSTRAINTS: Record<string, { message: string; field: string }> = {
-	User_email_active_key: {
+	User_email_key: {
 		message: "This email is already in use",
 		field: "email",
 	},
@@ -96,7 +96,7 @@ const fromPrismaError = (
 };
 
 /** Maps anything thrown to the API's error body, `{ statusCode, code, message, details? }`. */
-export const toErrorResponse = (exception: unknown): ErrorResponse => {
+const toErrorResponse = (exception: unknown): ErrorResponse => {
 	if (exception instanceof DomainException) {
 		const { code, message, details } = exception;
 		return {
@@ -130,39 +130,23 @@ export const toErrorResponse = (exception: unknown): ErrorResponse => {
 };
 
 /**
- * What the log keeps of an error: type, message, code, stack and cause. Its
- * other properties are left out, since they can hold the data of the request.
- * A Prisma message quotes the query and its values, so only the stack frames
- * of a Prisma error are kept.
+ * What the log keeps of an error. Its other properties can hold the data of the
+ * request, and a Prisma message quotes the query and its values, so only the
+ * stack frames of a Prisma error are kept.
  */
-export const describeError = (
-	error: unknown,
-	depth = 0,
-): Record<string, unknown> => {
-	if (!(error instanceof Error)) {
-		return typeof error === "string"
-			? { message: error }
-			: { type: typeof error };
-	}
+const describeError = (error: unknown) => {
+	if (!(error instanceof Error)) return { type: typeof error };
 
-	const { message, stack = "", cause } = error;
-	const { name, code } = error as { name?: unknown; code?: unknown };
-	// A library can clear `name`, and describing an error must not throw.
-	const type = typeof name === "string" ? name : error.constructor.name;
-	const isPrisma = type.startsWith("PrismaClient");
+	const { message, stack = "" } = error;
+	const { code } = error as { code?: unknown };
+	const type = String(error.name);
+	if (!type.startsWith("Prisma")) return { type, code, message, stack };
+
 	const frames = stack
 		.slice(stack.indexOf(message) + message.length)
 		.split("\n")
 		.filter((line) => /^\s+at /.test(line));
-
-	return {
-		type,
-		...(typeof code === "string" && { code }),
-		...(!isPrisma && { message }),
-		stack: isPrisma ? frames.join("\n") : stack,
-		...(cause !== undefined &&
-			depth < 2 && { cause: describeError(cause, depth + 1) }),
-	};
+	return { type, code, stack: frames.join("\n") };
 };
 
 /** Registered globally in configureApp, so every error shares one body. */
@@ -174,23 +158,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
 		const response = host.switchToHttp().getResponse<Response>();
 		const body = toErrorResponse(exception);
 
-		if (body.statusCode >= 500 || response.headersSent) {
-			// Not `err`: pino's serializer for that key rewrites the type and
-			// drops the cause.
+		if (body.statusCode >= 500) {
+			// Not `err`: pino's serializer for that key logs every property.
 			this.logger.error(
 				{ error: describeError(exception) },
 				"Request failed with an error",
 			);
 		}
-
-		if (!response.headersSent) {
-			if (exception instanceof DomainException && exception.headers) {
-				response.set(exception.headers);
-			}
-			response.status(body.statusCode).json(body);
-		} else if (!response.writableEnded) {
-			// Ending it would pass the partial body off as complete.
-			response.destroy();
+		if (exception instanceof DomainException && exception.headers) {
+			response.set(exception.headers);
 		}
+		response.status(body.statusCode).json(body);
 	}
 }

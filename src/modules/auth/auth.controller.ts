@@ -15,12 +15,12 @@ import {
 	ApiOperation,
 	ApiResponse,
 	ApiTags,
+	ApiTooManyRequestsResponse,
 	ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 
 import { CurrentUser, Public } from "@/common/decorators";
 
-import { ApiTooManyAttempts } from "./api-too-many-attempts.decorator";
 import { AuthService } from "./auth.service";
 import { JwtRefreshGuard } from "./guards/jwt-refresh.guard";
 import { LoginAttempts } from "./login-attempts.service";
@@ -47,7 +47,15 @@ export class AuthController {
 	})
 	@ApiBadRequestResponse({ description: "Validation error" })
 	@ApiUnauthorizedResponse({ description: "Invalid credentials" })
-	@ApiTooManyAttempts()
+	@ApiTooManyRequestsResponse({
+		description: "Too many wrong passwords, for this email or this address",
+		headers: {
+			"Retry-After": {
+				description: "Seconds to wait before another attempt",
+				schema: { type: "integer" },
+			},
+		},
+	})
 	async login(
 		@Body({ schema: loginSchema }) dto: LoginDto,
 		@Ip() address: string | undefined,
