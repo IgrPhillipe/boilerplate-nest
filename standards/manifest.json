@@ -91,6 +91,11 @@
 			"sha256": "16ce3157cded41edd74bfdaa8b8ff9a0c244c46ac0f3816e1f751836d32c2ceb"
 		},
 		{
+			"path": "standards/migrations/0014-role-file-table.md",
+			"stacks": ["nest", "next", "vite"],
+			"sha256": "a6e2d8c9bad793807494f82a84deed435adf23c63973e309451ed57466d85a39"
+		},
+		{
 			"path": "standards/eslint.base.mjs",
 			"stacks": ["nest", "next", "vite"],
 			"sha256": "30a49e19b4f1fe0c5791fda63278bb5fc330e80353a5725f977101faf1277a36"
@@ -144,7 +149,7 @@
 		{
 			"path": "docs/standards.md",
 			"stacks": ["nest", "next", "vite"],
-			"sha256": "58eb48851b8b909ebc18f08a3433873f8604b9d388548908ba1bb22fe7fb70f5"
+			"sha256": "aac17132918e698205f82ab08f9074e864d9226e930659f39b9c852b5f24d8ff"
 		},
 		{
 			"path": "docs/testing.md",
